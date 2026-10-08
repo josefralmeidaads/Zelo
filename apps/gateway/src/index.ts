@@ -53,10 +53,17 @@ const hello: HelloMsg = {
   fonte: config.fonte,
 };
 
+// "Último frame vence" também na saída: cliente que não está lendo (janela
+// minimizada congela a página no Edge, rede lenta) perde frames em vez de
+// acumulá-los na memória do gateway. ~1 MB ≈ 1 s de vídeo dos 4 canais.
+const MAX_BUFFERED = 1_000_000;
+
 function broadcast(msg: ServerMsg): void {
   const data = JSON.stringify(msg);
   for (const ws of clients) {
-    if (ws.readyState === ws.OPEN) ws.send(data);
+    if (ws.readyState !== ws.OPEN) continue;
+    if (msg.type === "frame" && ws.bufferedAmount > MAX_BUFFERED) continue;
+    ws.send(data);
   }
 }
 
