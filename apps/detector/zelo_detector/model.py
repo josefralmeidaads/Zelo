@@ -6,6 +6,7 @@ precisa ter sido exportado antes com `uv run zelo-export`.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,36 @@ COCO_TO_ZELO: dict[int, str] = {
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 INPUT_SIZE = 640
+NMS_IOU = 0.45
+
+_COCO_IDS = np.array(list(COCO_TO_ZELO), dtype=np.int64)
+_ZELO_LABELS = sorted(set(COCO_TO_ZELO.values()))
+# NMS separado por classe Zelo: car/truck/bus disputam entre si (mesmo veículo),
+# mas pessoa em cima de moto não suprime a moto.
+_NMS_GROUP = np.array([_ZELO_LABELS.index(COCO_TO_ZELO[c]) for c in _COCO_IDS])
+
+
+def _decode_raw_head(arr: np.ndarray, conf_th: float) -> np.ndarray:
+    """Saída [84, N] (cx,cy,w,h + 80 scores, sem NMS) -> [M, 6] x1,y1,x2,y2,conf,cls.
+
+    É o que o export atual gera (cabeça one-to-many). Só olha as 5 classes COCO
+    usadas: corta o argmax de 80 para 5 colunas antes de filtrar e do NMS.
+    """
+    scores = arr[4 + _COCO_IDS]  # [5, N]
+    best = scores.argmax(axis=0)
+    conf = scores[best, np.arange(scores.shape[1])]
+    keep = conf >= conf_th
+    if not keep.any():
+        return np.empty((0, 6), np.float32)
+    cx, cy, bw, bh = arr[:4, keep]
+    conf, best = conf[keep], best[keep]
+    xywh = np.stack([cx - bw / 2, cy - bh / 2, bw, bh], axis=1)
+    idx = cv2.dnn.NMSBoxesBatched(
+        xywh.tolist(), conf.tolist(), _NMS_GROUP[best].tolist(), conf_th, NMS_IOU
+    )
+    idx = np.asarray(idx, dtype=np.int64).reshape(-1)
+    x1, y1, w, h = xywh[idx].T
+    return np.stack([x1, y1, x1 + w, y1 + h, conf[idx], _COCO_IDS[best[idx]]], axis=1)
 
 
 @dataclass
@@ -53,8 +84,9 @@ class Model:
         self.device = chosen
         self.compiled = core.compile_model(str(xml), chosen)
         self.out = self.compiled.output(0)
+        self._local = threading.local()
 
-    def _preprocess(self, frame: np.ndarray) -> tuple[np.ndarray, float, float]:
+    def _preprocess(self, frame: np.ndarray) -> tuple[np.ndarray, int, int]:
         h, w = frame.shape[:2]
         scale = INPUT_SIZE / max(h, w)
         nw, nh = int(round(w * scale)), int(round(h * scale))
@@ -62,24 +94,30 @@ class Model:
         canvas = np.full((INPUT_SIZE, INPUT_SIZE, 3), 114, dtype=np.uint8)
         canvas[:nh, :nw] = resized
         blob = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
-        return np.ascontiguousarray(blob), nw / w, nh / h
+        return np.ascontiguousarray(blob), nw, nh
 
     def infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
-        h, w = frame.shape[:2]
-        blob, rx, ry = self._preprocess(frame)
-        raw = self.compiled([blob])[self.out]
-        return self._postprocess(raw, w, h, rx, ry, conf_th)
+        blob, nw, nh = self._preprocess(frame)
+        # Um InferRequest por thread de câmera: o request interno do CompiledModel é
+        # único e dá "Infer Request is busy" quando dois canais inferem ao mesmo tempo.
+        req = getattr(self._local, "req", None)
+        if req is None:
+            req = self._local.req = self.compiled.create_infer_request()
+        raw = req.infer([blob])[self.out]
+        return self._postprocess(raw, nw, nh, conf_th)
 
     def _postprocess(
-        self, raw: np.ndarray, w: int, h: int, rx: float, ry: float, conf_th: float
+        self, raw: np.ndarray, nw: int, nh: int, conf_th: float
     ) -> list[Detection]:
         # YOLO26 é end-to-end (sem NMS). Saída típica: [1, N, 6] = x1,y1,x2,y2,conf,cls.
         arr = np.squeeze(raw)
         dets: list[Detection] = []
         if arr.ndim != 2:
             return dets
+        if arr.shape[0] == 4 + 80:
+            arr = _decode_raw_head(arr, conf_th)
         # normaliza para [N, >=6]
-        if arr.shape[0] in (6,) and arr.shape[1] != 6:
+        elif arr.shape[0] in (6,) and arr.shape[1] != 6:
             arr = arr.T
         for row in arr:
             if row.shape[0] < 6:
@@ -90,11 +128,12 @@ class Model:
             zelo = COCO_TO_ZELO.get(int(cls_id))
             if zelo is None:
                 continue
-            # coords no espaço 640 (letterbox) -> frame original -> normalizado
-            bx = (x1 / INPUT_SIZE) / rx
-            by = (y1 / INPUT_SIZE) / ry
-            bw = ((x2 - x1) / INPUT_SIZE) / rx
-            bh = ((y2 - y1) / INPUT_SIZE) / ry
+            # coords no espaço 640 (letterbox, imagem colada no canto sup. esq. com
+            # tamanho nw×nh) -> normalizado [0..1] do frame original
+            bx = x1 / nw
+            by = y1 / nh
+            bw = (x2 - x1) / nw
+            bh = (y2 - y1) / nh
             dets.append(
                 Detection(
                     cls=zelo,

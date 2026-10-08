@@ -23,7 +23,9 @@ export class Detector extends EventEmitter {
 
   private spawn(): void {
     if (this.stopped) return;
-    const proc = spawn("uv", ["run", "zelo-detector", "--ndjson"], {
+    // `python -m` em vez do entrypoint `zelo-detector.exe`: o Controle de Aplicativo
+    // do Windows bloqueia os .exe que o uv gera na .venv.
+    const proc = spawn("uv", ["run", "python", "-m", "zelo_detector", "--ndjson"], {
       cwd: detectorDir,
       stdio: ["pipe", "pipe", "inherit"],
       shell: process.platform === "win32",
