@@ -13,6 +13,8 @@ __pycache__/
 # modelos (baixados/exportados) e perfil do Edge
 models/
 *.pt
+# frames das câmeras usados para calibrar o INT8 (imagens privadas)
+calib/
 .edge-profile/
 *.log
 

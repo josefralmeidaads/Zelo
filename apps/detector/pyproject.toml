@@ -13,7 +13,13 @@ dependencies = [
 
 [project.optional-dependencies]
 # Só para exportar/benchmark o modelo. Não entra no runtime.
-export = ["ultralytics>=8.3.0"]
+# nncf = quantização INT8; scipy<1.16 porque o App Control do Windows bloqueia
+# a DLL _linalg_pythran do scipy 1.18 nesta máquina.
+export = [
+    "nncf>=3.4.0",
+    "scipy<1.16",
+    "ultralytics>=8.3.0",
+]
 
 [project.scripts]
 zelo-detector = "zelo_detector.__main__:main"
