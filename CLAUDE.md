@@ -68,5 +68,17 @@ uv run zelo-detector    # roda o detector standalone
 - **Cadência corrigida** (`camera.py:_Cadencia`): exibição em ~12 fps (era 7,5 por
   arredondamento do teto). Com isso, `hibrido`: detector 12% / 612 MB, máquina ~30%,
   inferência média ~38 ms (GPU dividida entre 4 canais; isolado são 25 ms).
+- **Driver Iris Xe 32.0.101.7092** (o Windows mantinha o OEM Samsung de 2022;
+  foi preciso escolher o driver Intel na mão no Gerenciador de Dispositivos).
+  Bench: FP32 GPU 19,9 ms / CPU 54 ms; **INT8 GPU 16,9 ms / CPU 37,4 ms**.
+- **INT8 em uso** (`ZELO_MODEL=yolo26n_int8`), calibrado com 160 frames das
+  próprias câmeras (`export --int8`). Contra o FP32 nos mesmos frames: 136 de 140
+  caixas iguais (IoU médio 0,978); diferenças só perto do limiar.
+- **App Control também bloqueia a DLL do scipy ≥ 1.16** (usada pelo nncf no
+  export INT8): o extra `export` fixa `scipy<1.16`.
+- **Teste de folga de 30 min ok** (INT8): máquina 28% de CPU, detector 11%, sem fila
+  (atraso ~3 ms), reinício do detector em 10 s. O gateway agora descarta frames de
+  cliente que não lê (janela do painel minimizada vazava ~1,5 MB/s).
+- Pendências em `TODO.md` (falsos positivos/negativos de veículo, RAM do Edge).
 
 Detalhes e passo a passo completo: `BRIEFING.md`.
