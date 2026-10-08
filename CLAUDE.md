@@ -57,8 +57,16 @@ uv run zelo-detector    # roda o detector standalone
 - **Streams medidos:** principal = H265 1280×720 30fps (subtype=0); substream =
   H264 352×240 15fps (subtype=1), nos 4 canais.
 - **Fonte de vídeo é configurável** por `ZELO_VIDEO_FONTE` = `principal` (padrão) |
-  `substream` | `hibrido`. Ver `docs/modos-de-video.md`. Testando `principal` primeiro.
-- **Próximo:** terminar export do YOLO26n (rodando), `zelo-bench`, subir `pnpm dev`
-  com vídeo real e medir CPU/FPS; ajustar fonte/display conforme Fase 2→6 do BRIEFING.
+  `substream` | `hibrido`. Ver `docs/modos-de-video.md`. **Em uso: `hibrido`.**
+- **Modelo:** YOLO26n exportado; a saída é `[1,84,8400]` (precisa NMS, feito em
+  `model.py`). Bench: GPU 25 ms (~40 inf/s), CPU 85 ms. Alvo 20 inf/s → GPU.
+  YOLO26s (~3× custo) não cabe em 4×5 det/s; o ganho veio da resolução (hibrido).
+- **Medido (4 canais, 26n GPU, 5 det/s):** `substream` detector 4% CPU / 378 MB,
+  máquina 17%, sem motos; `hibrido` detector 9% / 584 MB, máquina 24%, pega motos.
+- **App Control do Windows bloqueia os .exe do uv** (`zelo-bench`, `zelo-detector`):
+  use `uv run python -m zelo_detector[.bench]`. O gateway já faz isso.
+- **Cadência corrigida** (`camera.py:_Cadencia`): exibição em ~12 fps (era 7,5 por
+  arredondamento do teto). Com isso, `hibrido`: detector 12% / 612 MB, máquina ~30%,
+  inferência média ~38 ms (GPU dividida entre 4 canais; isolado são 25 ms).
 
 Detalhes e passo a passo completo: `BRIEFING.md`.

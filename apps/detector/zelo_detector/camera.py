@@ -40,6 +40,26 @@ def emit(obj: dict) -> None:
         sys.stdout.flush()
 
 
+class _Cadencia:
+    """Limita um evento a `hz` por segundo descartando frames, sem enfileirar.
+
+    Avança o prazo em passos fixos em vez de medir desde o último disparo: com
+    "agora - último >= intervalo", uma câmera a 15 fps com teto de 12 só passava
+    1 frame em 2 (66 ms < 83 ms) e caía para 7,5 fps. Hz <= 0 = sem limite.
+    """
+
+    def __init__(self, hz: float) -> None:
+        self.intervalo = 1.0 / hz if hz > 0 else 0.0
+        self.proximo = 0.0
+
+    def pronto(self, agora: float) -> bool:
+        if agora < self.proximo:
+            return False
+        # max(): depois de um travamento, não dispara uma rajada para "recuperar"
+        self.proximo = max(self.proximo + self.intervalo, agora)
+        return True
+
+
 @dataclass
 class Toggles:
     pessoas: bool = True
@@ -124,10 +144,8 @@ class CameraWorker(threading.Thread):
         codec = vstream.codec_context.name
 
         self._phase("streaming")
-        det_interval = 1.0 / max(self.cfg.detect_fps, 1)
-        emit_interval = 1.0 / self.cfg.display_fps if self.cfg.display_fps > 0 else 0.0
-        last_det = 0.0
-        last_emit = 0.0
+        det_cad = _Cadencia(max(self.cfg.detect_fps, 1))
+        emit_cad = _Cadencia(self.cfg.display_fps)
         seq = 0
         emitted = 0
         fps_t0 = time.time()
@@ -145,19 +163,17 @@ class CameraWorker(threading.Thread):
 
             # detecção (só no modo de um stream; híbrido detecta na outra thread)
             if detecta_aqui:
-                if toggles.any_on() and now - last_det >= det_interval:
+                if toggles.any_on() and det_cad.pronto(now):
                     t_inf = time.time()
                     dets = self.model.infer(img)
                     self.state.boxes.infer_ms = (time.time() - t_inf) * 1000
                     self.state.boxes.lista = _filtra(dets, toggles)
-                    last_det = now
                 elif not toggles.any_on():
                     self.state.boxes.lista = []
 
             # teto de exibição: decodifica tudo, mas só emite até display_fps
-            if emit_interval and now - last_emit < emit_interval:
+            if not emit_cad.pronto(now):
                 continue
-            last_emit = now
 
             emitted += 1
             if now - fps_t0 >= 1.0:
@@ -226,8 +242,7 @@ class DetectionWorker(threading.Thread):
         container = av.open(url, options=_RTSP_OPTS, timeout=8)
         vstream = container.streams.video[0]
         vstream.thread_type = "AUTO"
-        det_interval = 1.0 / max(self.cfg.detect_fps, 1)
-        last_det = 0.0
+        det_cad = _Cadencia(max(self.cfg.detect_fps, 1))
         for frame in container.decode(vstream):
             if self._stop.is_set():
                 break
@@ -236,12 +251,11 @@ class DetectionWorker(threading.Thread):
             if not toggles.any_on():
                 self.state.boxes.lista = []
                 continue
-            if now - last_det < det_interval:
-                continue  # descarta: só decodifica no ritmo da detecção
+            if not det_cad.pronto(now):
+                continue  # descarta: só converte/infere no ritmo da detecção
             img = frame.to_ndarray(format="bgr24")
             t_inf = time.time()
             dets = self.model.infer(img)
             self.state.boxes.infer_ms = (time.time() - t_inf) * 1000
             self.state.boxes.lista = _filtra(dets, toggles)
-            last_det = now
         container.close()
