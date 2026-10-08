@@ -18,11 +18,6 @@ if (Test-Path $envFile) {
 
 # --- Atalho 1: TERMINAL (gateway buildado) ---
 $startCmd = Join-Path $root "scripts\start.cmd"
-@"
-@echo off
-cd /d "$root"
-call pnpm start
-"@ | Out-File -Encoding ascii $startCmd
 
 $lnk1 = $ws.CreateShortcut((Join-Path $desktop "ZELO_SECURY_LEVE(TERMINAL).lnk"))
 $lnk1.TargetPath = $startCmd
@@ -35,7 +30,7 @@ $lnk1.Save()
 $edge = (Get-Command msedge.exe -ErrorAction SilentlyContinue).Source
 if (-not $edge) {
   foreach ($p in @(
-    "$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")) {
     if (Test-Path $p) { $edge = $p; break }
   }
