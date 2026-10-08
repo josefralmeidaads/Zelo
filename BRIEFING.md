@@ -102,7 +102,7 @@ Zelo/
 
 - `pnpm dev` → turbo sobe painel, gateway e detector em modo desenvolvimento.
 - `pnpm build` → painel estático, gateway empacotado em um arquivo, modelo exportado.
-- `pnpm start` → roda a versão buildada.
+- `pnpm start` → `turbo run start`: reconstrói o que mudou (cache) e roda a versão buildada.
 
 **Atalhos na Área de Trabalho**
 

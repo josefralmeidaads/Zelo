@@ -10,6 +10,15 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "start": {
+      "cache": false,
+      "persistent": true
+    },
+    "@zelo/gateway#start": {
+      "dependsOn": ["build", "^build", "@zelo/panel#build"],
+      "cache": false,
+      "persistent": true
+    },
     "lint": {},
     "typecheck": {
       "dependsOn": ["^build"]

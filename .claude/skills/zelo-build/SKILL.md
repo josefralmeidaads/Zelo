@@ -16,14 +16,14 @@ Saídas: `apps/panel/dist/`, `apps/gateway/dist/index.js`, `apps/detector/models
 
 ## Rodar buildado
 ```bash
-pnpm start            # node apps/gateway/dist/index.js  (serve painel + sobe detector)
+pnpm start            # turbo run start: build com cache -> gateway (serve painel + sobe detector)
 ```
 O gateway serve o painel em `http://localhost:${ZELO_PORT}` (padrão 4800) e inicia
 o detector Python automaticamente.
 
 ## Atalhos (Windows, na Área de Trabalho)
 Gere com `scripts/make-shortcuts.ps1`:
-- **ZELO_SECURY_LEVE(TERMINAL)** — roda `pnpm start` (gateway buildado, leve). É o
+- **ZELO_SECURY_LEVE(TERMINAL)** — roda `scripts/start.cmd` -> `turbo run start` (build com cache + gateway buildado). É o
   processo único que sobe tudo.
 - **ZELO_SECURY_LEVE(PAINEL_LEVE)** — abre o Edge em modo app
   (`msedge --app=http://localhost:4800`), perfil próprio, sem abas nem extensões.
