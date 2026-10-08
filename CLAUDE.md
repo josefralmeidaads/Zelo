@@ -50,7 +50,15 @@ uv run zelo-detector    # roda o detector standalone
 
 ## Estado atual
 
-- Fase 0 concluída: o túnel P2P reimplementado da comunidade **não** alcança este DVR (registra em nuvem Intelbras própria). Decisão: acesso por **RTSP/TCP** (rota C, DDNS+porta). Falta o host e a porta no `.env`.
-- Próximo: preencher `DVR_RTSP_*` no `.env`, validar com `ffprobe`, seguir Fases 2→6 do BRIEFING.md.
+- **Conexão resolvida (Tailscale).** DVR em `10.0.0.30` (rede do MR Despachante),
+  alcançado desta máquina por subnet router Tailscale no site (DESKTOP-MGICTV7
+  anuncia `10.0.0.0/24`). Acesso RTSP/TCP direto. P2P reimplementado foi descartado
+  (não alcança este DVR).
+- **Streams medidos:** principal = H265 1280×720 30fps (subtype=0); substream =
+  H264 352×240 15fps (subtype=1), nos 4 canais.
+- **Fonte de vídeo é configurável** por `ZELO_VIDEO_FONTE` = `principal` (padrão) |
+  `substream` | `hibrido`. Ver `docs/modos-de-video.md`. Testando `principal` primeiro.
+- **Próximo:** terminar export do YOLO26n (rodando), `zelo-bench`, subir `pnpm dev`
+  com vídeo real e medir CPU/FPS; ajustar fonte/display conforme Fase 2→6 do BRIEFING.
 
 Detalhes e passo a passo completo: `BRIEFING.md`.

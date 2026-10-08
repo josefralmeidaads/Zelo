@@ -25,6 +25,7 @@ export const config = {
   model: process.env.ZELO_MODEL ?? "yolo26n",
   device: process.env.ZELO_DEVICE ?? "AUTO",
   detectFps: num(process.env.ZELO_DETECT_FPS, 5),
+  fonte: process.env.ZELO_VIDEO_FONTE ?? "principal",
   dvr: {
     host: process.env.DVR_HOST ?? "",
     user: process.env.DVR_USER ?? "admin",

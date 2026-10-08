@@ -43,6 +43,7 @@ export function App() {
           {state.model && (
             <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
               {state.model} · {state.device}
+              {state.fonte && ` · ${state.fonte}`}
             </span>
           )}
         </div>

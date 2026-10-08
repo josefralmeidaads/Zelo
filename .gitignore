@@ -10,7 +10,11 @@ __pycache__/
 .env.*
 !.env.example
 
-# modelos exportados e perfil do Edge
+# modelos (baixados/exportados) e perfil do Edge
 models/
+*.pt
 .edge-profile/
 *.log
+
+# skills de terceiros instaladas localmente (não vendorizar)
+.claude/skills/ui-ux-pro-max-skill/

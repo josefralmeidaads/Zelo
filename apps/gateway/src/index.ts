@@ -50,6 +50,7 @@ const hello: HelloMsg = {
   channels: config.channels,
   model: config.model,
   device: config.device,
+  fonte: config.fonte,
 };
 
 function broadcast(msg: ServerMsg): void {

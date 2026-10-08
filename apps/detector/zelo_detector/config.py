@@ -29,40 +29,71 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+# Fonte de vídeo: qual stream usar para exibir e para detectar.
+#   principal  -> exibe e detecta no principal (subtype=0, 720p H265)  [melhor qualidade]
+#   substream  -> exibe e detecta no substream (subtype=1, 352x240)    [mais leve]
+#   hibrido    -> exibe o substream e detecta no principal             [equilíbrio; 2 conexões/canal]
+FONTES = ("principal", "substream", "hibrido")
+
+# subtype usado para exibir e para detectar, por fonte
+_DISPLAY_SUB = {"principal": 0, "substream": 1, "hibrido": 1}
+_DETECT_SUB = {"principal": 0, "substream": 1, "hibrido": 0}
+
+
 @dataclass(frozen=True)
 class Config:
     host: str
     user: str
     password: str
     channels: int
-    subtype: int
     rtsp_port: int
     model: str
     device: str  # AUTO | CPU | GPU
     detect_fps: int
+    fonte: str  # principal | substream | hibrido
+    display_fps: int  # teto de frames exibidos por segundo (0 = sem teto)
+    jpeg_quality: int
 
-    def rtsp_url(self, channel: int) -> str:
+    @property
+    def display_sub(self) -> int:
+        return _DISPLAY_SUB[self.fonte]
+
+    @property
+    def detect_sub(self) -> int:
+        return _DETECT_SUB[self.fonte]
+
+    @property
+    def dois_streams(self) -> bool:
+        return self.fonte == "hibrido"
+
+    def rtsp_url(self, channel: int, subtype: int) -> str:
         """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL."""
         auth = f"{self.user}:{self.password}@" if self.password else ""
         return (
             f"rtsp://{auth}{self.host}:{self.rtsp_port}"
-            f"/cam/realmonitor?channel={channel}&subtype={self.subtype}"
+            f"/cam/realmonitor?channel={channel}&subtype={subtype}"
         )
 
-    def safe_rtsp_url(self, channel: int) -> str:
+    def safe_rtsp_url(self, channel: int, subtype: int) -> str:
         """Mesma URL com a senha mascarada, para log."""
-        return self.rtsp_url(channel).replace(f":{self.password}@", ":***@") if self.password else self.rtsp_url(channel)
+        url = self.rtsp_url(channel, subtype)
+        return url.replace(f":{self.password}@", ":***@") if self.password else url
 
 
 def load_config() -> Config:
+    fonte = os.environ.get("ZELO_VIDEO_FONTE", "principal").strip().lower()
+    if fonte not in FONTES:
+        fonte = "principal"
     return Config(
         host=os.environ.get("DVR_HOST", ""),
         user=os.environ.get("DVR_USER", "admin"),
         password=os.environ.get("DVR_PASSWORD", ""),
         channels=_int("DVR_CHANNELS", 4),
-        subtype=_int("DVR_SUBTYPE", 1),
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
         device=os.environ.get("ZELO_DEVICE", "AUTO"),
         detect_fps=_int("ZELO_DETECT_FPS", 5),
+        fonte=fonte,
+        display_fps=_int("ZELO_DISPLAY_FPS", 12),
+        jpeg_quality=_int("ZELO_JPEG_QUALITY", 70),
     )

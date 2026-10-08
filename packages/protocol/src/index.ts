@@ -77,6 +77,7 @@ export interface HelloMsg {
   channels: number;
   model: string;
   device: string;
+  fonte: string; // principal | substream | hibrido
 }
 
 export type ServerMsg = FrameMsg | PhaseMsg | HelloMsg;

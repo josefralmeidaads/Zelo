@@ -19,6 +19,7 @@ export interface ZeloState {
   channels: number;
   model: string;
   device: string;
+  fonte: string;
   views: Map<number, ChannelView>;
 }
 
@@ -34,6 +35,7 @@ export function useZeloSocket() {
     channels: 4,
     model: "",
     device: "",
+    fonte: "",
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
@@ -60,7 +62,13 @@ export function useZeloSocket() {
         }
         setState((s) => {
           if (msg.type === "hello") {
-            return { ...s, channels: msg.channels, model: msg.model, device: msg.device };
+            return {
+              ...s,
+              channels: msg.channels,
+              model: msg.model,
+              device: msg.device,
+              fonte: msg.fonte,
+            };
           }
           const views = new Map(s.views);
           if (msg.type === "frame") {
