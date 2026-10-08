@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.turbo/
+.venv/
+__pycache__/
+*.pyc
+
+# segredos e dados locais
+.env
+.env.*
+!.env.example
+
+# modelos exportados e perfil do Edge
+models/
+.edge-profile/
+*.log
