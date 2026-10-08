@@ -128,7 +128,7 @@ class CameraWorker(threading.Thread):
                 self._stream_exibicao()
                 backoff = 2
             except Exception as err:  # noqa: BLE001
-                self._phase("erro", str(err)[:120])
+                self._phase("erro", self.cfg.mascara(str(err))[:120])
                 if self._stop.wait(backoff):
                     break
                 backoff = min(backoff * 2, 15)

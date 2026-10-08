@@ -76,8 +76,14 @@ class Config:
 
     def safe_rtsp_url(self, channel: int, subtype: int) -> str:
         """Mesma URL com a senha mascarada, para log."""
-        url = self.rtsp_url(channel, subtype)
-        return url.replace(f":{self.password}@", ":***@") if self.password else url
+        return self.mascara(self.rtsp_url(channel, subtype))
+
+    def mascara(self, texto: str) -> str:
+        """Tira a senha de qualquer texto que vá para log/painel.
+
+        Erros do FFmpeg/PyAV citam a URL RTSP inteira, com a senha embutida.
+        """
+        return texto.replace(self.password, "***") if self.password else texto
 
 
 def load_config() -> Config:
