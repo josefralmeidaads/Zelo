@@ -50,7 +50,9 @@ uv run zelo-detector    # roda o detector standalone
 
 ## Estado atual
 
-- **Conexão resolvida (Tailscale).** DVR em `10.0.0.30` (rede do MR Despachante),
+- **Conexão resolvida (Tailscale).** DVR em `10.0.0.30` **ou `10.0.0.31`** (DHCP sem
+  reserva: alterna ao religar; em 09/10 voltou como .31 — ajustar `DVR_HOST` no `.env`;
+  o PC do site é desligado à noite) (rede do MR Despachante),
   alcançado desta máquina por subnet router Tailscale no site (DESKTOP-MGICTV7
   anuncia `10.0.0.0/24`). Acesso RTSP/TCP direto. P2P reimplementado foi descartado
   (não alcança este DVR).
