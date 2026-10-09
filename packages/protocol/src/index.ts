@@ -104,6 +104,16 @@ export interface SnapshotMsg {
 export interface EstadoMsg {
   type: "estado";
   detectar: number[];
+  grupos: Record<number, GruposCanal>;
+}
+
+/**
+ * Pessoas/Veículos ligados por câmera. Fica no gateway (salvo em disco) e vale para
+ * todos os painéis: quem detecta é sempre o PC; celular e PC só controlam e mostram.
+ */
+export interface GruposCanal {
+  pessoas: boolean;
+  veiculos: boolean;
 }
 
 /**
@@ -124,6 +134,7 @@ export interface HelloMsg {
   hibridoDisponivel: boolean; // false sem ZELO_MODEL_NOITE no .env
   detectar: number[];
   maxDeteccoes: number;
+  grupos: Record<number, GruposCanal>;
 }
 
 /** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */

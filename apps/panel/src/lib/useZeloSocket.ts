@@ -4,6 +4,7 @@ import {
   type ClientMsg,
   decodeFrameBin,
   type FrameHeader,
+  type GruposCanal,
   type ModoModelo,
   type ServerMsg,
   type SnapshotMsg,
@@ -28,6 +29,7 @@ export interface ZeloState {
   hibridoDisponivel: boolean;
   detectar: number[];
   maxDeteccoes: number;
+  grupos: Record<number, GruposCanal>; // Pessoas/Veículos por câmera (do gateway)
   views: Map<number, ChannelView>;
 }
 
@@ -58,6 +60,7 @@ export function useZeloSocket() {
     hibridoDisponivel: false,
     detectar: [],
     maxDeteccoes: 4,
+    grupos: {},
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
@@ -116,11 +119,12 @@ export function useZeloSocket() {
                 hibridoDisponivel: msg.hibridoDisponivel,
                 detectar: msg.detectar,
                 maxDeteccoes: msg.maxDeteccoes,
+                grupos: msg.grupos,
               };
             case "modo":
               return { ...s, modo: msg.modo };
             case "estado":
-              return { ...s, detectar: msg.detectar };
+              return { ...s, detectar: msg.detectar, grupos: msg.grupos };
             case "frame":
               return s; // quadros chegam em binário; JSON aqui seria de versão antiga
           }
@@ -148,7 +152,19 @@ export function useZeloSocket() {
 
   const send = useCallback((msg: ClientMsg) => {
     const ws = wsRef.current;
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify(msg));
+    // Chave muda na hora neste painel; o gateway confirma para todos com "estado".
+    if (msg.type === "toggle") {
+      setState((s) => {
+        const grupos = { ...s.grupos };
+        const alvo = msg.channel ? [msg.channel] : Object.keys(grupos).map(Number);
+        for (const ch of alvo) {
+          if (grupos[ch]) grupos[ch] = { ...grupos[ch], [msg.group]: msg.enabled };
+        }
+        return { ...s, grupos };
+      });
+    }
   }, []);
 
   /** Recebe cada quadro ao vivo do canal; devolve a função para cancelar. */

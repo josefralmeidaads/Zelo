@@ -16,6 +16,7 @@ import {
   encodeFrameBin,
   type HelloMsg,
   MAX_DETECCOES,
+  type GruposCanal,
   type ModoModelo,
   type ServerMsg,
   type SnapshotMsg,
@@ -69,13 +70,24 @@ const http = createServer((req, res) => {
   createReadStream(filePath).pipe(res);
 });
 
-// ── Estado salvo: câmeras com detecção e modo do modelo ─────────────────
+// ── Estado salvo: câmeras com detecção, Pessoas/Veículos e modo do modelo ──
 // Na raiz do repo, fora do git. Vale com o painel fechado e sobrevive a reinício.
 const estadoPath = resolve(here, "../../../.zelo-estado.json");
 
 interface EstadoSalvo {
   detectar: number[];
   modo: ModoModelo;
+  grupos: Record<number, GruposCanal>;
+}
+
+function validaGrupos(g: unknown): Record<number, GruposCanal> {
+  const out: Record<number, GruposCanal> = {};
+  const src = (g && typeof g === "object" ? g : {}) as Record<string, Partial<GruposCanal>>;
+  for (let ch = 1; ch <= config.channels; ch++) {
+    const v = src[ch] ?? {};
+    out[ch] = { pessoas: v.pessoas !== false, veiculos: v.veiculos !== false };
+  }
+  return out;
 }
 
 function validaDetectar(lista: unknown[]): number[] {
@@ -89,12 +101,14 @@ function carregaEstado(): EstadoSalvo {
   const padrao: EstadoSalvo = {
     detectar: validaDetectar(Array.from({ length: config.channels }, (_, i) => i + 1)),
     modo: config.modelNoite ? "hibrido" : "n",
+    grupos: validaGrupos({}),
   };
   try {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
     return {
       detectar: Array.isArray(s.detectar) ? validaDetectar(s.detectar) : padrao.detectar,
       modo: s.modo === "n" || (s.modo === "hibrido" && config.modelNoite) ? s.modo : padrao.modo,
+      grupos: validaGrupos(s.grupos),
     };
   } catch {
     return padrao;
@@ -158,6 +172,7 @@ const hello = (): HelloMsg => ({
   hibridoDisponivel: Boolean(config.modelNoite),
   detectar: estado.detectar,
   maxDeteccoes: MAX_DETECCOES,
+  grupos: estado.grupos,
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -220,8 +235,14 @@ detector.on("message", (msg: ServerMsg) => {
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "detectar", channels: estado.detectar });
+  for (const [ch, g] of Object.entries(estado.grupos)) {
+    detector.send({ type: "toggle", group: "pessoas", enabled: g.pessoas, channel: Number(ch) });
+    detector.send({ type: "toggle", group: "veiculos", enabled: g.veiculos, channel: Number(ch) });
+  }
   atualizaAssistir(true);
 });
+
+const msgEstado = () => ({ type: "estado" as const, detectar: estado.detectar, grupos: estado.grupos });
 
 wss.on("connection", (ws) => {
   clients.set(ws, new Set());
@@ -236,9 +257,18 @@ wss.on("connection", (ws) => {
       return; // ignora lixo
     }
     switch (msg.type) {
-      case "toggle":
+      case "toggle": {
+        if (msg.group !== "pessoas" && msg.group !== "veiculos") break;
+        const alvo = msg.channel ? [msg.channel] : Object.keys(estado.grupos).map(Number);
+        for (const ch of alvo) {
+          const g = estado.grupos[ch];
+          if (g) g[msg.group] = Boolean(msg.enabled);
+        }
+        salvaEstado();
         detector.send(msg); // repassa ao Python
+        broadcast(msgEstado()); // PC e celular mostram a mesma chave
         break;
+      }
       case "modo":
         if (msg.modo === "n" || (msg.modo === "hibrido" && config.modelNoite)) {
           estado.modo = msg.modo;
@@ -255,13 +285,13 @@ wss.on("connection", (ws) => {
         const nova = validaDetectar([...atual]);
         // Passou do teto (5ª câmera): recusa e devolve o estado para o painel se acertar.
         if (msg.enabled && !nova.includes(msg.channel)) {
-          ws.send(JSON.stringify({ type: "estado", detectar: estado.detectar }));
+          ws.send(JSON.stringify(msgEstado()));
           break;
         }
         estado.detectar = nova;
         salvaEstado();
         detector.send({ type: "detectar", channels: estado.detectar });
-        broadcast({ type: "estado", detectar: estado.detectar });
+        broadcast(msgEstado());
         console.log(`[painel] detecção -> câmeras ${estado.detectar.join(",") || "nenhuma"}`);
         break;
       }

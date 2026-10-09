@@ -6,8 +6,6 @@ import { SnapshotCard } from "@/components/SnapshotCard";
 import { Switch } from "@/components/ui/switch";
 import { useZeloSocket } from "@/lib/useZeloSocket";
 
-type Toggles = Record<number, { pessoas: boolean; veiculos: boolean }>;
-
 /**
  * inicio = câmeras fechadas, cada uma com o último quadro: zero vídeo ao vivo.
  * camera = uma câmera ao vivo por vez.
@@ -63,7 +61,6 @@ function Segmentado<T extends string>({
 
 export function App() {
   const { state, send, assinarQuadros } = useZeloSocket();
-  const [toggles, setToggles] = useState<Toggles>({});
   const [vista, setVista] = useState<Vista>(vistaInicial);
   const [camSel, setCamSel] = useState(camInicial);
   const [visivel, setVisivel] = useState(!document.hidden);
@@ -90,21 +87,11 @@ export function App() {
     send({ type: "assistir", channels: lista });
   }, [state.connected, visivel, vista, camSel, channels, send]);
 
-  const get = (ch: number) => toggles[ch] ?? { pessoas: true, veiculos: true };
-
-  const setChannel = (ch: number, group: DetectGroup, enabled: boolean) => {
-    setToggles((prev) => ({ ...prev, [ch]: { ...(prev[ch] ?? get(ch)), [group]: enabled } }));
+  // Pessoas/Veículos vêm do gateway: o mesmo estado em todos os painéis (PC e celular).
+  const get = (ch: number) => state.grupos[ch] ?? { pessoas: true, veiculos: true };
+  const setChannel = (ch: number, group: DetectGroup, enabled: boolean) =>
     send({ type: "toggle", group, enabled, channel: ch });
-  };
-
-  const setAll = (group: DetectGroup, enabled: boolean) => {
-    setToggles((prev) => {
-      const next: Toggles = {};
-      for (const ch of channels) next[ch] = { ...(prev[ch] ?? get(ch)), [group]: enabled };
-      return next;
-    });
-    send({ type: "toggle", group, enabled });
-  };
+  const setAll = (group: DetectGroup, enabled: boolean) => send({ type: "toggle", group, enabled });
 
   const allOn = (group: DetectGroup) => channels.every((ch) => get(ch)[group]);
   const setModo = (modo: ModoModelo) => send({ type: "modo", modo });
@@ -144,8 +131,9 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 py-3">
+    // Áreas seguras do iPhone (PWA em tela cheia): entalhe na horizontal e barra de baixo.
+    <div className="min-h-screen pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex flex-wrap items-center gap-2">
           <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
           <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
