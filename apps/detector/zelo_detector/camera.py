@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import json
+import struct
 import sys
 import threading
 import time
@@ -43,11 +44,28 @@ _stdout_lock = threading.Lock()
 _sem_hw: set[tuple[int, int]] = set()
 
 
-def emit(obj: dict) -> None:
-    """Escreve uma linha NDJSON no stdout (consumida pelo gateway)."""
+# Saída para o gateway: registros binários no stdout, [tipo 1 byte][u32 LE tamanho][dados].
+#   J = mensagem JSON (fases, fotos);  F = quadro ao vivo já no formato que vai ao painel
+#   ([u32 LE tamanho do cabeçalho][cabeçalho JSON][bytes do JPEG], o encodeFrameBin do
+#   @zelo/protocol). O gateway só repassa os bytes do F: sem base64 nem JSON por quadro.
+_SAIDA = sys.stdout.buffer
+
+
+def _escreve(tipo: bytes, dados: bytes) -> None:
     with _stdout_lock:
-        sys.stdout.write(json.dumps(obj, separators=(",", ":")) + "\n")
-        sys.stdout.flush()
+        _SAIDA.write(tipo + struct.pack("<I", len(dados)) + dados)
+        _SAIDA.flush()
+
+
+def emit(obj: dict) -> None:
+    """Mensagem JSON para o gateway (fases, fotos)."""
+    _escreve(b"J", json.dumps(obj, separators=(",", ":")).encode("utf-8"))
+
+
+def emit_quadro(cabecalho: dict, jpeg: bytes) -> None:
+    """Quadro ao vivo: cabeçalho (FrameMsg sem o jpeg) + bytes do JPEG, sem base64."""
+    cab = json.dumps(cabecalho, separators=(",", ":")).encode("utf-8")
+    _escreve(b"F", struct.pack("<I", len(cab)) + cab + jpeg)
 
 
 class _Cadencia:
@@ -268,13 +286,12 @@ class Canal:
         boxes = self.state.boxes.lista if detectando else []
         self._ultimo = (img, boxes, now)
         self._seq += 1
-        emit(
+        emit_quadro(
             {
                 "type": "frame",
                 "channel": self.channel,
                 "seq": self._seq,
                 "ts": int(now * 1000),
-                "jpeg": base64.b64encode(buf.tobytes()).decode("ascii"),
                 "boxes": boxes,
                 "stats": {
                     "width": img.shape[1],
@@ -288,7 +305,8 @@ class Canal:
                     "device": self.model.device,
                     "model": self.model.name,
                 },
-            }
+            },
+            buf.tobytes(),
         )
 
 

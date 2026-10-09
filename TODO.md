@@ -9,8 +9,15 @@
   DVR: decisão do usuário/cliente.**
 - Item 2: Edge do painel enxuto (flags no atalho): −1 processo, ~−50 MB, CPU igual.
 - Item 3: detector pela `.venv` direto (sem cmd + uv): cadeia 56 → 25 MB, 0 órfãos.
-- Próximos: item 4 (teste longo 2 h), item 5 (híbrido numa noite real), item 6 (binário
-  detector→gateway, ganho pequeno).
+- Item 1, testado no DVR (A/B limpo, modelo travado): principal 30→15 fps (nos 3 perfis:
+  normal, movimento, alarme) = detector só −0,6 pt (−9%). Não atingiu o critério (≥1,5 pt):
+  **DVR mantido em 30 fps**, como estava. Backup da config em `.dvr-encode-backup-30fps.txt`.
+- Item 4, teste longo 2 h: sem tendência de alta de memória (sem vazamento). CPU máquina
+  12,7%, detector 6,1%, GPU 11,4%, 2,47 Mbps. 47 quedas de stream em 2 h, todas
+  recuperadas sozinhas — rede via relay do Tailscale (sem conexão direta): investigar.
+- Item 6, detector→gateway em binário: com 4 ao vivo, detector −1,6 pt (−20%) e gateway
+  −20% (estimativa era −0,2%: o custo era base64 + JSON de ~20 KB por quadro no Python).
+- Próximo: item 5 (híbrido numa noite real) e conexão direta do Tailscale até o site.
 
 ## Alarme (09/10/2026)
 

@@ -21,7 +21,7 @@ const venvPython = resolve(
 export class Detector extends EventEmitter {
   private proc: ChildProcess | null = null;
   private stopped = false;
-  private buf = "";
+  private buf: Buffer = Buffer.alloc(0);
 
   start(): void {
     this.stopped = false;
@@ -46,17 +46,31 @@ export class Detector extends EventEmitter {
     this.proc = proc;
     this.emit("spawn");
 
+    // Registros [tipo 1 byte][u32 LE tamanho][dados]: J = JSON; F = quadro já no formato
+    // binário do painel (só o cabeçalho pequeno é lido, para saber o canal; o JPEG passa
+    // direto). Registro de tipo desconhecido = fluxo dessincronizado: descarta o buffer.
+    this.buf = Buffer.alloc(0);
     proc.stdout?.on("data", (chunk: Buffer) => {
-      this.buf += chunk.toString("utf8");
-      let nl: number;
-      while ((nl = this.buf.indexOf("\n")) >= 0) {
-        const line = this.buf.slice(0, nl).trim();
-        this.buf = this.buf.slice(nl + 1);
-        if (!line) continue;
-        try {
-          this.emit("message", JSON.parse(line));
-        } catch {
-          // linha não-JSON (log do Python) — ignora
+      this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
+      while (this.buf.length >= 5) {
+        const tipo = this.buf[0];
+        const n = this.buf.readUInt32LE(1);
+        if (this.buf.length < 5 + n) break;
+        const dados = this.buf.subarray(5, 5 + n);
+        this.buf = this.buf.subarray(5 + n);
+        if (tipo === 0x46 /* F */) {
+          const cab = dados.readUInt32LE(0);
+          const { channel } = JSON.parse(dados.toString("utf8", 4, 4 + cab)) as { channel: number };
+          this.emit("quadro", channel, dados);
+        } else if (tipo === 0x4a /* J */) {
+          try {
+            this.emit("message", JSON.parse(dados.toString("utf8")));
+          } catch {
+            /* JSON torto: ignora */
+          }
+        } else {
+          this.buf = Buffer.alloc(0);
+          break;
         }
       }
     });

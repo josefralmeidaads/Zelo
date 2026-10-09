@@ -27,7 +27,7 @@ while ((Get-Date) -lt $fim) {
   }
   $tprev = $agora
   $det = @($a.tree | Where-Object { $_.Name -eq 'python.exe' } | Sort-Object WorkingSetSize -Descending)[0]
-  $gw = @($a.tree | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -match 'dist/index\.js' })[0]
+  $gw = @($a.tree | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -match 'dist[\\/]index\.js' })[0]
   $outros = $a.tree | Where-Object { $_.ProcessId -ne $det.ProcessId -and $_.ProcessId -ne $gw.ProcessId }
   $mb = { param($xs) [int](($xs | Measure-Object WorkingSetSize -Sum).Sum / 1MB) }
   $edgecpu = ($a.edge | ForEach-Object { $cpu[[int]$_.ProcessId] } | Measure-Object -Sum).Sum

@@ -27,3 +27,6 @@ kernel.errors.txt
 # estado do painel salvo pelo gateway (câmeras com detecção, modo do modelo)
 .zelo-estado.json
 .zelo-fotos/
+
+# backup da configuração do DVR (equipamento do cliente)
+.dvr-*

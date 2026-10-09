@@ -217,9 +217,15 @@ function atualizaAssistir(forcar = false): void {
   detector.send({ type: "assistir", channels: lista });
 }
 
+// Quadro ao vivo: já chega do detector no formato binário do painel; só repassa,
+// e só a quem está vendo esta câmera.
+detector.on("quadro", (channel: number, bin: Buffer) => {
+  for (const [ws, vendo] of clients) if (vendo.has(channel)) envia(ws, bin, true);
+});
+
 detector.on("message", (msg: ServerMsg) => {
   if (msg.type === "frame") {
-    // Vídeo só para quem está vendo esta câmera, em binário (montado uma vez só).
+    // Compatibilidade: quadro em JSON (detector antigo) vira binário aqui.
     let bin: Uint8Array | undefined;
     for (const [ws, vendo] of clients) {
       if (!vendo.has(msg.channel)) continue;
