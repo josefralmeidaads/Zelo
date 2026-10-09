@@ -72,6 +72,13 @@ export interface PhaseMsg {
   detail?: string;
 }
 
+/**
+ * Modo de detecção escolhido no painel.
+ * "n"       = YOLO26n em todas as câmeras (menor custo; o modelo da noite sai da memória).
+ * "hibrido" = 26n nas câmeras coloridas + modelo da noite (26s) só nas que estão em IR.
+ */
+export type ModoModelo = "n" | "hibrido";
+
 /** Snapshot do estado ao conectar o painel. */
 export interface HelloMsg {
   type: "hello";
@@ -79,9 +86,17 @@ export interface HelloMsg {
   model: string;
   device: string;
   fonte: string; // principal | substream | hibrido
+  modo: ModoModelo;
+  hibridoDisponivel: boolean; // false sem ZELO_MODEL_NOITE no .env
 }
 
-export type ServerMsg = FrameMsg | PhaseMsg | HelloMsg;
+/** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */
+export interface ModoMsg {
+  type: "modo";
+  modo: ModoModelo;
+}
+
+export type ServerMsg = FrameMsg | PhaseMsg | HelloMsg | ModoMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -93,7 +108,7 @@ export interface ToggleMsg {
   channel?: number; // ausente = global
 }
 
-export type ClientMsg = ToggleMsg;
+export type ClientMsg = ToggleMsg | ModoMsg;
 
 export const isServerMsg = (m: unknown): m is ServerMsg =>
   typeof m === "object" && m !== null && "type" in m;

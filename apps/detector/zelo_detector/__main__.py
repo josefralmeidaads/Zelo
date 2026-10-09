@@ -12,8 +12,10 @@ from .dianoite import Seletor, SobDemanda
 from .model import MODELS_DIR, Model
 
 
-def _read_commands(states: dict[int, ChannelState], channels: int) -> None:
-    """Lê linhas JSON do stdin: {"type":"toggle","group":...,"enabled":...,"channel"?:n}."""
+def _read_commands(
+    states: dict[int, ChannelState], channels: int, noite: SobDemanda | None
+) -> None:
+    """Lê linhas JSON do stdin: toggle de grupo e troca de modo (n | hibrido) do painel."""
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -21,6 +23,10 @@ def _read_commands(states: dict[int, ChannelState], channels: int) -> None:
         try:
             msg = json.loads(line)
         except json.JSONDecodeError:
+            continue
+        if msg.get("type") == "modo":
+            if noite is not None:
+                noite.define_ativo(msg.get("modo") == "hibrido")
             continue
         if msg.get("type") != "toggle":
             continue
@@ -69,7 +75,7 @@ def main() -> int:
         w.start()
 
     cmd_thread = threading.Thread(
-        target=_read_commands, args=(states, cfg.channels), daemon=True
+        target=_read_commands, args=(states, cfg.channels, noite), daemon=True
     )
     cmd_thread.start()
 

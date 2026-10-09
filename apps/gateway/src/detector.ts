@@ -31,6 +31,7 @@ export class Detector extends EventEmitter {
       shell: process.platform === "win32",
     });
     this.proc = proc;
+    this.emit("spawn");
 
     proc.stdout?.on("data", (chunk: Buffer) => {
       this.buf += chunk.toString("utf8");

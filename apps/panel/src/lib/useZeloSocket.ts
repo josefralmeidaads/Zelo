@@ -3,6 +3,7 @@ import type {
   ChannelStats,
   ClientMsg,
   FrameMsg,
+  ModoModelo,
   ServerMsg,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +21,8 @@ export interface ZeloState {
   model: string;
   device: string;
   fonte: string;
+  modo: ModoModelo;
+  hibridoDisponivel: boolean;
   views: Map<number, ChannelView>;
 }
 
@@ -36,6 +39,8 @@ export function useZeloSocket() {
     model: "",
     device: "",
     fonte: "",
+    modo: "n",
+    hibridoDisponivel: false,
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
@@ -68,8 +73,11 @@ export function useZeloSocket() {
               model: msg.model,
               device: msg.device,
               fonte: msg.fonte,
+              modo: msg.modo,
+              hibridoDisponivel: msg.hibridoDisponivel,
             };
           }
+          if (msg.type === "modo") return { ...s, modo: msg.modo };
           const views = new Map(s.views);
           if (msg.type === "frame") {
             views.set(msg.channel, { phase: "streaming", frame: msg, stats: msg.stats });

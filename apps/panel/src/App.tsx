@@ -1,4 +1,4 @@
-import type { DetectGroup } from "@zelo/protocol";
+import type { DetectGroup, ModoModelo } from "@zelo/protocol";
 import { Shield, Wifi, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CameraTile } from "@/components/CameraTile";
@@ -34,6 +34,23 @@ export function App() {
 
   const allOn = (group: DetectGroup) => channels.every((ch) => get(ch)[group]);
 
+  const setModo = (modo: ModoModelo) => send({ type: "modo", modo });
+
+  // Modelo que cada câmera está usando agora (vem nas stats de cada frame).
+  const ativos = useMemo(() => {
+    const cont = new Map<string, number>();
+    let device = "";
+    for (const v of state.views.values()) {
+      const m = v.stats?.model;
+      if (m) cont.set(m, (cont.get(m) ?? 0) + 1);
+      device ||= v.stats?.device ?? "";
+    }
+    const lista = [...cont]
+      .map(([m, n]) => `${m.replace(/^yolo/, "").replace(/_int8$/, "")} ×${n}`)
+      .join(" · ");
+    return lista && `${lista} · ${device}`;
+  }, [state.views]);
+
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b bg-background/80 px-4 py-3 backdrop-blur">
@@ -41,9 +58,52 @@ export function App() {
           <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
           <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
           {state.model && (
-            <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-              {state.model} · {state.device}
-              {state.fonte && ` · ${state.fonte}`}
+            <div
+              className="flex items-center rounded-md border p-0.5 text-xs"
+              role="radiogroup"
+              aria-label="Modelo de detecção"
+            >
+              {(
+                [
+                  ["n", "YOLO26n"],
+                  ["hibrido", "Híbrido"],
+                ] as const
+              ).map(([valor, rotulo]) => {
+                const ativo = state.modo === valor;
+                const desabilitado = valor === "hibrido" && !state.hibridoDisponivel;
+                return (
+                  <button
+                    key={valor}
+                    type="button"
+                    role="radio"
+                    aria-checked={ativo}
+                    disabled={desabilitado}
+                    onClick={() => !ativo && setModo(valor)}
+                    title={
+                      valor === "n"
+                        ? "YOLO26n em todas as câmeras (menor custo)"
+                        : desabilitado
+                          ? "Defina ZELO_MODEL_NOITE no .env para habilitar"
+                          : "26n de dia; 26s só nas câmeras em infravermelho"
+                    }
+                    className={`rounded px-2.5 py-1 transition-colors disabled:opacity-40 ${
+                      ativo
+                        ? "bg-[color:var(--color-ok)] font-semibold text-black"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {rotulo}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {ativos && (
+            <span
+              className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+              title="Modelo em uso agora, por câmera"
+            >
+              ativo: {ativos}
             </span>
           )}
         </div>

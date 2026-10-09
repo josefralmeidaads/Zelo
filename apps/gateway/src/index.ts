@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ClientMsg, HelloMsg, ServerMsg } from "@zelo/protocol";
+import type { ClientMsg, HelloMsg, ModoModelo, ServerMsg } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
 import { Detector } from "./detector.js";
@@ -45,13 +45,19 @@ const http = createServer((req, res) => {
 const wss = new WebSocketServer({ server: http, path: "/ws" });
 const clients = new Set<WebSocket>();
 
-const hello: HelloMsg = {
+// Modo escolhido no painel; começa pelo .env (híbrido se houver modelo da noite).
+// Não persiste: reiniciar o gateway volta ao padrão do .env.
+let modo: ModoModelo = config.modelNoite ? "hibrido" : "n";
+
+const hello = (): HelloMsg => ({
   type: "hello",
   channels: config.channels,
   model: config.modelNoite ? `${config.model} / noite ${config.modelNoite}` : config.model,
   device: config.device,
   fonte: config.fonte,
-};
+  modo,
+  hibridoDisponivel: Boolean(config.modelNoite),
+});
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
 // minimizada congela a página no Edge, rede lenta) perde frames em vez de
@@ -69,14 +75,22 @@ function broadcast(msg: ServerMsg): void {
 
 const detector = new Detector();
 detector.on("message", (msg: ServerMsg) => broadcast(msg));
+// O detector sobe no modo do .env; reaplica o escolhido no painel se ele reiniciar.
+detector.on("spawn", () => detector.send({ type: "modo", modo }));
 
 wss.on("connection", (ws) => {
   clients.add(ws);
-  ws.send(JSON.stringify(hello));
+  ws.send(JSON.stringify(hello()));
   ws.on("message", (raw) => {
     try {
       const msg = JSON.parse(raw.toString()) as ClientMsg;
       if (msg.type === "toggle") detector.send(msg); // repassa ao Python
+      if (msg.type === "modo" && (msg.modo === "n" || (msg.modo === "hibrido" && config.modelNoite))) {
+        modo = msg.modo;
+        detector.send({ type: "modo", modo });
+        broadcast({ type: "modo", modo }); // todos os painéis abertos mostram a troca
+        console.log(`[painel] modo -> ${modo}`);
+      }
     } catch {
       /* ignora lixo */
     }
@@ -87,7 +101,7 @@ wss.on("connection", (ws) => {
 detector.start();
 http.listen(config.port, () => {
   console.log(`Zelo gateway em http://localhost:${config.port}`);
-  console.log(`  canais=${config.channels} modelo=${hello.model} device=${config.device}`);
+  console.log(`  canais=${config.channels} modelo=${hello().model} device=${config.device}`);
   if (!config.dvr.host) console.warn("  ⚠ DVR_HOST vazio no .env — detector não terá o que conectar");
 });
 

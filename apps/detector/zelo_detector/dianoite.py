@@ -48,9 +48,24 @@ class SobDemanda:
         self._modelo: Model | None = None
         self._em_ir: set[int] = set()
         self._livre_desde = time.monotonic()
+        # False = modo "YOLO26n" escolhido no painel: ninguém usa o modelo da noite.
+        self.ativo = True
 
-    def entra(self, canal: int) -> Model:
+    def define_ativo(self, ativo: bool) -> None:
         with self._lock:
+            self.ativo = ativo
+            if not ativo:
+                self._em_ir.clear()
+                self._livre_desde = time.monotonic()
+                if self._modelo is not None:
+                    # Libera já (não espera _LIBERA_S): quem escolhe 26n quer a RAM de volta.
+                    self._modelo = None
+                    print(f"[detector] {self.nome} liberado (modo YOLO26n)", file=sys.stderr)
+
+    def entra(self, canal: int) -> Model | None:
+        with self._lock:
+            if not self.ativo:
+                return None  # trocaram para 26n enquanto este canal decidia
             self._em_ir.add(canal)
             if self._modelo is None:
                 t = time.perf_counter()
@@ -93,7 +108,9 @@ class Seletor:
         return (self._modelo_noite or self._dia).name
 
     def infer(self, frame: np.ndarray) -> list[Detection]:
-        if self._noite is not None:
+        if self._noite is not None and not self._noite.ativo:
+            self._modelo_noite = None  # solta a referência para o modelo sair da memória
+        elif self._noite is not None:
             agora = time.monotonic()
             if agora >= self._proxima:
                 self._proxima = agora + _INTERVALO_S
