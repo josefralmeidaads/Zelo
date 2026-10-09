@@ -38,7 +38,13 @@ export function SnapshotCard({
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const foto = view?.snapshot;
-  useImagemNoCanvas(canvasRef, foto?.png, "image/png", foto?.boxes);
+  // JPEG (leve) quando existe; fotos antigas, de antes do JPEG, só têm PNG.
+  useImagemNoCanvas(
+    canvasRef,
+    foto?.jpeg ?? foto?.png,
+    foto?.jpeg ? "image/jpeg" : "image/png",
+    foto?.boxes,
+  );
 
   const semSinal = detectando && view?.phaseDet === "erro";
   const status = semSinal

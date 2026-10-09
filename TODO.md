@@ -26,8 +26,14 @@ Item 5 feito: atalho = `turbo run build` + `node dist` (turbo sai após o build)
 Item 6, avaliação feita: dois painéis abertos **não dobram** o consumo do PC. Mesma
 câmera nos dois = custo extra ~0 (1 conexão RTSP, 1 JPEG por quadro, gateway monta o
 binário uma vez); câmeras diferentes = custo de cada câmera a mais (~0,5–1 pt de CPU),
-igual a um painel só. Próximo: implementar o PWA (manifest, service worker, ícones,
-`tailscale serve` em HTTPS só no tailnet).
+igual a um painel só.
+
+PWA feito (09/10): manifest, ícones, service worker (só fora do localhost), cache de 1
+ano nos assets; `tailscale serve --https=10000` → gateway (só tailnet; portas 443/8443 já
+tinham configs antigas, sem nada rodando, não mexidas). Fotos aos painéis em JPEG
+(~117 KB as 4) em vez de PNG (~554 KB); PNG continua em disco.
+Pendente: testar no iPhone do usuário; decidir quem pode acessar (hoje: tailnet do
+despachante + compartilhamento) — ACL da porta 10000 ou PIN no painel.
 
 ## Painel sob demanda (feito em 09/10/2026)
 

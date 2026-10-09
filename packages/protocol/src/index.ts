@@ -80,15 +80,17 @@ export interface PhaseMsg {
 }
 
 /**
- * Último quadro da câmera, em PNG, capturado quando a conexão ao vivo dela é
- * encerrada. Fica no lugar do vídeo enquanto a câmera está fechada: custo zero
- * (nenhuma conexão com o DVR). O gateway guarda em disco e reenvia a quem conecta.
+ * Último quadro da câmera, capturado quando a conexão ao vivo dela é encerrada.
+ * Fica no lugar do vídeo enquanto a câmera está fechada: custo zero (nenhuma
+ * conexão com o DVR). O detector gera PNG (guardado em disco pelo gateway) e JPEG
+ * (o que vai aos painéis: ~4× menor, importa no celular). Fotos antigas só têm PNG.
  */
 export interface SnapshotMsg {
   type: "snapshot";
   channel: number;
   ts: number; // epoch ms do quadro
-  png: string; // base64, sem prefixo data:
+  jpeg?: string; // base64, sem prefixo data: — enviado aos painéis
+  png?: string; // base64 — só detector → gateway → disco (fotos antigas: também ao painel)
   boxes: Box[];
   width: number;
   height: number;

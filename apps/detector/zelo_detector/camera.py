@@ -229,16 +229,19 @@ class Canal:
         if self._ultimo is None:
             return
         img, boxes, ts = self._ultimo
-        # PNG sem perda: só acontece ao fechar a câmera, então o tamanho não pesa.
-        ok, buf = cv2.imencode(".png", img, [cv2.IMWRITE_PNG_COMPRESSION, 3])
-        if not ok:
+        # Uma vez, ao fechar a câmera: PNG sem perda fica em disco (gateway); o JPEG,
+        # ~4× menor, é o que vai aos painéis — no celular cada foto é baixada pela rede.
+        ok, png = cv2.imencode(".png", img, [cv2.IMWRITE_PNG_COMPRESSION, 3])
+        ok2, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        if not (ok and ok2):
             return
         emit(
             {
                 "type": "snapshot",
                 "channel": self.channel,
                 "ts": int(ts * 1000),
-                "png": base64.b64encode(buf.tobytes()).decode("ascii"),
+                "png": base64.b64encode(png.tobytes()).decode("ascii"),
+                "jpeg": base64.b64encode(jpg.tobytes()).decode("ascii"),
                 "boxes": boxes,
                 "width": img.shape[1],
                 "height": img.shape[0],

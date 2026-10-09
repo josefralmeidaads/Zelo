@@ -18,6 +18,7 @@ import {
   MAX_DETECCOES,
   type ModoModelo,
   type ServerMsg,
+  type SnapshotMsg,
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
@@ -114,15 +115,25 @@ function salvaEstado(): void {
 const wss = new WebSocketServer({ server: http, path: "/ws" });
 // Cada painel conectado -> câmeras que ele está vendo ao vivo.
 const clients = new Map<WebSocket, Set<number>>();
-// Último quadro de cada câmera (PNG tirado ao fechar o ao vivo), já serializado:
-// quem abre o painel vê na hora. Salvo em disco para sobreviver a reinício sem
-// precisar abrir conexão com o DVR só para ter uma imagem.
+// Último quadro de cada câmera (tirado ao fechar o ao vivo): quem abre o painel vê na
+// hora. Em disco fica a mensagem completa (PNG + JPEG) para sobreviver a reinício sem
+// abrir conexão com o DVR; aos painéis vai só o JPEG (~4× menor; pesa no celular).
 const fotosDir = resolve(here, "../../../.zelo-fotos");
 const fotos = new Map<number, string>();
+
+/** Versão enviada aos painéis: sem o PNG quando há JPEG (fotos antigas só têm PNG). */
+function fotoLeve(msg: SnapshotMsg): string {
+  if (!msg.jpeg) return JSON.stringify(msg);
+  const { png: _png, ...leve } = msg;
+  return JSON.stringify(leve);
+}
+
 try {
   for (const nome of readdirSync(fotosDir)) {
     const ch = Number(/^canal-(\d+)\.json$/.exec(nome)?.[1]);
-    if (ch >= 1 && ch <= config.channels) fotos.set(ch, readFileSync(join(fotosDir, nome), "utf8"));
+    if (ch >= 1 && ch <= config.channels) {
+      fotos.set(ch, fotoLeve(JSON.parse(readFileSync(join(fotosDir, nome), "utf8")) as SnapshotMsg));
+    }
   }
 } catch {
   /* primeira vez: sem fotos ainda */
@@ -194,10 +205,13 @@ detector.on("message", (msg: ServerMsg) => {
     }
     return;
   }
-  const data = JSON.stringify(msg);
+  let data: string;
   if (msg.type === "snapshot") {
+    salvaFoto(msg.channel, JSON.stringify(msg));
+    data = fotoLeve(msg);
     fotos.set(msg.channel, data);
-    salvaFoto(msg.channel, data);
+  } else {
+    data = JSON.stringify(msg);
   }
   for (const ws of clients.keys()) envia(ws, data, false);
 });
