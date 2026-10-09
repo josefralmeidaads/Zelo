@@ -48,7 +48,7 @@ const clients = new Set<WebSocket>();
 const hello: HelloMsg = {
   type: "hello",
   channels: config.channels,
-  model: config.model,
+  model: config.modelNoite ? `${config.model} / noite ${config.modelNoite}` : config.model,
   device: config.device,
   fonte: config.fonte,
 };
@@ -87,7 +87,7 @@ wss.on("connection", (ws) => {
 detector.start();
 http.listen(config.port, () => {
   console.log(`Zelo gateway em http://localhost:${config.port}`);
-  console.log(`  canais=${config.channels} modelo=${config.model} device=${config.device}`);
+  console.log(`  canais=${config.channels} modelo=${hello.model} device=${config.device}`);
   if (!config.dvr.host) console.warn("  ⚠ DVR_HOST vazio no .env — detector não terá o que conectar");
 });
 

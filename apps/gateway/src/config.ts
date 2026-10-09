@@ -23,6 +23,8 @@ export const config = {
   port: num(process.env.ZELO_PORT, 4800),
   channels: num(process.env.DVR_CHANNELS, 4),
   model: process.env.ZELO_MODEL ?? "yolo26n",
+  // Opcional: modelo usado por canal quando a câmera entra em IR (ver detector/dianoite.py).
+  modelNoite: process.env.ZELO_MODEL_NOITE?.trim() || undefined,
   device: process.env.ZELO_DEVICE ?? "AUTO",
   detectFps: num(process.env.ZELO_DETECT_FPS, 5),
   fonte: process.env.ZELO_VIDEO_FONTE ?? "principal",

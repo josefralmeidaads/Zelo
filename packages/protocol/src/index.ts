@@ -49,6 +49,7 @@ export interface ChannelStats {
   inferMs: number; // tempo de inferência YOLO
   detectFps: number; // detecções por segundo
   device: string; // CPU | GPU
+  model: string; // modelo que gerou as caixas; muda sozinho com ZELO_MODEL_NOITE (dia/IR)
 }
 
 // ── Mensagens detector → gateway → painel ────────────────────────────

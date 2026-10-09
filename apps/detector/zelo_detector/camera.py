@@ -23,7 +23,7 @@ import av
 import cv2
 
 from .config import Caixa, Config
-from .model import Model
+from .dianoite import Seletor
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
 CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
@@ -118,7 +118,7 @@ def _filtra(dets, toggles: Toggles, ignorar: tuple[Caixa, ...] = ()) -> list[dic
 class CameraWorker(threading.Thread):
     """Thread de EXIBIÇÃO do canal. Em modo híbrido, dispara também a de detecção."""
 
-    def __init__(self, cfg: Config, channel: int, model: Model, state: ChannelState) -> None:
+    def __init__(self, cfg: Config, channel: int, model: Seletor, state: ChannelState) -> None:
         super().__init__(daemon=True)
         self.cfg = cfg
         self.channel = channel
@@ -224,6 +224,7 @@ class CameraWorker(threading.Thread):
                         "inferMs": round(self.state.boxes.infer_ms, 1),
                         "detectFps": self.cfg.detect_fps if toggles.any_on() else 0,
                         "device": self.model.device,
+                        "model": self.model.name,
                     },
                 }
             )
@@ -233,7 +234,7 @@ class CameraWorker(threading.Thread):
 class DetectionWorker(threading.Thread):
     """Modo híbrido: decodifica o principal só o necessário e atualiza as caixas."""
 
-    def __init__(self, cfg: Config, channel: int, model: Model, state: ChannelState) -> None:
+    def __init__(self, cfg: Config, channel: int, model: Seletor, state: ChannelState) -> None:
         super().__init__(daemon=True)
         self.cfg = cfg
         self.channel = channel

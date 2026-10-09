@@ -78,6 +78,8 @@ export function CameraTile({ channel, view, pessoas, veiculos, onToggle }: Props
               <Metric label={`enc ${stats.encodeMs}ms`} />
               <Metric label={`inf ${stats.inferMs}ms`} />
               <Metric label={`${stats.detectFps} det/s`} />
+              {/* "yolo26s_int8" -> "26s int8": cabe na legenda e mostra a troca dia/noite */}
+              <Metric label={stats.model.replace(/^yolo/, "").replace(/_/g, " ")} />
               <Metric label={stats.device} highlight />
             </>
           ) : (

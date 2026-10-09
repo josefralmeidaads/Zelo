@@ -74,7 +74,11 @@ class Model:
             raise FileNotFoundError(
                 f"modelo não encontrado: {xml}\nrode `uv run zelo-export` primeiro"
             )
+        self.name = name
         core = ov.Core()
+        # Cache de kernels compilados: GPU compila em ~1,4 s sem cache e ~0,14 s com
+        # (26s). Acelera o reinício do detector e a carga sob demanda do modelo da noite.
+        core.set_property({"CACHE_DIR": str(MODELS_DIR / "cache")})
         available = core.available_devices
         chosen = device
         if device == "AUTO":

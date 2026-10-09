@@ -8,7 +8,8 @@ import threading
 
 from .camera import CameraWorker, ChannelState, emit
 from .config import load_config
-from .model import Model
+from .dianoite import Seletor, SobDemanda
+from .model import MODELS_DIR, Model
 
 
 def _read_commands(states: dict[int, ChannelState], channels: int) -> None:
@@ -42,15 +43,28 @@ def main() -> int:
     except FileNotFoundError as err:
         print(str(err), file=sys.stderr)
         return 1
+    noite = None
+    if cfg.model_noite:
+        # Só confere o arquivo agora; carrega quando o 1º canal entrar em IR.
+        xml = MODELS_DIR / f"{cfg.model_noite}_openvino_model" / f"{cfg.model_noite}.xml"
+        if not xml.exists():
+            print(f"modelo da noite não encontrado: {xml}", file=sys.stderr)
+            return 1
+        noite = SobDemanda(cfg.model_noite, cfg.device)
 
-    print(f"[detector] modelo={cfg.model} device={model.device} canais={cfg.channels}", file=sys.stderr)
+    extra = f" noite={cfg.model_noite}" if noite else ""
+    print(
+        f"[detector] modelo={cfg.model}{extra} device={model.device} canais={cfg.channels}",
+        file=sys.stderr,
+    )
 
     states: dict[int, ChannelState] = {}
     workers: list[CameraWorker] = []
     for ch in range(1, cfg.channels + 1):
         st = ChannelState()
         states[ch] = st
-        w = CameraWorker(cfg, ch, model, st)
+        # Um Seletor por canal: cada câmera entra em IR na sua hora.
+        w = CameraWorker(cfg, ch, Seletor(ch, model, noite), st)
         workers.append(w)
         w.start()
 

@@ -67,6 +67,7 @@ class Config:
     channels: int
     rtsp_port: int
     model: str
+    model_noite: str  # vazio = mesmo modelo dia e noite. Ver dianoite.py
     device: str  # AUTO | CPU | GPU
     detect_fps: int
     fonte: str  # principal | substream | hibrido
@@ -119,6 +120,7 @@ def load_config() -> Config:
         channels=channels,
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
+        model_noite=os.environ.get("ZELO_MODEL_NOITE", "").strip(),
         device=os.environ.get("ZELO_DEVICE", "AUTO"),
         detect_fps=_int("ZELO_DETECT_FPS", 5),
         fonte=fonte,
