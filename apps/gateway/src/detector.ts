@@ -22,6 +22,10 @@ export class Detector extends EventEmitter {
   private proc: ChildProcess | null = null;
   private stopped = false;
   private buf: Buffer = Buffer.alloc(0);
+  // Espera antes de religar: dobra a cada queda rápida (até 60 s). Detector que não
+  // sobe (DLL bloqueada, .env errado) não vira um loop de Python a cada 2 s.
+  private espera = 2000;
+  private subiuEm = 0;
 
   start(): void {
     this.stopped = false;
@@ -44,6 +48,7 @@ export class Detector extends EventEmitter {
           shell: process.platform === "win32",
         });
     this.proc = proc;
+    this.subiuEm = Date.now();
     this.emit("spawn");
 
     // Registros [tipo 1 byte][u32 LE tamanho][dados]: J = JSON; F = quadro já no formato
@@ -78,8 +83,10 @@ export class Detector extends EventEmitter {
     proc.on("exit", (code) => {
       this.proc = null;
       if (this.stopped) return;
-      console.error(`[detector] saiu (code=${code}); reiniciando em 2s`);
-      setTimeout(() => this.spawn(), 2000);
+      // Rodou mais de 1 min: queda isolada, volta rápido. Caiu logo: espera mais.
+      this.espera = Date.now() - this.subiuEm > 60_000 ? 2000 : Math.min(this.espera * 2, 60_000);
+      console.error(`[detector] saiu (code=${code}); reiniciando em ${this.espera / 1000}s`);
+      setTimeout(() => this.spawn(), this.espera);
     });
 
     proc.on("error", (err) => {

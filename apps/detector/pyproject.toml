@@ -6,7 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
     "openvino>=2025.0.0",
     "opencv-python-headless>=4.10.0",
-    "av>=13.0.0",
+    # Fixo em 18.0.0: em 09/10 o Smart App Control do Windows passou a bloquear a DLL
+    # resampler.pyd do av 19.0.1 (e do 14.4); 15–18 carregam. Ver CLAUDE.md.
+    "av==18.0.0",
     "numpy>=2.0.0",
     "python-dotenv>=1.0.1",
 ]

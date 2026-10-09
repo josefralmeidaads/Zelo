@@ -76,6 +76,11 @@ uv run zelo-detector    # roda o detector standalone
 - **INT8 em uso** (`ZELO_MODEL=yolo26n_int8`), calibrado com 160 frames das
   próprias câmeras (`export --int8`). Contra o FP32 nos mesmos frames: 136 de 140
   caixas iguais (IoU médio 0,978); diferenças só perto do limiar.
+- **Smart App Control (09/10, 20:12) passou a bloquear o `resampler.pyd` do PyAV 19.0.1**
+  (eventos 3077 em CodeIntegrity/Operational): detector não abre, nenhuma câmera. Os
+  arquivos não mudaram — muda a reputação na nuvem. PyAV fixado em **18.0.0** (15–18
+  carregam; 14.4 e 19 não). Se voltar a acontecer: testar versões numa pasta `--target`
+  e fixar a que carregar. O gateway agora religa o detector com espera crescente (até 60 s).
 - **App Control também bloqueia a DLL do scipy ≥ 1.16** (usada pelo nncf no
   export INT8): o extra `export` fixa `scipy<1.16`.
 - **Teste de folga de 30 min ok** (INT8): máquina 28% de CPU, detector 11%, sem fila
