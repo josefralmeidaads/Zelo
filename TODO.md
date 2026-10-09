@@ -1,5 +1,11 @@
 # TODO
 
+## Alarme (09/10/2026)
+
+Feito: ARMAR/DESARMAR/atualizar no painel do PC e no celular, estado da central igual
+em todos. Leitura real validada (desarmado, ~300 ms). **Falta testar ARMAR e DESARMAR de
+verdade** — só com autorização e alguém ciente no despachante (mexe na proteção do local).
+
 ## Estilização do painel com ui-ux-pro-max (quando formos estilizar)
 
 - Skill disponível como **plugin do usuário** (`ui-ux-pro-max:ui-ux-pro-max`,

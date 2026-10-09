@@ -100,6 +100,13 @@ uv run zelo-detector    # roda o detector standalone
   (d3d12va) foi **rejeitado**: CPU da máquina subiu (driver) e +180 MB de RAM. Ao vivo em
   binário (gateway→painel, −25% de bytes) e desenho fora do React: neutro no Edge do PC,
   ganho para o celular. Gateway escuta só em `127.0.0.1` (`ZELO_HOST`).
+- **Alarme (09/10):** armar/desarmar a central Intelbras ANM 24 Net G2 pelo Cloud
+  (ISECNet v1, `amt.intelbras.com.br:9015`), portado do ZELO_SECURITY_IA
+  (`apps/gateway/src/alarme.ts`). Custo zero parado: sem timer; lê ao abrir/voltar ao
+  painel (cache 20 s), no "atualizar" e após comando (~300 ms por leitura). ARMAR com a
+  central desarmada faz DESARMAR → ARMAR (bug do projeto anterior: armar direto era
+  recusado por "setores abertos"); com setor aberto, anula e arma (desfaz se não armar).
+  Estado vem da central e é igual em todos os painéis. `ALARME_MAC`/`ALARME_SENHA` no `.env`.
 - Relatório completo: `docs/relatorio-2026-10-08.md`. Rollback: tags `backup/2026-10-08-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
 

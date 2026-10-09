@@ -1,6 +1,7 @@
 import type { DetectGroup, ModoModelo } from "@zelo/protocol";
 import { ArrowLeft, Shield, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { AlarmeControle } from "@/components/AlarmeControle";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
 import { Switch } from "@/components/ui/switch";
@@ -189,6 +190,10 @@ export function App() {
             {ativos && ` · ${ativos}`}
           </span>
         </div>
+
+        {state.alarmeDisponivel && (
+          <AlarmeControle alarme={state.alarme} conectado={state.connected} send={send} />
+        )}
 
         <div className="flex items-center gap-5 text-sm">
           <label className="flex items-center gap-2">

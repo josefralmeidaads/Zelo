@@ -31,6 +31,8 @@ export const config = {
   device: process.env.ZELO_DEVICE ?? "AUTO",
   detectFps: num(process.env.ZELO_DETECT_FPS, 5),
   fonte: process.env.ZELO_VIDEO_FONTE ?? "principal",
+  // Central de alarme (Intelbras pelo Cloud). Sem os dois, o Zelo segue sem alarme.
+  alarme: { mac: process.env.ALARME_MAC, senha: process.env.ALARME_SENHA },
   dvr: {
     host: process.env.DVR_HOST ?? "",
     user: process.env.DVR_USER ?? "admin",

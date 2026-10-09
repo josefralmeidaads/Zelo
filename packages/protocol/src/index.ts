@@ -135,6 +135,7 @@ export interface HelloMsg {
   detectar: number[];
   maxDeteccoes: number;
   grupos: Record<number, GruposCanal>;
+  alarme: boolean; // central de alarme configurada (ALARME_MAC/ALARME_SENHA no .env)
 }
 
 /** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */
@@ -143,7 +144,31 @@ export interface ModoMsg {
   modo: ModoModelo;
 }
 
-export type ServerMsg = FrameMsg | PhaseMsg | HelloMsg | ModoMsg | SnapshotMsg | EstadoMsg;
+// ── Alarme (central Intelbras pelo Cloud da fabricante) ───────────────
+
+/**
+ * O que a central disse por último, igual para todos os painéis. Sem consulta
+ * periódica: a central é lida ao abrir/voltar ao painel, no "atualizar" e depois de
+ * cada comando. "O que aparece é o que a central disse": o toque não muda o estado,
+ * só põe `aguardando` até a central confirmar.
+ */
+export interface AlarmeMsg {
+  type: "alarme";
+  situacao: "armado" | "desarmado" | null; // null = ainda não lida
+  aguardando: "ler" | "armar" | "desarmar" | null;
+  falha: string | null; // frase do motivo, quando não deu certo
+  lidaEm: number | null; // epoch ms da última leitura confirmada
+  setoresAnulados: number[]; // armado com estes setores fora da proteção
+}
+
+export type ServerMsg =
+  | FrameMsg
+  | PhaseMsg
+  | HelloMsg
+  | ModoMsg
+  | SnapshotMsg
+  | EstadoMsg
+  | AlarmeMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -172,7 +197,17 @@ export interface DetectarMsg {
   enabled: boolean;
 }
 
-export type ClientMsg = ToggleMsg | ModoMsg | AssistirMsg | DetectarMsg;
+/**
+ * Pedido ao alarme. Armar já faz desarmar → armar quando a central está desarmada.
+ * "ver" = painel abriu/voltou a ficar visível (usa o cache de 20 s);
+ * "atualizar" = botão (lê de novo se a última leitura tem mais de 3 s).
+ */
+export interface AlarmePedidoMsg {
+  type: "alarme";
+  pedido: "armar" | "desarmar" | "atualizar" | "ver";
+}
+
+export type ClientMsg = ToggleMsg | ModoMsg | AssistirMsg | DetectarMsg | AlarmePedidoMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

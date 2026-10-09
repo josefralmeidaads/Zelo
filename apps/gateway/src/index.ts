@@ -23,6 +23,7 @@ import {
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
+import { alarmeDoAmbiente } from "./alarme.js";
 import { Detector } from "./detector.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -173,6 +174,7 @@ const hello = (): HelloMsg => ({
   detectar: estado.detectar,
   maxDeteccoes: MAX_DETECCOES,
   grupos: estado.grupos,
+  alarme: alarme !== undefined,
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -192,6 +194,15 @@ function broadcast(msg: ServerMsg): void {
 }
 
 const detector = new Detector();
+
+// Alarme: o gateway guarda o último estado e o envia a todos os painéis (PC e celular).
+// Sem timer: só lê quando um painel pede (ver/atualizar) e depois de cada comando.
+const alarme = alarmeDoAmbiente(
+  config.alarme.mac,
+  config.alarme.senha,
+  (e) => broadcast({ type: "alarme", ...e }),
+  (m) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}] ${m}`),
+);
 
 // Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
 // ele abre/fecha os streams de vídeo de acordo.
@@ -248,6 +259,7 @@ wss.on("connection", (ws) => {
   clients.set(ws, new Set());
   ws.send(JSON.stringify(hello()));
   for (const foto of fotos.values()) ws.send(foto);
+  if (alarme) ws.send(JSON.stringify({ type: "alarme", ...alarme.estado }));
 
   ws.on("message", (raw) => {
     let msg: ClientMsg;
@@ -295,6 +307,11 @@ wss.on("connection", (ws) => {
         console.log(`[painel] detecção -> câmeras ${estado.detectar.join(",") || "nenhuma"}`);
         break;
       }
+      case "alarme":
+        if (!alarme) break;
+        if (msg.pedido === "armar" || msg.pedido === "desarmar") void alarme.executar(msg.pedido);
+        else void alarme.atualizar(msg.pedido === "atualizar" ? 3_000 : undefined);
+        break;
       case "assistir":
         clients.set(
           ws,
