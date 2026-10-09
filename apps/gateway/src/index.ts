@@ -35,7 +35,16 @@ const MIME: Record<string, string> = {
   ".ico": "image/x-icon",
   ".json": "application/json",
   ".woff2": "font/woff2",
+  ".webmanifest": "application/manifest+json",
 };
+
+// /assets/* tem hash no nome (nunca muda): cache de 1 ano, o celular não baixa de
+// novo. Página, manifest e sw.js: sempre revalidar, para pegar a versão nova.
+function cacheControl(urlPath: string): string {
+  return urlPath.startsWith("/assets/") || urlPath.startsWith("/icons/")
+    ? "public, max-age=31536000, immutable"
+    : "no-cache";
+}
 
 // ── Servidor HTTP: serve o painel buildado (SPA fallback para index.html) ──
 const http = createServer((req, res) => {
@@ -52,7 +61,10 @@ const http = createServer((req, res) => {
     res.writeHead(404).end("painel não buildado: rode `pnpm build`");
     return;
   }
-  res.writeHead(200, { "content-type": MIME[extname(filePath)] ?? "application/octet-stream" });
+  res.writeHead(200, {
+    "content-type": MIME[extname(filePath)] ?? "application/octet-stream",
+    "cache-control": cacheControl(urlPath),
+  });
   createReadStream(filePath).pipe(res);
 });
 
