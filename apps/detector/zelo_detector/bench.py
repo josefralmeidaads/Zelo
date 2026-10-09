@@ -42,9 +42,7 @@ def main() -> int:
                 m.infer(dummy)
             ms = (time.time() - t0) / n * 1000
             budget = "OK" if ms <= 50 else "ACIMA do orçamento (50ms)"
-            print(
-                f"{nome:14} {dev:6}  {ms:6.1f} ms/inferência   ~{1000 / ms:5.1f} inf/s   [{budget}]"
-            )
+            print(f"{nome:14} {dev:6}  {ms:6.1f} ms/inf  ~{1000 / ms:5.1f} inf/s  [{budget}]")
     return 0
 
 

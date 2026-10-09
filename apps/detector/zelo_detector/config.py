@@ -40,6 +40,25 @@ _DISPLAY_SUB = {"principal": 0, "substream": 1, "hibrido": 1}
 _DETECT_SUB = {"principal": 0, "substream": 1, "hibrido": 0}
 
 
+Caixa = tuple[float, float, float, float]  # x, y, w, h normalizados [0..1]
+
+
+def _caixas_ignoradas(channels: int) -> dict[int, tuple[Caixa, ...]]:
+    """ZELO_IGNORAR_<canal>="x,y,w,h;x,y,w,h" -> {canal: (caixa, ...)}; lixo é pulado."""
+    out: dict[int, tuple[Caixa, ...]] = {}
+    for ch in range(1, channels + 1):
+        caixas: list[Caixa] = []
+        for parte in os.environ.get(f"ZELO_IGNORAR_{ch}", "").split(";"):
+            try:
+                x, y, w, h = (float(v) for v in parte.split(","))
+            except ValueError:
+                continue
+            caixas.append((x, y, w, h))
+        if caixas:
+            out[ch] = tuple(caixas)
+    return out
+
+
 @dataclass(frozen=True)
 class Config:
     host: str
@@ -53,6 +72,8 @@ class Config:
     fonte: str  # principal | substream | hibrido
     display_fps: int  # teto de frames exibidos por segundo (0 = sem teto)
     jpeg_quality: int
+    # Falsos positivos fixos (placa, luminoso...) por canal. Ver camera._filtra.
+    ignorar: dict[int, tuple[Caixa, ...]]
 
     @property
     def display_sub(self) -> int:
@@ -90,11 +111,12 @@ def load_config() -> Config:
     fonte = os.environ.get("ZELO_VIDEO_FONTE", "principal").strip().lower()
     if fonte not in FONTES:
         fonte = "principal"
+    channels = _int("DVR_CHANNELS", 4)
     return Config(
         host=os.environ.get("DVR_HOST", ""),
         user=os.environ.get("DVR_USER", "admin"),
         password=os.environ.get("DVR_PASSWORD", ""),
-        channels=_int("DVR_CHANNELS", 4),
+        channels=channels,
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
         device=os.environ.get("ZELO_DEVICE", "AUTO"),
@@ -102,4 +124,5 @@ def load_config() -> Config:
         fonte=fonte,
         display_fps=_int("ZELO_DISPLAY_FPS", 12),
         jpeg_quality=_int("ZELO_JPEG_QUALITY", 70),
+        ignorar=_caixas_ignoradas(channels),
     )

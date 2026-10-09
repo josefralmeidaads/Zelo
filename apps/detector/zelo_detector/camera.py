@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import av
 import cv2
 
-from .config import Config
+from .config import Caixa, Config
 from .model import Model
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
@@ -83,7 +83,23 @@ class ChannelState:
     boxes: Boxes = field(default_factory=Boxes)
 
 
-def _filtra(dets, toggles: Toggles) -> list[dict]:
+# Sobreposição mínima com uma caixa ignorada para descartar a detecção. Alta o
+# bastante para um veículo real passando na frente da placa (caixa bem menor)
+# continuar sendo detectado.
+IGNORAR_IOU = 0.5
+
+
+def _iou(d, c: Caixa) -> float:
+    x, y, w, h = c
+    iw = max(0.0, min(d.x + d.w, x + w) - max(d.x, x))
+    ih = max(0.0, min(d.y + d.h, y + h) - max(d.y, y))
+    inter = iw * ih
+    return inter / (d.w * d.h + w * h - inter + 1e-9)
+
+
+def _filtra(dets, toggles: Toggles, ignorar: tuple[Caixa, ...] = ()) -> list[dict]:
+    # O modelo erra com convicção em objetos fixos (placa vira CARRO com 0,8), então
+    # limiar de confiança não resolve; descarta só o que coincide com a caixa conhecida.
     return [
         {
             "cls": d.cls,
@@ -95,6 +111,7 @@ def _filtra(dets, toggles: Toggles) -> list[dict]:
         }
         for d in dets
         if getattr(toggles, CLASS_GROUP[d.cls])
+        and not any(_iou(d, c) >= IGNORAR_IOU for c in ignorar)
     ]
 
 
@@ -105,6 +122,7 @@ class CameraWorker(threading.Thread):
         super().__init__(daemon=True)
         self.cfg = cfg
         self.channel = channel
+        self._ignorar = cfg.ignorar.get(channel, ())
         self.model = model
         self.state = state
         self._stop = threading.Event()
@@ -167,7 +185,7 @@ class CameraWorker(threading.Thread):
                     t_inf = time.time()
                     dets = self.model.infer(img)
                     self.state.boxes.infer_ms = (time.time() - t_inf) * 1000
-                    self.state.boxes.lista = _filtra(dets, toggles)
+                    self.state.boxes.lista = _filtra(dets, toggles, self._ignorar)
                 elif not toggles.any_on():
                     self.state.boxes.lista = []
 
@@ -219,6 +237,7 @@ class DetectionWorker(threading.Thread):
         super().__init__(daemon=True)
         self.cfg = cfg
         self.channel = channel
+        self._ignorar = cfg.ignorar.get(channel, ())
         self.model = model
         self.state = state
         self._stop = threading.Event()
@@ -257,5 +276,5 @@ class DetectionWorker(threading.Thread):
             t_inf = time.time()
             dets = self.model.infer(img)
             self.state.boxes.infer_ms = (time.time() - t_inf) * 1000
-            self.state.boxes.lista = _filtra(dets, toggles)
+            self.state.boxes.lista = _filtra(dets, toggles, self._ignorar)
         container.close()
