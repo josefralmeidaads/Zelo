@@ -7,8 +7,10 @@ OpenVINO (inferência −38% no 26n, −44% no 26s, caixas idênticas); decode c
 (detector −15% CPU, −178 MB); ao vivo binário + canvas fora do React (−25% de bytes).
 Rejeitada: decode na GPU d3d12va (CPU da máquina não cai, +180 MB).
 
-Próximos: item 5 (start pelo turbo × node direto, com métricas) e item 6 (PWA para
-celular sem dobrar o consumo do PC com dois painéis abertos).
+Item 5 feito: atalho = `turbo run build` + `node dist` (turbo sai após o build):
+−145 MB de RAM e partida ~1 s mais rápida que `turbo run start`, 0 órfãos.
+
+Próximo: item 6 (PWA para celular sem dobrar o consumo do PC com dois painéis abertos).
 
 ## Painel sob demanda (feito em 09/10/2026)
 

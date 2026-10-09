@@ -28,7 +28,7 @@ RTSP (por canal) ─▶ detector (Python/OpenVINO) ─WebSocket─▶ gateway (N
 pnpm install            # instala tudo (Node); o detector usa uv sync à parte
 pnpm dev                # turbo: sobe painel + gateway + detector em modo dev
 pnpm build              # painel estático + gateway empacotado + modelo exportado
-pnpm start              # turbo run start: rebuild com cache + gateway buildado
+pnpm start              # turbo run start (dev/manual). O atalho usa scripts/start.cmd: turbo run build + node dist (-145 MB)
 pnpm --filter detector  ...   # tarefas do detector
 ```
 
