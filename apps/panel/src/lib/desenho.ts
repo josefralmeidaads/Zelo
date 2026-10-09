@@ -1,0 +1,60 @@
+import { type Box, CLASS_COLOR } from "@zelo/protocol";
+import { type RefObject, useEffect, useRef } from "react";
+
+/**
+ * Pinta um JPEG (base64) no <canvas> e as caixas por cima, no navegador — texto
+ * nítido em qualquer tamanho. Imagem e caixas vêm da mesma mensagem, então nunca
+ * dessincronizam. Usado pela foto e pelo vídeo ao vivo.
+ */
+export function useJpegNoCanvas(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  jpeg: string | undefined,
+  boxes: Box[] | undefined,
+) {
+  // Um <img> reaproveitado por canvas: evita alocar um elemento por quadro.
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!jpeg || !canvas) return;
+    const img = imgRef.current ?? new Image();
+    imgRef.current = img;
+    img.onload = () => desenha(canvas, img, boxes ?? []);
+    img.src = `data:image/jpeg;base64,${jpeg}`;
+  }, [canvasRef, jpeg, boxes]);
+}
+
+function desenha(canvas: HTMLCanvasElement, img: HTMLImageElement, boxes: Box[]) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const fontSize = Math.max(16, Math.round(h * 0.045));
+  ctx.lineWidth = Math.max(2, Math.round(h * 0.004));
+  ctx.font = `700 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
+  ctx.textBaseline = "top";
+
+  for (const b of boxes) {
+    const color = CLASS_COLOR[b.cls];
+    const x = b.x * w;
+    const y = b.y * h;
+    ctx.strokeStyle = color;
+    ctx.strokeRect(x, y, b.w * w, b.h * h);
+
+    // rótulo grande com fundo para contraste
+    const padX = fontSize * 0.3;
+    const tw = ctx.measureText(b.cls).width + padX * 2;
+    const th = fontSize * 1.25;
+    const ly = y - th < 0 ? y : y - th;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, ly, tw, th);
+    ctx.fillStyle = b.cls === "PESSOA" ? "#ffffff" : "#000000";
+    ctx.fillText(b.cls, x + padX, ly + th * 0.12);
+  }
+}

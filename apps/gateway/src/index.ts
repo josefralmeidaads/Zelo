@@ -1,9 +1,15 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ClientMsg, HelloMsg, ModoModelo, ServerMsg } from "@zelo/protocol";
+import {
+  type ClientMsg,
+  type HelloMsg,
+  MAX_DETECCOES,
+  type ModoModelo,
+  type ServerMsg,
+} from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
 import { Detector } from "./detector.js";
@@ -41,13 +47,54 @@ const http = createServer((req, res) => {
   createReadStream(filePath).pipe(res);
 });
 
+// ── Estado salvo: câmeras com detecção e modo do modelo ─────────────────
+// Na raiz do repo, fora do git. Vale com o painel fechado e sobrevive a reinício.
+const estadoPath = resolve(here, "../../../.zelo-estado.json");
+
+interface EstadoSalvo {
+  detectar: number[];
+  modo: ModoModelo;
+}
+
+function validaDetectar(lista: unknown[]): number[] {
+  const ok = lista.filter(
+    (c): c is number => Number.isInteger(c) && (c as number) >= 1 && (c as number) <= config.channels,
+  );
+  return [...new Set(ok)].sort((x, y) => x - y).slice(0, MAX_DETECCOES);
+}
+
+function carregaEstado(): EstadoSalvo {
+  const padrao: EstadoSalvo = {
+    detectar: validaDetectar(Array.from({ length: config.channels }, (_, i) => i + 1)),
+    modo: config.modelNoite ? "hibrido" : "n",
+  };
+  try {
+    const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
+    return {
+      detectar: Array.isArray(s.detectar) ? validaDetectar(s.detectar) : padrao.detectar,
+      modo: s.modo === "n" || (s.modo === "hibrido" && config.modelNoite) ? s.modo : padrao.modo,
+    };
+  } catch {
+    return padrao;
+  }
+}
+
+const estado = carregaEstado();
+
+function salvaEstado(): void {
+  try {
+    writeFileSync(estadoPath, JSON.stringify(estado));
+  } catch (err) {
+    console.error(`[gateway] não salvou ${estadoPath}: ${(err as Error).message}`);
+  }
+}
+
 // ── Hub WebSocket ──────────────────────────────────────────────────────
 const wss = new WebSocketServer({ server: http, path: "/ws" });
-const clients = new Set<WebSocket>();
-
-// Modo escolhido no painel; começa pelo .env (híbrido se houver modelo da noite).
-// Não persiste: reiniciar o gateway volta ao padrão do .env.
-let modo: ModoModelo = config.modelNoite ? "hibrido" : "n";
+// Cada painel conectado -> câmeras que ele está vendo ao vivo.
+const clients = new Map<WebSocket, Set<number>>();
+// Última foto de cada câmera, já serializada: quem abre o painel vê na hora.
+const fotos = new Map<number, string>();
 
 const hello = (): HelloMsg => ({
   type: "hello",
@@ -55,8 +102,10 @@ const hello = (): HelloMsg => ({
   model: config.modelNoite ? `${config.model} / noite ${config.modelNoite}` : config.model,
   device: config.device,
   fonte: config.fonte,
-  modo,
+  modo: estado.modo,
   hibridoDisponivel: Boolean(config.modelNoite),
+  detectar: estado.detectar,
+  maxDeteccoes: MAX_DETECCOES,
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -64,38 +113,105 @@ const hello = (): HelloMsg => ({
 // acumulá-los na memória do gateway. ~1 MB ≈ 1 s de vídeo dos 4 canais.
 const MAX_BUFFERED = 1_000_000;
 
+function envia(ws: WebSocket, data: string, descartavel: boolean): void {
+  if (ws.readyState !== ws.OPEN) return;
+  if (descartavel && ws.bufferedAmount > MAX_BUFFERED) return;
+  ws.send(data);
+}
+
 function broadcast(msg: ServerMsg): void {
   const data = JSON.stringify(msg);
-  for (const ws of clients) {
-    if (ws.readyState !== ws.OPEN) continue;
-    if (msg.type === "frame" && ws.bufferedAmount > MAX_BUFFERED) continue;
-    ws.send(data);
-  }
+  for (const ws of clients.keys()) envia(ws, data, false);
 }
 
 const detector = new Detector();
-detector.on("message", (msg: ServerMsg) => broadcast(msg));
-// O detector sobe no modo do .env; reaplica o escolhido no painel se ele reiniciar.
-detector.on("spawn", () => detector.send({ type: "modo", modo }));
+
+// Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
+// ele abre/fecha os streams de vídeo de acordo.
+let assistindoEnviado = "";
+function atualizaAssistir(forcar = false): void {
+  const todos = new Set<number>();
+  for (const vendo of clients.values()) for (const ch of vendo) todos.add(ch);
+  const lista = [...todos].sort((x, y) => x - y);
+  const chave = lista.join(",");
+  if (!forcar && chave === assistindoEnviado) return;
+  assistindoEnviado = chave;
+  detector.send({ type: "assistir", channels: lista });
+}
+
+detector.on("message", (msg: ServerMsg) => {
+  const data = JSON.stringify(msg);
+  if (msg.type === "frame") {
+    // Vídeo só para quem está vendo esta câmera.
+    for (const [ws, vendo] of clients) if (vendo.has(msg.channel)) envia(ws, data, true);
+    return;
+  }
+  if (msg.type === "snapshot") fotos.set(msg.channel, data);
+  for (const ws of clients.keys()) envia(ws, data, msg.type === "snapshot");
+});
+
+// O detector sobe com o padrão; reaplica o estado salvo e o que está sendo visto.
+detector.on("spawn", () => {
+  detector.send({ type: "modo", modo: estado.modo });
+  detector.send({ type: "detectar", channels: estado.detectar });
+  atualizaAssistir(true);
+});
 
 wss.on("connection", (ws) => {
-  clients.add(ws);
+  clients.set(ws, new Set());
   ws.send(JSON.stringify(hello()));
+  for (const foto of fotos.values()) ws.send(foto);
+
   ws.on("message", (raw) => {
+    let msg: ClientMsg;
     try {
-      const msg = JSON.parse(raw.toString()) as ClientMsg;
-      if (msg.type === "toggle") detector.send(msg); // repassa ao Python
-      if (msg.type === "modo" && (msg.modo === "n" || (msg.modo === "hibrido" && config.modelNoite))) {
-        modo = msg.modo;
-        detector.send({ type: "modo", modo });
-        broadcast({ type: "modo", modo }); // todos os painéis abertos mostram a troca
-        console.log(`[painel] modo -> ${modo}`);
-      }
+      msg = JSON.parse(raw.toString()) as ClientMsg;
     } catch {
-      /* ignora lixo */
+      return; // ignora lixo
+    }
+    switch (msg.type) {
+      case "toggle":
+        detector.send(msg); // repassa ao Python
+        break;
+      case "modo":
+        if (msg.modo === "n" || (msg.modo === "hibrido" && config.modelNoite)) {
+          estado.modo = msg.modo;
+          salvaEstado();
+          detector.send({ type: "modo", modo: estado.modo });
+          broadcast({ type: "modo", modo: estado.modo }); // todos os painéis mostram a troca
+          console.log(`[painel] modo -> ${estado.modo}`);
+        }
+        break;
+      case "detectar": {
+        const atual = new Set(estado.detectar);
+        if (msg.enabled) atual.add(msg.channel);
+        else atual.delete(msg.channel);
+        const nova = validaDetectar([...atual]);
+        // Passou do teto (5ª câmera): recusa e devolve o estado para o painel se acertar.
+        if (msg.enabled && !nova.includes(msg.channel)) {
+          ws.send(JSON.stringify({ type: "estado", detectar: estado.detectar }));
+          break;
+        }
+        estado.detectar = nova;
+        salvaEstado();
+        detector.send({ type: "detectar", channels: estado.detectar });
+        broadcast({ type: "estado", detectar: estado.detectar });
+        console.log(`[painel] detecção -> câmeras ${estado.detectar.join(",") || "nenhuma"}`);
+        break;
+      }
+      case "assistir":
+        clients.set(
+          ws,
+          new Set(msg.channels.filter((c) => Number.isInteger(c) && c >= 1 && c <= config.channels)),
+        );
+        atualizaAssistir();
+        break;
     }
   });
-  ws.on("close", () => clients.delete(ws));
+  ws.on("close", () => {
+    clients.delete(ws);
+    atualizaAssistir(); // painel fechado não segura vídeo aberto
+  });
 });
 
 detector.start();

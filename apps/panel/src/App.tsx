@@ -1,20 +1,87 @@
 import type { DetectGroup, ModoModelo } from "@zelo/protocol";
-import { Shield, Wifi, WifiOff } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowLeft, Shield, Wifi, WifiOff } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { CameraTile } from "@/components/CameraTile";
+import { SnapshotCard } from "@/components/SnapshotCard";
 import { Switch } from "@/components/ui/switch";
 import { useZeloSocket } from "@/lib/useZeloSocket";
 
 type Toggles = Record<number, { pessoas: boolean; veiculos: boolean }>;
 
+/**
+ * fotos  = padrão: última foto de cada câmera, zero vídeo ao vivo.
+ * camera = uma câmera ao vivo por vez.
+ * todas  = todas ao vivo (a detecção continua só nas escolhidas, máx. 4).
+ */
+type Vista = "fotos" | "camera" | "todas";
+
+/** Botões lado a lado, um ativo (seletor de modelo e de visão). */
+function Segmentado<T extends string>({
+  opcoes,
+  valor,
+  onChange,
+  rotulo,
+}: {
+  opcoes: readonly { valor: T; texto: string; dica: string; desabilitado?: boolean }[];
+  valor: T;
+  onChange: (v: T) => void;
+  rotulo: string;
+}) {
+  return (
+    <div className="flex items-center rounded-md border p-0.5 text-xs" role="radiogroup" aria-label={rotulo}>
+      {opcoes.map((o) => {
+        const ativo = valor === o.valor;
+        return (
+          <button
+            key={o.valor}
+            type="button"
+            role="radio"
+            aria-checked={ativo}
+            disabled={o.desabilitado}
+            onClick={() => !ativo && onChange(o.valor)}
+            title={o.dica}
+            className={`rounded px-2.5 py-1 transition-colors disabled:opacity-40 ${
+              ativo
+                ? "bg-[color:var(--color-ok)] font-semibold text-black"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {o.texto}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function App() {
   const { state, send } = useZeloSocket();
   const [toggles, setToggles] = useState<Toggles>({});
+  const [vista, setVista] = useState<Vista>("fotos");
+  const [camSel, setCamSel] = useState(1);
+  const [visivel, setVisivel] = useState(!document.hidden);
 
   const channels = useMemo(
     () => Array.from({ length: state.channels }, (_, i) => i + 1),
     [state.channels],
   );
+  const detectar = useMemo(() => new Set(state.detectar), [state.detectar]);
+  const podeLigar = detectar.size < state.maxDeteccoes;
+
+  // Janela minimizada/oculta: não pede vídeo nenhum (o Edge congela a página e o
+  // vídeo seria só custo de rede e CPU sem ninguém olhando).
+  useEffect(() => {
+    const onVis = () => setVisivel(!document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  // Diz ao gateway quais câmeras este painel vê ao vivo. Reenvia ao reconectar.
+  useEffect(() => {
+    if (!state.connected) return;
+    const lista = !visivel ? [] : vista === "camera" ? [camSel] : vista === "todas" ? channels : [];
+    send({ type: "assistir", channels: lista });
+  }, [state.connected, visivel, vista, camSel, channels, send]);
 
   const get = (ch: number) => toggles[ch] ?? { pessoas: true, veiculos: true };
 
@@ -33,79 +100,86 @@ export function App() {
   };
 
   const allOn = (group: DetectGroup) => channels.every((ch) => get(ch)[group]);
-
   const setModo = (modo: ModoModelo) => send({ type: "modo", modo });
+  const setDetectar = (ch: number, enabled: boolean) => send({ type: "detectar", channel: ch, enabled });
+  const abrir = (ch: number) => {
+    setCamSel(ch);
+    setVista("camera");
+  };
 
-  // Modelo que cada câmera está usando agora (vem nas stats de cada frame).
+  // Modelo que cada câmera com detecção está usando agora (vem na foto/quadro).
   const ativos = useMemo(() => {
     const cont = new Map<string, number>();
     let device = "";
-    for (const v of state.views.values()) {
-      const m = v.stats?.model;
+    for (const ch of state.detectar) {
+      const v = state.views.get(ch);
+      const m = v?.snapshot?.detectando ? v.snapshot.model : v?.stats?.model;
       if (m) cont.set(m, (cont.get(m) ?? 0) + 1);
-      device ||= v.stats?.device ?? "";
+      device ||= v?.snapshot?.device ?? v?.stats?.device ?? "";
     }
     const lista = [...cont]
       .map(([m, n]) => `${m.replace(/^yolo/, "").replace(/_int8$/, "")} ×${n}`)
       .join(" · ");
     return lista && `${lista} · ${device}`;
-  }, [state.views]);
+  }, [state.detectar, state.views]);
+
+  const tile = (ch: number) => (
+    <CameraTile
+      key={ch}
+      channel={ch}
+      view={state.views.get(ch)}
+      pessoas={get(ch).pessoas}
+      veiculos={get(ch).veiculos}
+      detectando={detectar.has(ch)}
+      onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+    />
+  );
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b bg-background/80 px-4 py-3 backdrop-blur">
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background/80 px-4 py-3 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2">
           <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
           <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
+          <Segmentado
+            rotulo="Visão"
+            valor={vista}
+            onChange={setVista}
+            opcoes={[
+              { valor: "fotos", texto: "Fotos", dica: "Última foto de cada câmera (sem vídeo ao vivo)" },
+              { valor: "camera", texto: "Câmera", dica: "Uma câmera ao vivo por vez" },
+              {
+                valor: "todas",
+                texto: "Todas ao vivo",
+                dica: `Todas ao vivo; detecção continua só nas escolhidas (máx. ${state.maxDeteccoes})`,
+              },
+            ]}
+          />
           {state.model && (
-            <div
-              className="flex items-center rounded-md border p-0.5 text-xs"
-              role="radiogroup"
-              aria-label="Modelo de detecção"
-            >
-              {(
-                [
-                  ["n", "YOLO26n"],
-                  ["hibrido", "Híbrido"],
-                ] as const
-              ).map(([valor, rotulo]) => {
-                const ativo = state.modo === valor;
-                const desabilitado = valor === "hibrido" && !state.hibridoDisponivel;
-                return (
-                  <button
-                    key={valor}
-                    type="button"
-                    role="radio"
-                    aria-checked={ativo}
-                    disabled={desabilitado}
-                    onClick={() => !ativo && setModo(valor)}
-                    title={
-                      valor === "n"
-                        ? "YOLO26n em todas as câmeras (menor custo)"
-                        : desabilitado
-                          ? "Defina ZELO_MODEL_NOITE no .env para habilitar"
-                          : "26n de dia; 26s só nas câmeras em infravermelho"
-                    }
-                    className={`rounded px-2.5 py-1 transition-colors disabled:opacity-40 ${
-                      ativo
-                        ? "bg-[color:var(--color-ok)] font-semibold text-black"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {rotulo}
-                  </button>
-                );
-              })}
-            </div>
+            <Segmentado
+              rotulo="Modelo de detecção"
+              valor={state.modo}
+              onChange={setModo}
+              opcoes={[
+                { valor: "n", texto: "YOLO26n", dica: "YOLO26n em todas as câmeras (menor custo)" },
+                {
+                  valor: "hibrido",
+                  texto: "Híbrido",
+                  desabilitado: !state.hibridoDisponivel,
+                  dica: state.hibridoDisponivel
+                    ? "26n de dia; 26s só nas câmeras em infravermelho"
+                    : "Defina ZELO_MODEL_NOITE no .env para habilitar",
+                },
+              ]}
+            />
           )}
-          {ativos && (
-            <span
-              className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-              title="Modelo em uso agora, por câmera"
-            >
-              ativo: {ativos}
-            </span>
-          )}
+          <span
+            className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+            title="Câmeras com detecção / máximo · modelo em uso agora"
+          >
+            detecção {detectar.size}/{state.maxDeteccoes}
+            {ativos && ` · ${ativos}`}
+          </span>
         </div>
 
         <div className="flex items-center gap-5 text-sm">
@@ -130,18 +204,54 @@ export function App() {
         </div>
       </header>
 
-      <main className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
-        {channels.map((ch) => (
-          <CameraTile
-            key={ch}
-            channel={ch}
-            view={state.views.get(ch)}
-            pessoas={get(ch).pessoas}
-            veiculos={get(ch).veiculos}
-            onToggle={(group, enabled) => setChannel(ch, group, enabled)}
-          />
-        ))}
-      </main>
+      {vista === "fotos" && (
+        <main className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
+          {channels.map((ch) => (
+            <SnapshotCard
+              key={ch}
+              channel={ch}
+              view={state.views.get(ch)}
+              detectando={detectar.has(ch)}
+              podeLigar={podeLigar}
+              maxDeteccoes={state.maxDeteccoes}
+              pessoas={get(ch).pessoas}
+              veiculos={get(ch).veiculos}
+              onDetectar={(v) => setDetectar(ch, v)}
+              onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+              onAbrir={() => abrir(ch)}
+            />
+          ))}
+        </main>
+      )}
+
+      {vista === "camera" && (
+        <main className="mx-auto flex max-w-5xl flex-col gap-3 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setVista("fotos")}
+              className="flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Fotos
+            </button>
+            <Segmentado
+              rotulo="Câmera"
+              valor={String(camSel)}
+              onChange={(v) => setCamSel(Number(v))}
+              opcoes={channels.map((ch) => ({
+                valor: String(ch),
+                texto: `Canal ${ch}`,
+                dica: detectar.has(ch) ? "Com detecção" : "Sem detecção",
+              }))}
+            />
+          </div>
+          {tile(camSel)}
+        </main>
+      )}
+
+      {vista === "todas" && (
+        <main className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">{channels.map(tile)}</main>
+      )}
     </div>
   );
 }

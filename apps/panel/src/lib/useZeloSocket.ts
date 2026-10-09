@@ -5,14 +5,17 @@ import type {
   FrameMsg,
   ModoModelo,
   ServerMsg,
+  SnapshotMsg,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface ChannelView {
-  phase: ChannelPhase;
+  phase?: ChannelPhase; // conexão do vídeo ao vivo
   detail?: string;
+  phaseDet?: ChannelPhase; // conexão da detecção (stream principal)
   frame?: FrameMsg;
   stats?: ChannelStats;
+  snapshot?: SnapshotMsg;
 }
 
 export interface ZeloState {
@@ -23,14 +26,17 @@ export interface ZeloState {
   fonte: string;
   modo: ModoModelo;
   hibridoDisponivel: boolean;
+  detectar: number[];
+  maxDeteccoes: number;
   views: Map<number, ChannelView>;
 }
 
 const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 
 /**
- * Conexão única com o gateway. Frames chegam já com as caixas daquele frame.
- * "Último frame vence": o estado guarda só o frame mais recente por canal.
+ * Conexão única com o gateway. Por padrão chegam só fotos; vídeo ao vivo só das
+ * câmeras pedidas com {type:"assistir"}. "Último frame vence": guarda só o mais
+ * recente por canal.
  */
 export function useZeloSocket() {
   const [state, setState] = useState<ZeloState>({
@@ -41,6 +47,8 @@ export function useZeloSocket() {
     fonte: "",
     modo: "n",
     hibridoDisponivel: false,
+    detectar: [],
+    maxDeteccoes: 4,
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
@@ -66,23 +74,33 @@ export function useZeloSocket() {
           return;
         }
         setState((s) => {
-          if (msg.type === "hello") {
-            return {
-              ...s,
-              channels: msg.channels,
-              model: msg.model,
-              device: msg.device,
-              fonte: msg.fonte,
-              modo: msg.modo,
-              hibridoDisponivel: msg.hibridoDisponivel,
-            };
+          switch (msg.type) {
+            case "hello":
+              return {
+                ...s,
+                channels: msg.channels,
+                model: msg.model,
+                device: msg.device,
+                fonte: msg.fonte,
+                modo: msg.modo,
+                hibridoDisponivel: msg.hibridoDisponivel,
+                detectar: msg.detectar,
+                maxDeteccoes: msg.maxDeteccoes,
+              };
+            case "modo":
+              return { ...s, modo: msg.modo };
+            case "estado":
+              return { ...s, detectar: msg.detectar };
           }
-          if (msg.type === "modo") return { ...s, modo: msg.modo };
           const views = new Map(s.views);
+          const prev = views.get(msg.channel) ?? {};
           if (msg.type === "frame") {
-            views.set(msg.channel, { phase: "streaming", frame: msg, stats: msg.stats });
-          } else if (msg.type === "phase") {
-            const prev = views.get(msg.channel);
+            views.set(msg.channel, { ...prev, phase: "streaming", frame: msg, stats: msg.stats });
+          } else if (msg.type === "snapshot") {
+            views.set(msg.channel, { ...prev, snapshot: msg });
+          } else if (msg.stream === "deteccao") {
+            views.set(msg.channel, { ...prev, phaseDet: msg.phase });
+          } else {
             views.set(msg.channel, { ...prev, phase: msg.phase, detail: msg.detail });
           }
           return { ...s, views };

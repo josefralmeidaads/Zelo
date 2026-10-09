@@ -65,11 +65,43 @@ export interface FrameMsg {
   stats: ChannelStats;
 }
 
+/** Teto de câmeras com detecção ao mesmo tempo: o orçamento da GPU é 4 câmeras × 5 det/s. */
+export const MAX_DETECCOES = 4;
+
+/** Qual conexão do canal mudou: a da detecção (principal) ou a do vídeo ao vivo. */
+export type StreamKind = "deteccao" | "video";
+
 export interface PhaseMsg {
   type: "phase";
   channel: number;
   phase: ChannelPhase;
   detail?: string;
+  stream?: StreamKind;
+}
+
+/**
+ * Foto do último quadro (JPEG reduzido) com as caixas daquele quadro. É o que o
+ * painel mostra por padrão: sem vídeo ao vivo, sem conexão extra com o DVR. Sai
+ * do stream que a detecção já decodifica, a cada ~10 s ou ~2 s com detecção.
+ */
+export interface SnapshotMsg {
+  type: "snapshot";
+  channel: number;
+  ts: number; // epoch ms do quadro
+  jpeg: string; // base64, sem prefixo data:
+  boxes: Box[];
+  width: number;
+  height: number;
+  detectando: boolean;
+  inferMs: number;
+  model: string;
+  device: string;
+}
+
+/** Câmeras com detecção ligada (máx. MAX_DETECCOES), salvo no gateway; vale com o painel fechado. */
+export interface EstadoMsg {
+  type: "estado";
+  detectar: number[];
 }
 
 /**
@@ -88,6 +120,8 @@ export interface HelloMsg {
   fonte: string; // principal | substream | hibrido
   modo: ModoModelo;
   hibridoDisponivel: boolean; // false sem ZELO_MODEL_NOITE no .env
+  detectar: number[];
+  maxDeteccoes: number;
 }
 
 /** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */
@@ -96,7 +130,7 @@ export interface ModoMsg {
   modo: ModoModelo;
 }
 
-export type ServerMsg = FrameMsg | PhaseMsg | HelloMsg | ModoMsg;
+export type ServerMsg = FrameMsg | PhaseMsg | HelloMsg | ModoMsg | SnapshotMsg | EstadoMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -108,7 +142,24 @@ export interface ToggleMsg {
   channel?: number; // ausente = global
 }
 
-export type ClientMsg = ToggleMsg | ModoMsg;
+/**
+ * Câmeras que este painel está vendo ao vivo. Só elas recebem vídeo; o gateway
+ * junta os pedidos de todos os painéis e o detector abre só esses streams.
+ * Lista vazia = só fotos (zero vídeo ao vivo).
+ */
+export interface AssistirMsg {
+  type: "assistir";
+  channels: number[];
+}
+
+/** Liga/desliga a detecção de uma câmera (o gateway recusa passar de MAX_DETECCOES). */
+export interface DetectarMsg {
+  type: "detectar";
+  channel: number;
+  enabled: boolean;
+}
+
+export type ClientMsg = ToggleMsg | ModoMsg | AssistirMsg | DetectarMsg;
 
 export const isServerMsg = (m: unknown): m is ServerMsg =>
   typeof m === "object" && m !== null && "type" in m;

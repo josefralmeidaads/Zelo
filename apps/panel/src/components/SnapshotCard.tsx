@@ -1,0 +1,122 @@
+import { ImageOff, Play } from "lucide-react";
+import { useRef } from "react";
+import { Switch } from "@/components/ui/switch";
+import { useJpegNoCanvas } from "@/lib/desenho";
+import type { ChannelView } from "@/lib/useZeloSocket";
+
+interface Props {
+  channel: number;
+  view: ChannelView | undefined;
+  detectando: boolean;
+  podeLigar: boolean; // false quando já há MAX_DETECCOES câmeras com detecção
+  maxDeteccoes: number;
+  pessoas: boolean;
+  veiculos: boolean;
+  onDetectar: (enabled: boolean) => void;
+  onToggle: (group: "pessoas" | "veiculos", enabled: boolean) => void;
+  onAbrir: () => void;
+}
+
+const hora = (ts: number) =>
+  new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/**
+ * Foto do último quadro da câmera, com as caixas daquele quadro. Não abre vídeo:
+ * câmera sem detecção não tem nenhuma conexão com o DVR.
+ */
+export function SnapshotCard({
+  channel,
+  view,
+  detectando,
+  podeLigar,
+  maxDeteccoes,
+  pessoas,
+  veiculos,
+  onDetectar,
+  onToggle,
+  onAbrir,
+}: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const foto = view?.snapshot;
+  useJpegNoCanvas(canvasRef, foto?.jpeg, foto?.boxes);
+
+  const semSinal = detectando && view?.phaseDet === "erro";
+  const status = semSinal
+    ? { texto: "sem sinal", cor: "bg-[color:var(--color-danger)]" }
+    : detectando
+      ? { texto: "detectando", cor: "bg-[color:var(--color-ok)]" }
+      : { texto: "sem detecção", cor: "bg-muted-foreground/60" };
+
+  return (
+    <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
+      <button
+        type="button"
+        onClick={onAbrir}
+        className="group relative aspect-video bg-black text-left"
+        title="Abrir esta câmera ao vivo"
+      >
+        <canvas ref={canvasRef} className="h-full w-full object-contain" />
+        {!foto && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+            <ImageOff className="h-8 w-8" />
+            <span className="text-sm">Aguardando a primeira foto…</span>
+          </div>
+        )}
+        <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
+          Canal {channel}
+        </span>
+        <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
+          <span className={`h-2 w-2 rounded-full ${status.cor}`} />
+          {status.texto}
+        </span>
+        {foto && (
+          <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white/80">
+            foto {hora(foto.ts)}
+            {foto.detectando && ` · ${foto.model.replace(/^yolo/, "").replace(/_/g, " ")}`}
+          </span>
+        )}
+        <span className="absolute inset-0 hidden items-center justify-center bg-black/30 group-hover:flex">
+          <span className="flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-sm text-white">
+            <Play className="h-4 w-4" /> Ao vivo
+          </span>
+        </span>
+      </button>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs">
+        <label
+          className="flex items-center gap-2"
+          title={
+            !detectando && !podeLigar
+              ? `Máximo de ${maxDeteccoes} câmeras com detecção: desligue outra primeiro`
+              : "Detecção em segundo plano, mesmo com o painel fechado"
+          }
+        >
+          <span className="font-medium">Detecção</span>
+          <Switch
+            checked={detectando}
+            disabled={!detectando && !podeLigar}
+            onCheckedChange={onDetectar}
+          />
+        </label>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2">
+            <span className="text-[color:var(--color-ok)]">Pessoas</span>
+            <Switch
+              checked={pessoas}
+              disabled={!detectando}
+              onCheckedChange={(v) => onToggle("pessoas", v)}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <span>Veículos</span>
+            <Switch
+              checked={veiculos}
+              disabled={!detectando}
+              onCheckedChange={(v) => onToggle("veiculos", v)}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}

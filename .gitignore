@@ -23,3 +23,6 @@ calib/
 
 # log que o compilador da GPU Intel (OpenVINO) gera sozinho
 kernel.errors.txt
+
+# estado do painel salvo pelo gateway (câmeras com detecção, modo do modelo)
+.zelo-estado.json

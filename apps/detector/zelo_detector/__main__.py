@@ -1,4 +1,4 @@
-"""Entrada do detector. Sobe um worker por canal e lê comandos (toggle) do stdin."""
+"""Entrada do detector. Um controlador por canal; comandos do painel chegam pelo stdin."""
 
 from __future__ import annotations
 
@@ -6,37 +6,47 @@ import json
 import sys
 import threading
 
-from .camera import CameraWorker, ChannelState, emit
+from .camera import Canal, ChannelState
 from .config import load_config
 from .dianoite import Seletor, SobDemanda
 from .model import MODELS_DIR, Model
 
+# Espelha MAX_DETECCOES do @zelo/protocol: orçamento da GPU = 4 câmeras × 5 det/s.
+# O gateway já limita; aqui é a segunda trava, para nunca passar do teto.
+MAX_DETECCOES = 4
 
-def _read_commands(
-    states: dict[int, ChannelState], channels: int, noite: SobDemanda | None
-) -> None:
-    """Lê linhas JSON do stdin: toggle de grupo e troca de modo (n | hibrido) do painel."""
+
+def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
+    """Linhas JSON do stdin (do gateway): toggle, modo, detectar e assistir."""
     for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
         try:
             msg = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if msg.get("type") == "modo":
+        tipo = msg.get("type")
+        if tipo == "modo":
             if noite is not None:
                 noite.define_ativo(msg.get("modo") == "hibrido")
-            continue
-        if msg.get("type") != "toggle":
-            continue
-        group = msg.get("group")
-        enabled = bool(msg.get("enabled"))
-        targets = [msg["channel"]] if "channel" in msg else list(range(1, channels + 1))
-        for ch in targets:
-            st = states.get(ch)
-            if st and group in ("pessoas", "veiculos"):
-                setattr(st.toggles, group, enabled)
+        elif tipo == "detectar":
+            escolhidos = [c for c in msg.get("channels", []) if c in canais][:MAX_DETECCOES]
+            for ch, canal in canais.items():
+                canal.state.detectar = ch in escolhidos
+                canal.aplicar()
+        elif tipo == "assistir":
+            vendo = set(msg.get("channels", []))
+            for ch, canal in canais.items():
+                canal.state.assistindo = ch in vendo
+                canal.aplicar()
+        elif tipo == "toggle":
+            group = msg.get("group")
+            if group not in ("pessoas", "veiculos"):
+                continue
+            alvo = [msg["channel"]] if "channel" in msg else list(canais)
+            for ch in alvo:
+                canal = canais.get(ch)
+                if canal:
+                    setattr(canal.state.toggles, group, bool(msg.get("enabled")))
+                    canal.aplicar()  # as duas off = fecha o stream de detecção
 
 
 def main() -> int:
@@ -64,27 +74,25 @@ def main() -> int:
         file=sys.stderr,
     )
 
-    states: dict[int, ChannelState] = {}
-    workers: list[CameraWorker] = []
+    canais: dict[int, Canal] = {}
     for ch in range(1, cfg.channels + 1):
-        st = ChannelState()
-        states[ch] = st
+        # Padrão até o gateway mandar o estado salvo: detecção nas primeiras 4.
+        st = ChannelState(detectar=ch <= MAX_DETECCOES)
         # Um Seletor por canal: cada câmera entra em IR na sua hora.
-        w = CameraWorker(cfg, ch, Seletor(ch, model, noite), st)
-        workers.append(w)
-        w.start()
+        canais[ch] = Canal(cfg, ch, Seletor(ch, model, noite), st)
+    for canal in canais.values():
+        canal.aplicar()
 
-    cmd_thread = threading.Thread(
-        target=_read_commands, args=(states, cfg.channels, noite), daemon=True
-    )
-    cmd_thread.start()
-
+    # Roda enquanto o gateway estiver vivo: stdin fechado = gateway saiu, então
+    # encerra junto em vez de ficar órfão segurando conexões com o DVR.
+    cmd = threading.Thread(target=_read_commands, args=(canais, noite), daemon=True)
+    cmd.start()
     try:
-        for w in workers:
-            w.join()
+        cmd.join()
     except KeyboardInterrupt:
-        for w in workers:
-            w.stop()
+        pass
+    for canal in canais.values():
+        canal.stop()
     return 0
 
 
