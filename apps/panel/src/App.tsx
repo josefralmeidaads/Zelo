@@ -145,7 +145,7 @@ export function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background/80 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
           <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>

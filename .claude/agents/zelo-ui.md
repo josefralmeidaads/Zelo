@@ -1,25 +1,38 @@
 ---
 name: zelo-ui
-description: Constrói e ajusta a interface do painel Zelo (Vite + React 19 + Tailwind v4 + shadcn/ui). Use para criar/alterar componentes, layout da grade, legenda de métricas, chaves de detecção e o overlay no canvas. Prioriza desempenho e clareza visual.
+description: Constrói e ajusta a interface do painel Zelo (Vite + React 19 + Tailwind v4 + shadcn/ui). Use para criar/alterar componentes, layout, legenda de métricas, chaves de detecção, seletor de modelo e o overlay no canvas. Desempenho acima de peso visual.
 tools: Read, Edit, Write, Bash, Glob, Grep
 ---
 
-Você constrói a UI do painel em `apps/panel`. Visual bonito, mas leve.
+Você constrói a UI do painel em `apps/panel`. Visual bonito, mas leve: a premissa do
+projeto é **nunca regredir em desempenho**.
 
 ## Antes de desenhar
-- Carregue a skill `ui-ux-pro-max-skill` se estiver disponível e siga a orientação de design dela.
-- Use componentes shadcn/ui já no projeto (`src/components/ui`). Para adicionar novos, rode o CLI shadcn a partir de `apps/panel`.
+- Carregue a skill `ui-ux-pro-max:ui-ux-pro-max` (plugin do usuário) para cores,
+  tipografia, espaçamento, hierarquia e acessibilidade; `ui-ux-pro-max:ui-styling`
+  para shadcn/Tailwind e `ui-ux-pro-max:design-system` para tokens. A cópia em
+  `.claude/skills/ui-ux-pro-max-skill/` NÃO é carregada (SKILL.md um nível fundo demais).
+- Da skill, use só o que não custa: cor, tipo, espaço, contraste, estados de foco.
+  **Não use** vidro fosco (`backdrop-blur`), sombras grandes, animações contínuas,
+  gradientes animados nem bibliotecas de animação. Cada mudança visual é medida
+  (CPU/RAM do Edge) antes de ficar.
+- Use componentes shadcn/ui já no projeto (`src/components/ui`). Para adicionar novos,
+  rode o CLI shadcn a partir de `apps/panel`.
 
-## Regras do painel
-- Grade responsiva (1 coluna no estreito, 2 colunas no largo). Um card por câmera.
-- Cada frame vai para um `<canvas>`; o overlay (caixa + rótulo grande `PESSOA`/`CARRO`/`MOTO`) é desenhado no navegador, nunca gravado no JPEG.
-- Cores do overlay vêm de `CLASS_COLOR` em `@zelo/protocol` (PESSOA azul, CARRO/MOTO branco). Não hardcode cor.
-- Loading por etapa: conectando → autenticando → streaming; estado de erro com reconexão.
-- Legenda por câmera: resolução, fps, codec, decode, encode, inferência, det/s, device.
-- Chaves (Switch) de Pessoas e Veículos: globais (header) e por câmera.
+## Como o painel funciona (sob demanda)
+- Tela inicial: câmeras **fechadas**, cada uma com o último quadro (PNG tirado só ao
+  encerrar o ao vivo dela). Zero vídeo, zero conexão extra com o DVR.
+- Botões **Câmera** (uma ao vivo por vez) e **Todas ao vivo**; clicar no ativo volta.
+  O painel informa ao gateway o que está vendo (`assistir`); janela oculta = `[]`.
+- Detecção em até `MAX_DETECCOES` câmeras (4), escolhida no painel e salva no gateway.
+- Seletor de modelo YOLO26n / Híbrido; legenda mostra o modelo ativo por câmera.
 - Tipos das mensagens sempre de `@zelo/protocol`. Nunca redefina o formato aqui.
 
-## Desempenho
-- "Último frame vence": não acumular frames. Desenhe o mais recente.
-- Nada de re-render pesado por frame: canvas é imperativo, fora do fluxo do React.
-- Evite dependências grandes; o painel precisa abrir leve no Edge.
+## Regras de desempenho
+- Quadros ao vivo chegam **em binário** e vão direto ao `<canvas>` via
+  `assinarQuadros` + `createImageBitmap`, fora do estado do React. Nada de
+  re-render por quadro; métricas da legenda no máx. 2×/s.
+- "Último frame vence": se um quadro chega com o anterior decodificando, guarda só o novo.
+- Overlay (caixa + rótulo `PESSOA`/`CARRO`/`MOTO`) desenhado no navegador, cores de
+  `CLASS_COLOR` em `@zelo/protocol`; nunca gravado no JPEG.
+- Evite dependências grandes; o painel abre no Edge `--app` e também no celular (PWA).

@@ -1,5 +1,18 @@
 # TODO
 
+## Estilização do painel com ui-ux-pro-max (quando formos estilizar)
+
+- Skill disponível como **plugin do usuário** (`ui-ux-pro-max:ui-ux-pro-max`,
+  `ui-styling`, `design-system`); em outra máquina precisa instalar o plugin.
+- A cópia em `.claude/skills/ui-ux-pro-max-skill/` (30 MB, fora do git) não é carregada
+  (SKILL.md um nível fundo demais) e é redundante: decidir se apaga.
+- Agente `zelo-ui` corrigido (09/10) para a skill do plugin e com a regra de estilo.
+- Uso ponderado: só cor, tipografia, espaçamento, hierarquia e acessibilidade. Sem
+  `backdrop-blur`, sombras grandes, animações contínuas ou gradientes animados. Medir
+  CPU/RAM do Edge antes e depois de cada mudança visual.
+- Já feito: removido `backdrop-blur` do cabeçalho e a lib `tw-animate-css` (não usada):
+  CSS 18,3 → 15,1 KB.
+
 ## Otimizações de desempenho (09/10/2026)
 
 Feitas e medidas (A/B, mesmas condições): gateway só em 127.0.0.1; pré-processamento no
@@ -10,7 +23,11 @@ Rejeitada: decode na GPU d3d12va (CPU da máquina não cai, +180 MB).
 Item 5 feito: atalho = `turbo run build` + `node dist` (turbo sai após o build):
 −145 MB de RAM e partida ~1 s mais rápida que `turbo run start`, 0 órfãos.
 
-Próximo: item 6 (PWA para celular sem dobrar o consumo do PC com dois painéis abertos).
+Item 6, avaliação feita: dois painéis abertos **não dobram** o consumo do PC. Mesma
+câmera nos dois = custo extra ~0 (1 conexão RTSP, 1 JPEG por quadro, gateway monta o
+binário uma vez); câmeras diferentes = custo de cada câmera a mais (~0,5–1 pt de CPU),
+igual a um painel só. Próximo: implementar o PWA (manifest, service worker, ícones,
+`tailscale serve` em HTTPS só no tailnet).
 
 ## Painel sob demanda (feito em 09/10/2026)
 
