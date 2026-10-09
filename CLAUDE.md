@@ -10,7 +10,7 @@ RTSP (por canal) ─▶ detector (Python/OpenVINO) ─WebSocket─▶ gateway (N
 
 - **apps/detector** (Python 3.12, uv): lê cada canal RTSP pelo substream, decodifica (PyAV), roda YOLO26n em OpenVINO, envia por WebSocket cada frame em JPEG **já com as caixas daquele frame**. Vídeo e overlay nunca dessincronizam.
 - **apps/gateway** (Node 22, TypeScript): hub WebSocket, supervisor do processo Python, servidor dos estáticos do painel buildado. É o único processo que os atalhos iniciam.
-- **apps/panel** (Vite + React 19 + Tailwind v4 + shadcn/ui): **sob demanda**. Visão padrão **Fotos** (último quadro de cada câmera, zero vídeo ao vivo); **Câmera** (uma ao vivo por vez); **Todas ao vivo**. Seleção de quais câmeras detectam (máx. 4, salvo no gateway, vale com o painel fechado), chaves de Pessoas/Veículos, seletor de modelo YOLO26n/Híbrido. Janela oculta = não pede vídeo.
+- **apps/panel** (Vite + React 19 + Tailwind v4 + shadcn/ui): **sob demanda**. Tela inicial = câmeras fechadas, cada uma com o **último quadro (PNG tirado ao encerrar o ao vivo dela)**, zero vídeo; botão **Câmera** (uma ao vivo por vez) e **Todas ao vivo**. Seleção de quais câmeras detectam (máx. 4, salvo no gateway, vale com o painel fechado), chaves de Pessoas/Veículos, seletor de modelo YOLO26n/Híbrido. Janela oculta = não pede vídeo.
 - **packages/protocol**: tipos TypeScript das mensagens WebSocket. Fonte única da verdade entre gateway e painel.
 
 ## Regras do projeto
@@ -89,9 +89,9 @@ uv run zelo-detector    # roda o detector standalone
   +6 pts GPU nos canais em IR; caminhonete do canal 3 em IR 0 → 13/15.
 - **Painel sob demanda (09/10):** o detector só abre a conexão RTSP que alguém usa
   (`camera.Canal`): stream de detecção nas câmeras escolhidas (máx. 4, `.zelo-estado.json`
-  na raiz, fora do git) e substream só da câmera aberta ao vivo. Fotos (640 px) saem do
-  quadro já decodificado a cada 10 s, ou 2 s com detecção. Só fotos = 4 conexões com o
-  DVR (eram 8). O gateway manda vídeo só a quem assiste e guarda a última foto. Abrir ao
+  na raiz, fora do git) e substream só da câmera aberta ao vivo. **Uma foto por câmera,
+  só ao encerrar o ao vivo** (último quadro, PNG), salva em `.zelo-fotos/` — nunca
+  periódica. Câmeras fechadas = 4 conexões com o DVR (eram 8). O gateway manda vídeo só a quem assiste e guarda a última foto. Abrir ao
   vivo uma câmera sem detecção leva ~4 s (handshake RTSP pelo relay).
 - Relatório completo: `docs/relatorio-2026-10-08.md`. Rollback: tags `backup/2026-10-08-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

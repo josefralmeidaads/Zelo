@@ -2,13 +2,14 @@ import { type Box, CLASS_COLOR } from "@zelo/protocol";
 import { type RefObject, useEffect, useRef } from "react";
 
 /**
- * Pinta um JPEG (base64) no <canvas> e as caixas por cima, no navegador — texto
- * nítido em qualquer tamanho. Imagem e caixas vêm da mesma mensagem, então nunca
- * dessincronizam. Usado pela foto e pelo vídeo ao vivo.
+ * Pinta uma imagem (base64: JPEG do vídeo ao vivo ou PNG do último quadro) no
+ * <canvas> e as caixas por cima, no navegador — texto nítido em qualquer tamanho.
+ * Imagem e caixas vêm da mesma mensagem, então nunca dessincronizam.
  */
-export function useJpegNoCanvas(
+export function useImagemNoCanvas(
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  jpeg: string | undefined,
+  base64: string | undefined,
+  mime: "image/jpeg" | "image/png",
   boxes: Box[] | undefined,
 ) {
   // Um <img> reaproveitado por canvas: evita alocar um elemento por quadro.
@@ -16,12 +17,12 @@ export function useJpegNoCanvas(
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!jpeg || !canvas) return;
+    if (!base64 || !canvas) return;
     const img = imgRef.current ?? new Image();
     imgRef.current = img;
     img.onload = () => desenha(canvas, img, boxes ?? []);
-    img.src = `data:image/jpeg;base64,${jpeg}`;
-  }, [canvasRef, jpeg, boxes]);
+    img.src = `data:${mime};base64,${base64}`;
+  }, [canvasRef, base64, mime, boxes]);
 }
 
 function desenha(canvas: HTMLCanvasElement, img: HTMLImageElement, boxes: Box[]) {

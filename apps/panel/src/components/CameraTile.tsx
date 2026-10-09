@@ -1,7 +1,7 @@
 import { Loader2, VideoOff } from "lucide-react";
 import { useRef } from "react";
 import { Switch } from "@/components/ui/switch";
-import { useJpegNoCanvas } from "@/lib/desenho";
+import { useImagemNoCanvas } from "@/lib/desenho";
 import type { ChannelView } from "@/lib/useZeloSocket";
 
 const PHASE_LABEL: Record<string, string> = {
@@ -24,7 +24,7 @@ interface Props {
 /** Vídeo ao vivo de uma câmera (só existe enquanto alguém a está vendo). */
 export function CameraTile({ channel, view, pessoas, veiculos, detectando, onToggle }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  useJpegNoCanvas(canvasRef, view?.frame?.jpeg, view?.frame?.boxes);
+  useImagemNoCanvas(canvasRef, view?.frame?.jpeg, "image/jpeg", view?.frame?.boxes);
 
   const streaming = view?.phase === "streaming" && view.frame;
   const stats = view?.stats;

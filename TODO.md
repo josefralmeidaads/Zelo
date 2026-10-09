@@ -2,8 +2,9 @@
 
 ## Painel sob demanda (feito em 09/10/2026)
 
-Fotos por padrão, uma câmera ao vivo por vez ou todas, detecção em até 4 câmeras
-escolhidas (vale com o painel fechado). Medido em 10 min contra as 4 ao vivo:
+Câmeras fechadas por padrão (cada uma com o último quadro em PNG, tirado só ao
+encerrar o ao vivo dela), uma câmera ao vivo por vez ou todas, detecção em até 4
+câmeras escolhidas (vale com o painel fechado). Medido em 10 min contra as 4 ao vivo:
 CPU da máquina 23,1% → 12,2%, detector 11,0% → 7,9%, Edge 1,3% → 0,2%, internet
 do cliente 3,33 → 2,47 Mbps, conexões com o DVR 8 → 4; GPU igual (12%).
 

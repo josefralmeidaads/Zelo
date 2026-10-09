@@ -80,15 +80,15 @@ export interface PhaseMsg {
 }
 
 /**
- * Foto do último quadro (JPEG reduzido) com as caixas daquele quadro. É o que o
- * painel mostra por padrão: sem vídeo ao vivo, sem conexão extra com o DVR. Sai
- * do stream que a detecção já decodifica, a cada ~10 s ou ~2 s com detecção.
+ * Último quadro da câmera, em PNG, capturado quando a conexão ao vivo dela é
+ * encerrada. Fica no lugar do vídeo enquanto a câmera está fechada: custo zero
+ * (nenhuma conexão com o DVR). O gateway guarda em disco e reenvia a quem conecta.
  */
 export interface SnapshotMsg {
   type: "snapshot";
   channel: number;
   ts: number; // epoch ms do quadro
-  jpeg: string; // base64, sem prefixo data:
+  png: string; // base64, sem prefixo data:
   boxes: Box[];
   width: number;
   height: number;

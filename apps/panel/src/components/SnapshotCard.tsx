@@ -1,7 +1,7 @@
 import { ImageOff, Play } from "lucide-react";
 import { useRef } from "react";
 import { Switch } from "@/components/ui/switch";
-import { useJpegNoCanvas } from "@/lib/desenho";
+import { useImagemNoCanvas } from "@/lib/desenho";
 import type { ChannelView } from "@/lib/useZeloSocket";
 
 interface Props {
@@ -21,8 +21,8 @@ const hora = (ts: number) =>
   new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 /**
- * Foto do último quadro da câmera, com as caixas daquele quadro. Não abre vídeo:
- * câmera sem detecção não tem nenhuma conexão com o DVR.
+ * Câmera fechada: mostra o último quadro (PNG tirado quando o ao vivo dela foi
+ * encerrado). Não abre conexão nenhuma; clicar abre a câmera ao vivo.
  */
 export function SnapshotCard({
   channel,
@@ -38,7 +38,7 @@ export function SnapshotCard({
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const foto = view?.snapshot;
-  useJpegNoCanvas(canvasRef, foto?.jpeg, foto?.boxes);
+  useImagemNoCanvas(canvasRef, foto?.png, "image/png", foto?.boxes);
 
   const semSinal = detectando && view?.phaseDet === "erro";
   const status = semSinal
@@ -59,7 +59,8 @@ export function SnapshotCard({
         {!foto && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
             <ImageOff className="h-8 w-8" />
-            <span className="text-sm">Aguardando a primeira foto…</span>
+            <span className="text-sm">Sem imagem ainda</span>
+            <span className="text-xs opacity-70">Abra a câmera para ver</span>
           </div>
         )}
         <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
@@ -71,8 +72,7 @@ export function SnapshotCard({
         </span>
         {foto && (
           <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white/80">
-            foto {hora(foto.ts)}
-            {foto.detectando && ` · ${foto.model.replace(/^yolo/, "").replace(/_/g, " ")}`}
+            último quadro {hora(foto.ts)}
           </span>
         )}
         <span className="absolute inset-0 hidden items-center justify-center bg-black/30 group-hover:flex">

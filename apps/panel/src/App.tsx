@@ -9,11 +9,11 @@ import { useZeloSocket } from "@/lib/useZeloSocket";
 type Toggles = Record<number, { pessoas: boolean; veiculos: boolean }>;
 
 /**
- * fotos  = padrão: última foto de cada câmera, zero vídeo ao vivo.
+ * inicio = câmeras fechadas, cada uma com o último quadro: zero vídeo ao vivo.
  * camera = uma câmera ao vivo por vez.
  * todas  = todas ao vivo (a detecção continua só nas escolhidas, máx. 4).
  */
-type Vista = "fotos" | "camera" | "todas";
+type Vista = "inicio" | "camera" | "todas";
 
 /** Botões lado a lado, um ativo (seletor de modelo e de visão). */
 function Segmentado<T extends string>({
@@ -57,7 +57,7 @@ function Segmentado<T extends string>({
 export function App() {
   const { state, send } = useZeloSocket();
   const [toggles, setToggles] = useState<Toggles>({});
-  const [vista, setVista] = useState<Vista>("fotos");
+  const [vista, setVista] = useState<Vista>("inicio");
   const [camSel, setCamSel] = useState(1);
   const [visivel, setVisivel] = useState(!document.hidden);
 
@@ -141,20 +141,32 @@ export function App() {
         <div className="flex flex-wrap items-center gap-2">
           <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
           <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
-          <Segmentado
-            rotulo="Visão"
-            valor={vista}
-            onChange={setVista}
-            opcoes={[
-              { valor: "fotos", texto: "Fotos", dica: "Última foto de cada câmera (sem vídeo ao vivo)" },
-              { valor: "camera", texto: "Câmera", dica: "Uma câmera ao vivo por vez" },
-              {
-                valor: "todas",
-                texto: "Todas ao vivo",
-                dica: `Todas ao vivo; detecção continua só nas escolhidas (máx. ${state.maxDeteccoes})`,
-              },
-            ]}
-          />
+          {/* Botões liga/desliga: clicar no ativo volta às câmeras fechadas. */}
+          {(
+            [
+              ["camera", "Câmera", "Uma câmera ao vivo por vez"],
+              [
+                "todas",
+                "Todas ao vivo",
+                `Todas ao vivo; detecção continua só nas escolhidas (máx. ${state.maxDeteccoes})`,
+              ],
+            ] as const
+          ).map(([valor, texto, dica]) => (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={vista === valor}
+              title={dica}
+              onClick={() => setVista(vista === valor ? "inicio" : valor)}
+              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                vista === valor
+                  ? "border-transparent bg-[color:var(--color-ok)] font-semibold text-black"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {texto}
+            </button>
+          ))}
           {state.model && (
             <Segmentado
               rotulo="Modelo de detecção"
@@ -204,7 +216,7 @@ export function App() {
         </div>
       </header>
 
-      {vista === "fotos" && (
+      {vista === "inicio" && (
         <main className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
           {channels.map((ch) => (
             <SnapshotCard
@@ -229,10 +241,10 @@ export function App() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setVista("fotos")}
+              onClick={() => setVista("inicio")}
               className="flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Fotos
+              <ArrowLeft className="h-3.5 w-3.5" /> Voltar
             </button>
             <Segmentado
               rotulo="Câmera"

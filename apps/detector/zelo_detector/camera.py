@@ -7,9 +7,9 @@ Por canal, só fica aberta a conexão que alguém está usando:
 - nenhum dos dois -> nenhuma conexão com o DVR: o painel mostra a última foto.
 Em `principal`/`substream` os dois papéis usam o mesmo stream (uma conexão só).
 
-A foto (snapshot) sai de um quadro que já foi decodificado, reduzida, a cada
-FOTO_S — ou FOTO_DETECCAO_S enquanto há detecção — então não custa conexão nem
-decode extra. As caixas são normalizadas [0..1] e valem para qualquer tamanho.
+A foto é o último quadro exibido, em PNG, capturada quando a câmera deixa de ser
+assistida (a conexão ao vivo fecha). Não há foto periódica: câmera fechada não
+custa nada. As caixas são normalizadas [0..1] e valem para qualquer tamanho.
 
 "Último frame vence": se a detecção atrasar, pula frames em vez de enfileirar.
 """
@@ -34,12 +34,6 @@ from .dianoite import Seletor
 CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
 
 _RTSP_OPTS = {"rtsp_transport": "tcp", "stimeout": "5000000", "max_delay": "500000"}
-
-# Foto: barata (um JPEG 640 px de ~30 KB), mas não precisa ser frequente sem
-# movimento; com detecção, mais frequente para a foto mostrar o que foi visto.
-FOTO_S = 10.0
-FOTO_DETECCAO_S = 2.0
-FOTO_LARGURA = 640
 
 _stdout_lock = threading.Lock()
 
@@ -141,11 +135,10 @@ class Canal:
         self._streams: dict[int, _Stream] = {}
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
         self._emit_cad = _Cadencia(cfg.display_fps)
-        # Sem foto ainda: ao subir, até câmera sem detecção abre o stream leve uma
-        # vez, tira a foto e fecha — o painel nunca fica com quadro vazio.
-        self._precisa_foto = True
-        self._foto_em = 0.0
-        self._tinha_caixas = False
+        # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
+        # quando a câmera deixa de ser assistida.
+        self._ultimo: tuple[np.ndarray, list[dict], float] | None = None
+        self._assistia = False
         self._seq = 0
         self._emitidos = 0
         self._fps_t0 = time.time()
@@ -162,8 +155,9 @@ class Canal:
                 subs.add(self.cfg.detect_sub)
             if self.state.assistindo:
                 subs.add(self.cfg.display_sub)
-            if not subs and self._precisa_foto:
-                subs.add(self.cfg.display_sub)
+            if self._assistia and not self.state.assistindo:
+                self._foto_final()  # fechou o ao vivo: o último quadro fica no painel
+            self._assistia = self.state.assistindo
             for sub in list(self._streams):
                 if sub not in subs or not self._streams[sub].is_alive():
                     self._streams.pop(sub).stop()
@@ -208,7 +202,6 @@ class Canal:
         detectando = self.detectando()
 
         # detecção: só no stream de detecção e no ritmo de detect_fps
-        detectou = False
         if detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now):
             t = time.time()
             img = frame.to_ndarray(format="bgr24")
@@ -217,20 +210,6 @@ class Canal:
             dets = self.model.infer(img)
             st.boxes.infer_ms = (time.time() - t) * 1000
             st.boxes.lista = _filtra(dets, st.toggles, self._ignorar)
-            detectou = True
-
-        # foto: com detecção, só de quadro detectado (caixas batem com a imagem)
-        fonte_foto = self.cfg.detect_sub if detectando else self.cfg.display_sub
-        if sub == fonte_foto and (detectou or not detectando):
-            tem_caixas = bool(st.boxes.lista) and detectando
-            intervalo = FOTO_DETECCAO_S if tem_caixas else FOTO_S
-            novidade = tem_caixas and not self._tinha_caixas  # algo apareceu: foto já
-            if self._precisa_foto or novidade or time.monotonic() - self._foto_em >= intervalo:
-                if img is None:
-                    img = frame.to_ndarray(format="bgr24")
-                self._foto(img, now, detectando)
-            if detectou:
-                self._tinha_caixas = tem_caixas
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):
@@ -240,33 +219,30 @@ class Canal:
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
 
-    def _foto(self, img: np.ndarray, now: float, detectando: bool) -> None:
-        h, w = img.shape[:2]
-        if w > FOTO_LARGURA:
-            nh = round(h * FOTO_LARGURA / w)
-            img = cv2.resize(img, (FOTO_LARGURA, nh), interpolation=cv2.INTER_AREA)
-        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.cfg.jpeg_quality])
+    def _foto_final(self) -> None:
+        """Emite o último quadro exibido como PNG (uma vez, ao fechar o ao vivo)."""
+        if self._ultimo is None:
+            return
+        img, boxes, ts = self._ultimo
+        # PNG sem perda: só acontece ao fechar a câmera, então o tamanho não pesa.
+        ok, buf = cv2.imencode(".png", img, [cv2.IMWRITE_PNG_COMPRESSION, 3])
         if not ok:
             return
         emit(
             {
                 "type": "snapshot",
                 "channel": self.channel,
-                "ts": int(now * 1000),
-                "jpeg": base64.b64encode(buf.tobytes()).decode("ascii"),
-                "boxes": self.state.boxes.lista if detectando else [],
+                "ts": int(ts * 1000),
+                "png": base64.b64encode(buf.tobytes()).decode("ascii"),
+                "boxes": boxes,
                 "width": img.shape[1],
                 "height": img.shape[0],
-                "detectando": detectando,
+                "detectando": self.detectando(),
                 "inferMs": round(self.state.boxes.infer_ms, 1),
                 "model": self.model.name,
                 "device": self.model.device,
             }
         )
-        self._foto_em = time.monotonic()
-        if self._precisa_foto:
-            self._precisa_foto = False
-            self.aplicar()  # a foto inicial era o único motivo do stream: fecha
 
     def _emite(
         self, img: np.ndarray, now: float, codec: str, decode_ms: float, detectando: bool
@@ -281,6 +257,8 @@ class Canal:
         encode_ms = (time.time() - t) * 1000
         if not ok:
             return
+        boxes = self.state.boxes.lista if detectando else []
+        self._ultimo = (img, boxes, now)
         self._seq += 1
         emit(
             {
@@ -289,7 +267,7 @@ class Canal:
                 "seq": self._seq,
                 "ts": int(now * 1000),
                 "jpeg": base64.b64encode(buf.tobytes()).decode("ascii"),
-                "boxes": self.state.boxes.lista if detectando else [],
+                "boxes": boxes,
                 "stats": {
                     "width": img.shape[1],
                     "height": img.shape[0],

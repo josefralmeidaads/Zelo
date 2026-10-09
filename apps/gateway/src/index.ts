@@ -1,4 +1,12 @@
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { dirname } from "node:path";
@@ -93,8 +101,28 @@ function salvaEstado(): void {
 const wss = new WebSocketServer({ server: http, path: "/ws" });
 // Cada painel conectado -> câmeras que ele está vendo ao vivo.
 const clients = new Map<WebSocket, Set<number>>();
-// Última foto de cada câmera, já serializada: quem abre o painel vê na hora.
+// Último quadro de cada câmera (PNG tirado ao fechar o ao vivo), já serializado:
+// quem abre o painel vê na hora. Salvo em disco para sobreviver a reinício sem
+// precisar abrir conexão com o DVR só para ter uma imagem.
+const fotosDir = resolve(here, "../../../.zelo-fotos");
 const fotos = new Map<number, string>();
+try {
+  for (const nome of readdirSync(fotosDir)) {
+    const ch = Number(/^canal-(\d+)\.json$/.exec(nome)?.[1]);
+    if (ch >= 1 && ch <= config.channels) fotos.set(ch, readFileSync(join(fotosDir, nome), "utf8"));
+  }
+} catch {
+  /* primeira vez: sem fotos ainda */
+}
+
+function salvaFoto(ch: number, data: string): void {
+  try {
+    mkdirSync(fotosDir, { recursive: true });
+    writeFileSync(join(fotosDir, `canal-${ch}.json`), data);
+  } catch (err) {
+    console.error(`[gateway] não salvou a foto do canal ${ch}: ${(err as Error).message}`);
+  }
+}
 
 const hello = (): HelloMsg => ({
   type: "hello",
@@ -146,8 +174,11 @@ detector.on("message", (msg: ServerMsg) => {
     for (const [ws, vendo] of clients) if (vendo.has(msg.channel)) envia(ws, data, true);
     return;
   }
-  if (msg.type === "snapshot") fotos.set(msg.channel, data);
-  for (const ws of clients.keys()) envia(ws, data, msg.type === "snapshot");
+  if (msg.type === "snapshot") {
+    fotos.set(msg.channel, data);
+    salvaFoto(msg.channel, data);
+  }
+  for (const ws of clients.keys()) envia(ws, data, false);
 });
 
 // O detector sobe com o padrão; reaplica o estado salvo e o que está sendo visto.
