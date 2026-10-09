@@ -46,6 +46,6 @@ rem do Tailscale e recriado sozinho quando o servico sobe apos o reinicio.
 netcfg -d
 
 echo.
-echo [3/3] Reiniciando em 30 segundos... (para cancelar: shutdown /a)
-shutdown /r /t 30 /c "Redefinicao de rede concluida. O computador vai reiniciar."
-timeout /t 25
+echo [3/3] Reiniciando em 5 segundos... (para cancelar: shutdown /a)
+shutdown /r /t 5 /c "Redefinicao de rede concluida. O computador vai reiniciar."
+timeout /t 5
