@@ -1,5 +1,11 @@
 # TODO
 
+## Relatório geral (feito)
+
+`docs/relatorio-2026-10-08.md`: driver, bench, INT8, teste de folga, bugs
+corrigidos, falsos positivos, comparação 26n × 26s × híbrido, prós e contras,
+rollback e pendências.
+
 ## Falsos positivos de veículo (resolvido em 08/10/2026)
 
 Placa "MATERIAIS ELÉTRICOS" = CARRO (canal 2), luminoso = CARRO (canal 1, às
@@ -15,17 +21,14 @@ moto nos frames gravados). Caixas medidas pela mediana nos frames de calibraçã
 Melhoria possível: marcar/desmarcar a caixa a ignorar clicando nela no painel, em
 vez de editar o `.env`.
 
-## Caminhonete não detectada à noite (aberto)
+## Caminhonete não detectada à noite (resolvido com o híbrido)
 
-Canal 3, imagem IR: a caminhonete branca parada de frente vira **"oven" (0,81)**,
-e a nota de veículo fica em 0,00 em FP32 e INT8. Não é a calibração INT8 nem a
-decodificação; CLAHE também não ajuda. De dia é "truck" (0,80). É limite do
-YOLO26n com IR de perto.
+Canal 3 em IR: o 26n vê a caminhonete como "oven" (0,81). O 26s INT8 acerta
+13 de 15 frames. `ZELO_MODEL_NOITE=yolo26s_int8` usa o 26s só nos canais em IR,
+carregado sob demanda; de dia o custo é igual ao do 26n. Detalhes e números no
+relatório.
 
-Opções:
-- testar o **YOLO26s** nos frames noturnos (`calib/noite`) — ~3× o custo; com INT8
-  talvez caiba a 5 det/s, ou reduzir a detecção para 3/s;
-- fine-tune com frames das próprias câmeras (dia + noite) — mais trabalho, maior ganho.
+Falta: observar uma noite real com o DVR (troca dia→noite→dia por canal).
 
 ## Teste de folga de 30 min (feito em 08/10/2026, 18:51–19:21)
 

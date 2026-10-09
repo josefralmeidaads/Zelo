@@ -81,6 +81,11 @@ uv run zelo-detector    # roda o detector standalone
   cliente que não lê (janela do painel minimizada vazava ~1,5 MB/s).
 - **Falsos positivos fixos** (placa, luminoso, bicicleta parada) filtrados por
   `ZELO_IGNORAR_<canal>` no `.env` (caixas a ignorar, IoU ≥ 0,5).
-- Pendências em `TODO.md` (caminhonete vira "oven" à noite no IR, RAM do Edge).
+- **Híbrido dia/noite** (`ZELO_MODEL_NOITE=yolo26s_int8`, em uso): 26n INT8 nos canais
+  coloridos, 26s INT8 só nos canais em IR (decide pela crominância, `dianoite.py`),
+  carregado sob demanda com cache de compilação. Dia: custo igual ao 26n; noite:
+  +6 pts GPU nos canais em IR; caminhonete do canal 3 em IR 0 → 13/15.
+- Relatório completo: `docs/relatorio-2026-10-08.md`. Rollback: tags `backup/2026-10-08-*`.
+- Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
 
 Detalhes e passo a passo completo: `BRIEFING.md`.
