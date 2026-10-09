@@ -1,8 +1,8 @@
 import { Loader2, VideoOff } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { useImagemNoCanvas } from "@/lib/desenho";
-import type { ChannelView } from "@/lib/useZeloSocket";
+import { desenha } from "@/lib/desenho";
+import type { ChannelView, QuadroAoVivo } from "@/lib/useZeloSocket";
 
 const PHASE_LABEL: Record<string, string> = {
   conectando: "Conectando…",
@@ -18,15 +18,65 @@ interface Props {
   pessoas: boolean;
   veiculos: boolean;
   detectando: boolean; // câmera escolhida para detecção (máx. 4)
+  assinar: (channel: number, cb: (q: QuadroAoVivo) => void) => () => void;
   onToggle: (group: "pessoas" | "veiculos", enabled: boolean) => void;
 }
 
 /** Vídeo ao vivo de uma câmera (só existe enquanto alguém a está vendo). */
-export function CameraTile({ channel, view, pessoas, veiculos, detectando, onToggle }: Props) {
+export function CameraTile({
+  channel,
+  view,
+  pessoas,
+  veiculos,
+  detectando,
+  assinar,
+  onToggle,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  useImagemNoCanvas(canvasRef, view?.frame?.jpeg, "image/jpeg", view?.frame?.boxes);
+  const [temQuadro, setTemQuadro] = useState(false);
 
-  const streaming = view?.phase === "streaming" && view.frame;
+  // Quadros chegam fora do React: decodifica o JPEG fora da thread principal
+  // (createImageBitmap) e pinta direto no canvas. Se chegar quadro com o anterior
+  // ainda decodificando, guarda só o mais novo ("último frame vence").
+  useEffect(() => {
+    let vivo = true;
+    let ocupado = false;
+    let pendente: QuadroAoVivo | null = null;
+    let primeiro = true;
+    setTemQuadro(false);
+
+    const pinta = async (q: QuadroAoVivo) => {
+      ocupado = true;
+      try {
+        const blob = new Blob([q.jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" });
+        const bmp = await createImageBitmap(blob);
+        if (vivo && canvasRef.current) desenha(canvasRef.current, bmp, q.header.boxes);
+        bmp.close();
+        if (vivo && primeiro) {
+          primeiro = false;
+          setTemQuadro(true);
+        }
+      } catch {
+        /* quadro corrompido: espera o próximo */
+      } finally {
+        ocupado = false;
+        const p = pendente;
+        pendente = null;
+        if (p && vivo) void pinta(p);
+      }
+    };
+
+    const cancela = assinar(channel, (q) => {
+      if (ocupado) pendente = q;
+      else void pinta(q);
+    });
+    return () => {
+      vivo = false;
+      cancela();
+    };
+  }, [channel, assinar]);
+
+  const streaming = view?.phase === "streaming" && temQuadro;
   const stats = view?.stats;
 
   return (

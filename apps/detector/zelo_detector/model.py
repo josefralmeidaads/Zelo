@@ -13,6 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import openvino as ov
+from openvino.preprocess import ColorFormat, PrePostProcessor
 
 # COCO -> classe Zelo. Caminhonete costuma cair em "truck"; ônibus em "bus".
 COCO_TO_ZELO: dict[int, str] = {
@@ -86,19 +87,35 @@ class Model:
         elif device not in available:
             chosen = "CPU"
         self.device = chosen
-        self.compiled = core.compile_model(str(xml), chosen)
+        # Pré-processamento dentro do modelo (roda na GPU): a CPU só redimensiona e
+        # entrega uint8 BGR NHWC; u8->f32, BGR->RGB, /255 e NHWC->NCHW ficam no
+        # OpenVINO. Em numpy isso custava ~6,8 ms de CPU por inferência (1/3 do total).
+        ppp = PrePostProcessor(core.read_model(str(xml)))
+        ppp.input().tensor().set_element_type(ov.Type.u8).set_layout(
+            ov.Layout("NHWC")
+        ).set_color_format(ColorFormat.BGR)
+        ppp.input().model().set_layout(ov.Layout("NCHW"))
+        ppp.input().preprocess().convert_element_type(ov.Type.f32).convert_color(
+            ColorFormat.RGB
+        ).scale(255.0)
+        self.compiled = core.compile_model(ppp.build(), chosen)
         self.out = self.compiled.output(0)
         self._local = threading.local()
 
     def _preprocess(self, frame: np.ndarray) -> tuple[np.ndarray, int, int]:
+        """Letterbox em uint8 num canvas reaproveitado por thread (sem alocar por quadro)."""
         h, w = frame.shape[:2]
         scale = INPUT_SIZE / max(h, w)
         nw, nh = int(round(w * scale)), int(round(h * scale))
-        resized = cv2.resize(frame, (nw, nh))
-        canvas = np.full((INPUT_SIZE, INPUT_SIZE, 3), 114, dtype=np.uint8)
-        canvas[:nh, :nw] = resized
-        blob = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
-        return np.ascontiguousarray(blob), nw, nh
+        canvas = getattr(self._local, "canvas", None)
+        if canvas is None:
+            canvas = self._local.canvas = np.full((INPUT_SIZE, INPUT_SIZE, 3), 114, np.uint8)
+            self._local.dims = (nw, nh)
+        elif self._local.dims != (nw, nh):
+            canvas[:] = 114  # mudou o tamanho do quadro: limpa a borda do letterbox
+            self._local.dims = (nw, nh)
+        canvas[:nh, :nw] = cv2.resize(frame, (nw, nh))
+        return canvas[None], nw, nh
 
     def infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         blob, nw, nh = self._preprocess(frame)

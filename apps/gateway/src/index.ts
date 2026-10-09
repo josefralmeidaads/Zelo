@@ -13,6 +13,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   type ClientMsg,
+  encodeFrameBin,
   type HelloMsg,
   MAX_DETECCOES,
   type ModoModelo,
@@ -141,7 +142,7 @@ const hello = (): HelloMsg => ({
 // acumulá-los na memória do gateway. ~1 MB ≈ 1 s de vídeo dos 4 canais.
 const MAX_BUFFERED = 1_000_000;
 
-function envia(ws: WebSocket, data: string, descartavel: boolean): void {
+function envia(ws: WebSocket, data: string | Uint8Array, descartavel: boolean): void {
   if (ws.readyState !== ws.OPEN) return;
   if (descartavel && ws.bufferedAmount > MAX_BUFFERED) return;
   ws.send(data);
@@ -168,12 +169,20 @@ function atualizaAssistir(forcar = false): void {
 }
 
 detector.on("message", (msg: ServerMsg) => {
-  const data = JSON.stringify(msg);
   if (msg.type === "frame") {
-    // Vídeo só para quem está vendo esta câmera.
-    for (const [ws, vendo] of clients) if (vendo.has(msg.channel)) envia(ws, data, true);
+    // Vídeo só para quem está vendo esta câmera, em binário (montado uma vez só).
+    let bin: Uint8Array | undefined;
+    for (const [ws, vendo] of clients) {
+      if (!vendo.has(msg.channel)) continue;
+      if (!bin) {
+        const { jpeg, ...header } = msg;
+        bin = encodeFrameBin(header, Buffer.from(jpeg, "base64"));
+      }
+      envia(ws, bin, true);
+    }
     return;
   }
+  const data = JSON.stringify(msg);
   if (msg.type === "snapshot") {
     fotos.set(msg.channel, data);
     salvaFoto(msg.channel, data);
@@ -246,8 +255,8 @@ wss.on("connection", (ws) => {
 });
 
 detector.start();
-http.listen(config.port, () => {
-  console.log(`Zelo gateway em http://localhost:${config.port}`);
+http.listen(config.port, config.host, () => {
+  console.log(`Zelo gateway em http://${config.host}:${config.port}`);
   console.log(`  canais=${config.channels} modelo=${hello().model} device=${config.device}`);
   if (!config.dvr.host) console.warn("  ⚠ DVR_HOST vazio no .env — detector não terá o que conectar");
 });

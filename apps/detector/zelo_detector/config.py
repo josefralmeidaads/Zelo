@@ -73,6 +73,12 @@ class Config:
     fonte: str  # principal | substream | hibrido
     display_fps: int  # teto de frames exibidos por segundo (0 = sem teto)
     jpeg_quality: int
+    # Decodificação na GPU (d3d12va | d3d11va | qsv); "" = software (padrão). Medido
+    # nesta máquina: d3d12va tira CPU do detector mas sobe a da máquina (driver) e a RAM.
+    hwaccel: str
+    # Threads de decode por stream em software; 0 = automático do FFmpeg. Medido (4
+    # streams 720p30): 1 thread = detector -15% CPU e -178 MB de RAM contra o automático.
+    decode_threads: int
     # Falsos positivos fixos (placa, luminoso...) por canal. Ver camera._filtra.
     ignorar: dict[int, tuple[Caixa, ...]]
 
@@ -108,6 +114,11 @@ class Config:
         return texto.replace(self.password, "***") if self.password else texto
 
 
+def _hwaccel() -> str:
+    v = os.environ.get("ZELO_HWACCEL", "software").strip().lower()
+    return "" if v in ("", "software", "cpu", "off") else v
+
+
 def load_config() -> Config:
     fonte = os.environ.get("ZELO_VIDEO_FONTE", "principal").strip().lower()
     if fonte not in FONTES:
@@ -126,5 +137,7 @@ def load_config() -> Config:
         fonte=fonte,
         display_fps=_int("ZELO_DISPLAY_FPS", 12),
         jpeg_quality=_int("ZELO_JPEG_QUALITY", 70),
+        hwaccel=_hwaccel(),
+        decode_threads=_int("ZELO_DECODE_THREADS", 1),
         ignorar=_caixas_ignoradas(channels),
     )

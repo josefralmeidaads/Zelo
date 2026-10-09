@@ -25,9 +25,14 @@ export function useImagemNoCanvas(
   }, [canvasRef, base64, mime, boxes]);
 }
 
-function desenha(canvas: HTMLCanvasElement, img: HTMLImageElement, boxes: Box[]) {
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
+/** Pinta imagem + caixas. Exportada para o vivo, que desenha um ImageBitmap direto. */
+export function desenha(
+  canvas: HTMLCanvasElement,
+  img: HTMLImageElement | ImageBitmap,
+  boxes: Box[],
+) {
+  const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
+  const h = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;

@@ -93,6 +93,13 @@ uv run zelo-detector    # roda o detector standalone
   só ao encerrar o ao vivo** (último quadro, PNG), salva em `.zelo-fotos/` — nunca
   periódica. Câmeras fechadas = 4 conexões com o DVR (eram 8). O gateway manda vídeo só a quem assiste e guarda a última foto. Abrir ao
   vivo uma câmera sem detecção leva ~4 s (handshake RTSP pelo relay).
+- **Otimizações medidas (09/10, A/B de 5 min cada, mesmas condições):**
+  pré-processamento dentro do OpenVINO (PrePostProcessor na GPU; caixas idênticas em
+  220/220 frames): inferência 26n 17,8→11,1 ms, 26s 31,4→17,6 ms; decode com 1 thread
+  por stream (`ZELO_DECODE_THREADS=1`): detector −15% CPU e −178 MB. Decode na GPU
+  (d3d12va) foi **rejeitado**: CPU da máquina subiu (driver) e +180 MB de RAM. Ao vivo em
+  binário (gateway→painel, −25% de bytes) e desenho fora do React: neutro no Edge do PC,
+  ganho para o celular. Gateway escuta só em `127.0.0.1` (`ZELO_HOST`).
 - Relatório completo: `docs/relatorio-2026-10-08.md`. Rollback: tags `backup/2026-10-08-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
 

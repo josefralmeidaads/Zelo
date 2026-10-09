@@ -1,11 +1,12 @@
-import type {
-  ChannelPhase,
-  ChannelStats,
-  ClientMsg,
-  FrameMsg,
-  ModoModelo,
-  ServerMsg,
-  SnapshotMsg,
+import {
+  type ChannelPhase,
+  type ChannelStats,
+  type ClientMsg,
+  decodeFrameBin,
+  type FrameHeader,
+  type ModoModelo,
+  type ServerMsg,
+  type SnapshotMsg,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -13,8 +14,7 @@ export interface ChannelView {
   phase?: ChannelPhase; // conexão do vídeo ao vivo
   detail?: string;
   phaseDet?: ChannelPhase; // conexão da detecção (stream principal)
-  frame?: FrameMsg;
-  stats?: ChannelStats;
+  stats?: ChannelStats; // do último quadro ao vivo, atualizado no máx. 2×/s
   snapshot?: SnapshotMsg;
 }
 
@@ -31,12 +31,21 @@ export interface ZeloState {
   views: Map<number, ChannelView>;
 }
 
+/** Quadro ao vivo entregue direto a quem desenha, sem passar pelo estado do React. */
+export interface QuadroAoVivo {
+  header: FrameHeader;
+  jpeg: Uint8Array;
+}
+type Ouvinte = (q: QuadroAoVivo) => void;
+
 const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+// Legenda (fps, inf, decode...) não precisa de 12 atualizações por segundo.
+const STATS_MS = 500;
 
 /**
- * Conexão única com o gateway. Por padrão chegam só fotos; vídeo ao vivo só das
- * câmeras pedidas com {type:"assistir"}. "Último frame vence": guarda só o mais
- * recente por canal.
+ * Conexão única com o gateway. Mensagens de texto (fotos, fases, estado) vão para
+ * o estado do React; quadros ao vivo chegam em binário e vão direto para o canvas
+ * de quem assinou (assinarQuadros), sem re-renderizar a página a cada quadro.
  */
 export function useZeloSocket() {
   const [state, setState] = useState<ZeloState>({
@@ -52,13 +61,30 @@ export function useZeloSocket() {
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
+  const ouvintes = useRef(new Map<number, Set<Ouvinte>>());
+  const statsEm = useRef(new Map<number, number>());
 
   useEffect(() => {
     let closed = false;
     let retry: ReturnType<typeof setTimeout>;
 
+    const quadro = (buf: ArrayBuffer) => {
+      const q = decodeFrameBin(buf);
+      const ch = q.header.channel;
+      for (const cb of ouvintes.current.get(ch) ?? []) cb(q);
+      const agora = performance.now();
+      if (agora - (statsEm.current.get(ch) ?? 0) < STATS_MS) return;
+      statsEm.current.set(ch, agora);
+      setState((s) => {
+        const views = new Map(s.views);
+        views.set(ch, { ...views.get(ch), phase: "streaming", stats: q.header.stats });
+        return { ...s, views };
+      });
+    };
+
     const connect = () => {
       const ws = new WebSocket(WS_URL);
+      ws.binaryType = "arraybuffer";
       wsRef.current = ws;
 
       ws.onopen = () => setState((s) => ({ ...s, connected: true }));
@@ -67,6 +93,10 @@ export function useZeloSocket() {
         if (!closed) retry = setTimeout(connect, 1500);
       };
       ws.onmessage = (ev) => {
+        if (ev.data instanceof ArrayBuffer) {
+          quadro(ev.data);
+          return;
+        }
         let msg: ServerMsg;
         try {
           msg = JSON.parse(ev.data as string);
@@ -91,12 +121,12 @@ export function useZeloSocket() {
               return { ...s, modo: msg.modo };
             case "estado":
               return { ...s, detectar: msg.detectar };
+            case "frame":
+              return s; // quadros chegam em binário; JSON aqui seria de versão antiga
           }
           const views = new Map(s.views);
           const prev = views.get(msg.channel) ?? {};
-          if (msg.type === "frame") {
-            views.set(msg.channel, { ...prev, phase: "streaming", frame: msg, stats: msg.stats });
-          } else if (msg.type === "snapshot") {
+          if (msg.type === "snapshot") {
             views.set(msg.channel, { ...prev, snapshot: msg });
           } else if (msg.stream === "deteccao") {
             views.set(msg.channel, { ...prev, phaseDet: msg.phase });
@@ -121,5 +151,13 @@ export function useZeloSocket() {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   }, []);
 
-  return { state, send };
+  /** Recebe cada quadro ao vivo do canal; devolve a função para cancelar. */
+  const assinarQuadros = useCallback((channel: number, cb: Ouvinte) => {
+    let set = ouvintes.current.get(channel);
+    if (!set) ouvintes.current.set(channel, (set = new Set()));
+    set.add(cb);
+    return () => set.delete(cb);
+  }, []);
+
+  return { state, send, assinarQuadros };
 }

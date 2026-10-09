@@ -21,6 +21,9 @@ const num = (v: string | undefined, def: number) =>
 
 export const config = {
   port: num(process.env.ZELO_PORT, 4800),
+  // Só esta máquina por padrão: o painel não tem senha. Acesso de fora (celular)
+  // entra pelo `tailscale serve` (HTTPS, só o tailnet), que fala com 127.0.0.1.
+  host: process.env.ZELO_HOST?.trim() || "127.0.0.1",
   channels: num(process.env.DVR_CHANNELS, 4),
   model: process.env.ZELO_MODEL ?? "yolo26n",
   // Opcional: modelo usado por canal quando a câmera entra em IR (ver detector/dianoite.py).

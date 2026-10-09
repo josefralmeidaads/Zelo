@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 import av
 import cv2
 import numpy as np
+from av.codec.hwaccel import HWAccel
 
 from .config import Caixa, Config
 from .dianoite import Seletor
@@ -36,6 +37,10 @@ CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
 _RTSP_OPTS = {"rtsp_transport": "tcp", "stimeout": "5000000", "max_delay": "500000"}
 
 _stdout_lock = threading.Lock()
+
+# Canais/subtypes em que a GPU não abriu o stream: passam a decodificar em software
+# sem tentar a GPU a cada reconexão.
+_sem_hw: set[tuple[int, int]] = set()
 
 
 def emit(obj: dict) -> None:
@@ -311,15 +316,38 @@ class _Stream(threading.Thread):
                 backoff = min(backoff * 2, 15)
         self.canal.phase(self.sub, "parado")
 
+    def _abrir(self, url: str) -> av.container.InputContainer:
+        cfg = self.canal.cfg
+        chave = (self.canal.channel, self.sub)
+        if cfg.hwaccel and chave not in _sem_hw:
+            # Decodifica na GPU (bloco de vídeo da Iris Xe, separado do da IA) e deixa o
+            # quadro lá: só os que viram BGR (5/s da detecção, os do ao vivo) descem para
+            # a memória. Opcional: no teste completo a CPU da máquina não caiu (o trabalho
+            # vai para o driver) e a RAM subiu ~180 MB, por isso o padrão é software.
+            hw = HWAccel(cfg.hwaccel, allow_software_fallback=True, is_hw_owned=True)
+            try:
+                return av.open(url, options=_RTSP_OPTS, timeout=8, hwaccel=hw)
+            except Exception as err:  # noqa: BLE001
+                _sem_hw.add(chave)
+                msg = cfg.mascara(str(err))[:100]
+                print(f"[detector] canal {chave[0]}: {cfg.hwaccel} falhou ({msg}); usando CPU",
+                      file=sys.stderr)
+        return av.open(url, options=_RTSP_OPTS, timeout=8)
+
     def _ler(self) -> None:
         cfg = self.canal.cfg
         self.canal.phase(self.sub, "conectando")
-        url = cfg.rtsp_url(self.canal.channel, self.sub)
-        container = av.open(url, options=_RTSP_OPTS, timeout=8)
+        container = self._abrir(cfg.rtsp_url(self.canal.channel, self.sub))
         try:
             self.canal.phase(self.sub, "autenticando")
             vstream = container.streams.video[0]
-            vstream.thread_type = "AUTO"
+            if cfg.decode_threads > 0:
+                # Poucas threads por stream: com 4+ streams simultâneos o paralelismo já
+                # vem dos streams; o modo automático cria buffers por thread à toa.
+                vstream.thread_type = "SLICE"
+                vstream.codec_context.thread_count = cfg.decode_threads
+            else:
+                vstream.thread_type = "AUTO"
             codec = vstream.codec_context.name
             self.canal.phase(self.sub, "streaming")
             for frame in container.decode(vstream):

@@ -161,5 +161,29 @@ export interface DetectarMsg {
 
 export type ClientMsg = ToggleMsg | ModoMsg | AssistirMsg | DetectarMsg;
 
+// ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
+//
+// [u32 LE tamanho do cabeçalho][cabeçalho JSON = FrameMsg sem o jpeg][bytes do JPEG]
+// Sem base64 (+33% de bytes) nem JSON.parse de string grande por quadro, e o
+// navegador decodifica o JPEG fora da thread principal (createImageBitmap).
+// Mensagens de texto continuam JSON (ServerMsg); binária é sempre um quadro.
+
+export type FrameHeader = Omit<FrameMsg, "jpeg">;
+
+export function encodeFrameBin(header: FrameHeader, jpeg: Uint8Array): Uint8Array {
+  const cab = new TextEncoder().encode(JSON.stringify(header));
+  const out = new Uint8Array(4 + cab.length + jpeg.length);
+  new DataView(out.buffer).setUint32(0, cab.length, true);
+  out.set(cab, 4);
+  out.set(jpeg, 4 + cab.length);
+  return out;
+}
+
+export function decodeFrameBin(buf: ArrayBuffer): { header: FrameHeader; jpeg: Uint8Array } {
+  const n = new DataView(buf).getUint32(0, true);
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as FrameHeader;
+  return { header, jpeg: new Uint8Array(buf, 4 + n) };
+}
+
 export const isServerMsg = (m: unknown): m is ServerMsg =>
   typeof m === "object" && m !== null && "type" in m;

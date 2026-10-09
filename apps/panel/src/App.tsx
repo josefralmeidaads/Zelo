@@ -15,6 +15,13 @@ type Toggles = Record<number, { pessoas: boolean; veiculos: boolean }>;
  */
 type Vista = "inicio" | "camera" | "todas";
 
+// Abrir direto numa visão pelo endereço (atalhos e medições):
+// ?vista=todas  |  ?vista=camera&cam=2
+const params = new URLSearchParams(location.search);
+const vistaInicial: Vista =
+  params.get("vista") === "todas" ? "todas" : params.get("vista") === "camera" ? "camera" : "inicio";
+const camInicial = Math.max(1, Number(params.get("cam")) || 1);
+
 /** Botões lado a lado, um ativo (seletor de modelo e de visão). */
 function Segmentado<T extends string>({
   opcoes,
@@ -55,10 +62,10 @@ function Segmentado<T extends string>({
 }
 
 export function App() {
-  const { state, send } = useZeloSocket();
+  const { state, send, assinarQuadros } = useZeloSocket();
   const [toggles, setToggles] = useState<Toggles>({});
-  const [vista, setVista] = useState<Vista>("inicio");
-  const [camSel, setCamSel] = useState(1);
+  const [vista, setVista] = useState<Vista>(vistaInicial);
+  const [camSel, setCamSel] = useState(camInicial);
   const [visivel, setVisivel] = useState(!document.hidden);
 
   const channels = useMemo(
@@ -131,6 +138,7 @@ export function App() {
       pessoas={get(ch).pessoas}
       veiculos={get(ch).veiculos}
       detectando={detectar.has(ch)}
+      assinar={assinarQuadros}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
     />
   );
