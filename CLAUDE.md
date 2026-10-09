@@ -107,6 +107,11 @@ uv run zelo-detector    # roda o detector standalone
   central desarmada faz DESARMAR → ARMAR (bug do projeto anterior: armar direto era
   recusado por "setores abertos"); com setor aberto, anula e arma (desfaz se não armar).
   Estado vem da central e é igual em todos os painéis. `ALARME_MAC`/`ALARME_SENHA` no `.env`.
+- **Rodada 2 de desempenho (09/10, medida):** Edge do painel enxuto (−50 MB), detector pela
+  `.venv` sem uv (−31 MB), detector→gateway em binário (−20% de CPU com 4 ao vivo). DVR
+  (MHDX 1004-C) mantido em 30 fps: 15 fps só deu −0,6 pt. Teste de 2 h sem vazamento.
+  Noite real com híbrido: GPU 18% (+7), CPU igual. Quedas de stream vêm do relay do
+  Tailscale (o site não aceita conexão direta).
 - Relatório completo: `docs/relatorio-2026-10-08.md`. Rollback: tags `backup/2026-10-08-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
 

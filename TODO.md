@@ -17,7 +17,14 @@
   recuperadas sozinhas — rede via relay do Tailscale (sem conexão direta): investigar.
 - Item 6, detector→gateway em binário: com 4 ao vivo, detector −1,6 pt (−20%) e gateway
   −20% (estimativa era −0,2%: o custo era base64 + JSON de ~20 KB por quadro no Python).
-- Próximo: item 5 (híbrido numa noite real) e conexão direta do Tailscale até o site.
+- Item 5, híbrido numa noite real (09/10, 18:38): canais 1, 3 e 4 em IR usaram o 26s
+  (inferência 23–26 ms com 4 simultâneas), canal 2 (rua iluminada) ficou no 26n. Custo
+  noturno: detector 5,9% de CPU (igual ao dia), GPU 18,4% (+7 pts), RAM +~130 MB só com
+  câmera em IR. Teto 4×5 det/s com folga.
+- **Conexão direta do Tailscale até o site (pendente, depende do despachante):** daqui o
+  NAT é fácil (UDP ok, IPv4/IPv6); o PC do site só expõe 1 endereço e tudo passa pelo relay
+  de São Paulo (~34 ms, banda limitada) — causa provável das quedas de stream. Correção no
+  roteador do site: ativar UPnP ou redirecionar UDP 41641 para o desktop-mgictv7.
 
 ## Alarme (09/10/2026)
 
