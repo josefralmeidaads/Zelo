@@ -79,6 +79,8 @@ uv run zelo-detector    # roda o detector standalone
 - **Teste de folga de 30 min ok** (INT8): máquina 28% de CPU, detector 11%, sem fila
   (atraso ~3 ms), reinício do detector em 10 s. O gateway agora descarta frames de
   cliente que não lê (janela do painel minimizada vazava ~1,5 MB/s).
-- Pendências em `TODO.md` (falsos positivos/negativos de veículo, RAM do Edge).
+- **Falsos positivos fixos** (placa, luminoso, bicicleta parada) filtrados por
+  `ZELO_IGNORAR_<canal>` no `.env` (caixas a ignorar, IoU ≥ 0,5).
+- Pendências em `TODO.md` (caminhonete vira "oven" à noite no IR, RAM do Edge).
 
 Detalhes e passo a passo completo: `BRIEFING.md`.

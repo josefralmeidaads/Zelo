@@ -1,34 +1,31 @@
 # TODO
 
-## Falsos positivos de veículo (aberto)
+## Falsos positivos de veículo (resolvido em 08/10/2026)
 
-Visto no painel em 08/10/2026 (`hibrido`, YOLO26n):
+Placa "MATERIAIS ELÉTRICOS" = CARRO (canal 2), luminoso = CARRO (canal 1, às
+vezes), bicicleta parada = MOTO (canal 3). O modelo erra **com convicção** (nota
+até 0,86) e a classe vencedora não muda olhando as 80 classes do COCO, então nem
+limiar nem decodificação resolvem.
 
-- **Canal 2:** a placa/outdoor "MATERIAIS ELÉTRICOS" à direita sai como **CARRO**.
-- **Canal 3:** a bicicleta estacionada atrás da caminhonete sai como **MOTO**.
-- **Canal 1:** às vezes também aparece CARRO falso (intermitente).
+Solução: `ZELO_IGNORAR_<canal>=x,y,w,h;...` no `.env` descarta a detecção que
+sobrepõe ≥50% uma caixa de falso positivo conhecida (`camera._filtra`). Veículos
+reais passando na frente da placa continuam detectados (conferido com carro e
+moto nos frames gravados). Caixas medidas pela mediana nos frames de calibração.
 
-Visto à noite (18:52, imagem IR em preto e branco, INT8):
+Melhoria possível: marcar/desmarcar a caixa a ignorar clicando nela no painel, em
+vez de editar o `.env`.
 
-- **Canal 2:** a placa continua CARRO em praticamente todo frame.
-- **Canal 3 (falso negativo):** a caminhonete branca parada **não é detectada**
-  à noite; de dia era. Suspeita: a calibração INT8 usou só frames de dia (18:05).
-  Comparar FP32 × INT8 em frames noturnos; se for o INT8, recalibrar com dia +
-  noite (`export --int8 --recapturar` em horários diferentes). Se for o modelo,
-  avaliar limiar mais baixo para veículo à noite.
+## Caminhonete não detectada à noite (aberto)
 
-Causa provável: `apps/detector/zelo_detector/model.py` (`_decode_raw_head`) faz o
-argmax **só nas 5 classes usadas** (`arr[4 + _COCO_IDS]`). Quando a classe certa é
-outra (ex.: `bicycle`), ela sai da disputa e a 2ª colocada (`motorcycle`) vence se
-passar de 0,35. Correção: argmax nas 80 classes e só depois descartar o que não
-for pessoa/carro/moto.
+Canal 3, imagem IR: a caminhonete branca parada de frente vira **"oven" (0,81)**,
+e a nota de veículo fica em 0,00 em FP32 e INT8. Não é a calibração INT8 nem a
+decodificação; CLAHE também não ajuda. De dia é "truck" (0,80). É limite do
+YOLO26n com IR de perto.
 
-Se ainda sobrar falso positivo depois disso:
-- limiar por classe (veículo mais alto que pessoa);
-- zona de exclusão por canal (retângulo/polígono no `.env`) para elementos fixos
-  como a placa do canal 2.
-
-Validar com os frames reais em `apps/detector/calib/images` (FP32 e INT8).
+Opções:
+- testar o **YOLO26s** nos frames noturnos (`calib/noite`) — ~3× o custo; com INT8
+  talvez caiba a 5 det/s, ou reduzir a detecção para 3/s;
+- fine-tune com frames das próprias câmeras (dia + noite) — mais trabalho, maior ganho.
 
 ## Teste de folga de 30 min (feito em 08/10/2026, 18:51–19:21)
 
