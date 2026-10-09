@@ -40,7 +40,12 @@ if (-not $edge) { $edge = "msedge.exe" }
 $profileDir = Join-Path $root ".edge-profile"
 $lnk2 = $ws.CreateShortcut((Join-Path $desktop "ZELO_SECURY_LEVE(PAINEL_LEVE).lnk"))
 $lnk2.TargetPath = $edge
-$lnk2.Arguments = "--app=http://localhost:$port --user-data-dir=`"$profileDir`" --no-first-run --disable-extensions"
+# Edge enxuto: sem serviços de segundo plano (sync, componentes, rede, relatório de
+# falhas) e 1 processo de página. Medido (09/10): -1 processo e ~-50 MB, CPU igual.
+$lnk2.Arguments = "--app=http://localhost:$port --user-data-dir=`"$profileDir`" --no-first-run --disable-extensions " +
+  "--disable-background-networking --disable-component-update --disable-sync --disable-default-apps " +
+  "--disable-breakpad --no-default-browser-check --renderer-process-limit=1 " +
+  "--disable-features=msEdgeSidebarV2,msShoppingTrigger,EdgeCollections,msEdgeTranslate"
 $lnk2.WorkingDirectory = $root
 $lnk2.Description = "Zelo - abre o painel leve no Edge"
 $lnk2.Save()

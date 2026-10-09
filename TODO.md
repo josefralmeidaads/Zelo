@@ -1,5 +1,17 @@
 # TODO
 
+## Desempenho — rodada 2 (09/10/2026, medido)
+
+- Item 1 (stream de detecção mais leve): DVR **MHDX 1004-C** não serve 3º stream por RTSP
+  (subtype 2 não abre); keyframe a cada 60 quadros (só-keyframe daria 0,5 det/s, inviável).
+  Opção: baixar o principal de 30 para 10–15 fps no DVR (−~50–66% de decode, ~−2,5 a −3
+  pts de CPU; banda quase igual pois o DVR limita a 512 kbps). **Afeta a gravação do
+  DVR: decisão do usuário/cliente.**
+- Item 2: Edge do painel enxuto (flags no atalho): −1 processo, ~−50 MB, CPU igual.
+- Item 3: detector pela `.venv` direto (sem cmd + uv): cadeia 56 → 25 MB, 0 órfãos.
+- Próximos: item 4 (teste longo 2 h), item 5 (híbrido numa noite real), item 6 (binário
+  detector→gateway, ganho pequeno).
+
 ## Alarme (09/10/2026)
 
 Feito: ARMAR/DESARMAR/atualizar no painel do PC e no celular, estado da central igual
