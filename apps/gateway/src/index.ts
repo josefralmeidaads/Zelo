@@ -18,6 +18,7 @@ import {
   MAX_DETECCOES,
   type AgendaItem,
   type AvisosMsg,
+  type GruposAviso,
   type GruposCanal,
   type ModoModelo,
   type ServerMsg,
@@ -105,7 +106,7 @@ interface EstadoSalvo {
   modo: ModoModelo;
   grupos: Record<number, GruposCanal>;
   agenda: AgendaItem[];
-  avisos: number[]; // câmeras que avisam no celular (com o alarme armado)
+  avisos: Record<number, GruposAviso>; // o que cada câmera avisa no celular (alarme armado)
 }
 
 function validaGrupos(g: unknown): Record<number, GruposCanal> {
@@ -127,11 +128,21 @@ function validaDetectar(lista: unknown[]): number[] {
   return [...new Set(ok)].slice(0, MAX_DETECCOES);
 }
 
-function validaCameras(lista: unknown): number[] {
-  if (!Array.isArray(lista)) return [];
-  return [...new Set(lista.filter((c): c is number => Number.isInteger(c) && c >= 1 && c <= config.channels))].sort(
-    (a, b) => a - b,
-  );
+function validaAvisos(v: unknown): Record<number, GruposAviso> {
+  const out: Record<number, GruposAviso> = {};
+  // Formato antigo (lista de câmeras, só pessoas) vira o novo.
+  const entradas: [unknown, unknown][] = Array.isArray(v)
+    ? v.map((c) => [c, { pessoas: true, veiculos: false }])
+    : typeof v === "object" && v !== null
+      ? Object.entries(v)
+      : [];
+  for (const [k, g] of entradas) {
+    const ch = Number(k);
+    if (!Number.isInteger(ch) || ch < 1 || ch > config.channels || typeof g !== "object" || !g) continue;
+    const { pessoas, veiculos } = g as Partial<GruposAviso>;
+    if (pessoas || veiculos) out[ch] = { pessoas: pessoas === true, veiculos: veiculos === true };
+  }
+  return out;
 }
 
 // Sem modelo da noite no .env só existe o 26n.
@@ -145,7 +156,7 @@ function carregaEstado(): EstadoSalvo {
     modo: config.modelNoite ? "hibrido" : "n",
     grupos: validaGrupos({}),
     agenda: [],
-    avisos: [],
+    avisos: {},
   };
   try {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
@@ -154,7 +165,7 @@ function carregaEstado(): EstadoSalvo {
       modo: modoValido(s.modo) ? s.modo : padrao.modo,
       grupos: validaGrupos(s.grupos),
       agenda: validaItens(s.agenda),
-      avisos: validaCameras(s.avisos),
+      avisos: validaAvisos(s.avisos),
     };
   } catch {
     return padrao;
@@ -331,7 +342,7 @@ detector.on("message", (msg: ServerMsg) => {
     }
     return;
   }
-  if (msg.type === "pessoa") {
+  if (msg.type === "visita") {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
     return;
   }
@@ -350,7 +361,7 @@ detector.on("message", (msg: ServerMsg) => {
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "detectar", channels: estado.detectar });
-  detector.send({ type: "avisar", channels: estado.avisos });
+  detector.send({ type: "avisar", canais: estado.avisos });
   for (const [ch, g] of Object.entries(estado.grupos)) {
     detector.send({ type: "toggle", group: "pessoas", enabled: g.pessoas, channel: Number(ch) });
     detector.send({ type: "toggle", group: "veiculos", enabled: g.veiculos, channel: Number(ch) });
@@ -425,9 +436,9 @@ wss.on("connection", (ws) => {
         agenda.definir(estado.agenda); // reagenda e avisa todos os painéis
         break;
       case "avisosCameras":
-        estado.avisos = validaCameras(msg.cameras);
+        estado.avisos = validaAvisos(msg.cameras);
         salvaEstado();
-        detector.send({ type: "avisar", channels: estado.avisos });
+        detector.send({ type: "avisar", canais: estado.avisos });
         broadcast(msgAvisos());
         break;
       case "avisoAparelho": {

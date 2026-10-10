@@ -195,21 +195,27 @@ export interface AgendaMsg {
   ultima?: AgendaExecucao | null; // só do gateway
 }
 
+/** O que uma câmera avisa: pessoas, veículos, ambos ou nenhum. */
+export interface GruposAviso {
+  pessoas: boolean;
+  veiculos: boolean;
+}
+
 /**
- * Avisos no celular (Web Push): câmeras que avisam quando aparece pessoa, **só com o
- * alarme ARMADO**. Gateway → painéis; o painel inscreve o aparelho com `chave` (VAPID).
+ * Avisos no celular (Web Push): por câmera, de pessoas e/ou veículos, **só com o alarme
+ * ARMADO**. Gateway → painéis; o painel inscreve o aparelho com `chave` (VAPID).
  */
 export interface AvisosMsg {
   type: "avisos";
-  cameras: number[]; // câmeras marcadas para avisar
+  cameras: Record<number, GruposAviso>; // só câmeras com algum grupo ligado
   chave: string; // applicationServerKey (VAPID, base64url)
   aparelhos: number; // aparelhos inscritos
 }
 
-/** Painel → gateway: marca as câmeras que avisam. */
+/** Painel → gateway: o que cada câmera avisa (lista inteira). */
 export interface AvisosCamerasMsg {
   type: "avisosCameras";
-  cameras: number[];
+  cameras: Record<number, GruposAviso>;
 }
 
 /** Painel → gateway: inscreve/remove este aparelho, ou pede um aviso de teste a ele. */
@@ -219,14 +225,15 @@ export interface AvisoAparelhoMsg {
   inscricao: { endpoint: string; keys?: { p256dh: string; auth: string } };
 }
 
-/** Detector → gateway: visita de pessoa numa câmera marcada (uma visita = um aviso). */
-export interface PessoaMsg {
-  type: "pessoa";
+/** Detector → gateway: visita de pessoa ou veículo numa câmera marcada (um aviso por visita). */
+export interface VisitaMsg {
+  type: "visita";
   channel: number;
+  grupo: "pessoas" | "veiculos";
   fase: "entrou" | "saiu";
-  visita: string; // "<câmera>-<epoch ms do início>"; vira a tag da notificação
+  visita: string; // "<câmera>-<p|v>-<epoch ms do início>"; vira a tag da notificação
   ts: number; // início da visita (epoch ms)
-  pessoas?: number; // entrou: quantas na foto
+  contagem?: Record<string, number>; // entrou: por classe na foto ({CARRO: 1, MOTO: 1})
   jpeg?: string; // entrou: foto (base64), melhor quadro dos primeiros ~2 s
   duracaoS?: number; // saiu: quanto tempo ficou
 }
@@ -241,7 +248,7 @@ export type ServerMsg =
   | AlarmeMsg
   | AgendaMsg
   | AvisosMsg
-  | PessoaMsg;
+  | VisitaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 

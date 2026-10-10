@@ -35,9 +35,11 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
         elif tipo == "avisar":
             # Câmeras que avisam (pessoa): o detector acompanha a visita e manda a foto;
             # quem decide se notifica (alarme armado) é o gateway.
-            marcadas = set(msg.get("channels", []))
+            # {"canais": {"1": {"pessoas": true, "veiculos": false}, ...}}
+            marcadas = msg.get("canais", {})
             for ch, canal in canais.items():
-                canal.define_avisar(ch in marcadas)
+                g = marcadas.get(str(ch), {})
+                canal.define_avisar({k for k in ("pessoas", "veiculos") if g.get(k)})
         elif tipo == "assistir":
             vendo = set(msg.get("channels", []))
             for ch, canal in canais.items():

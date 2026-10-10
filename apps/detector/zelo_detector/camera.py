@@ -166,8 +166,8 @@ class Canal:
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
         self._histerese = Histerese() if cfg.histerese else None
-        # Só nas câmeras marcadas para avisar (comando "avisar" do gateway).
-        self._presenca: Presenca | None = None
+        # Só nos grupos marcados para avisar nesta câmera (comando "avisar" do gateway).
+        self._presencas: dict[str, Presenca] = {}
         regiao = cfg.zoom.get(channel)
         self._zoom = Zoom(regiao) if regiao else None
         self._zoom_ultimas: list[Detection] = []
@@ -270,9 +270,9 @@ class Canal:
                 st.boxes.lista = [
                     d for d in st.boxes.lista if getattr(st.toggles, CLASS_GROUP[d["cls"]])
                 ]
-            if self._presenca is not None:
+            for presenca in self._presencas.values():
                 # img só existe quando inferiu agora (cena parada não vira foto nova).
-                evento = self._presenca.atualiza(st.boxes.lista, now, img)
+                evento = presenca.atualiza(st.boxes.lista, now, img)
                 if evento:
                     emit(evento)
 
@@ -284,11 +284,12 @@ class Canal:
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
 
-    def define_avisar(self, ligado: bool) -> None:
-        if ligado and self._presenca is None:
-            self._presenca = Presenca(self.channel)
-        elif not ligado:
-            self._presenca = None
+    def define_avisar(self, grupos: set[str]) -> None:
+        for g in ("pessoas", "veiculos"):
+            if g in grupos and g not in self._presencas:
+                self._presencas[g] = Presenca(self.channel, g, time.time())
+            elif g not in grupos:
+                self._presencas.pop(g, None)
 
     def _com_zoom(
         self, img: np.ndarray, mini: np.ndarray, now: float, dets: list[Detection]

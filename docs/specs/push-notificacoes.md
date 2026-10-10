@@ -95,3 +95,19 @@ Texto (legível, curto):
   avisam (toque liga/desliga, salva na hora); textos para iPhone sem instalar, sem https e
   bloqueado. Tocar no aviso abre a câmera ao vivo com a foto do evento no topo.
 - **Service worker**: no PC (localhost) só é registrado quando se ativa o aviso.
+
+## 8. Pessoas e veículos (10/10, noite)
+
+Por câmera: avisar de **Pessoas**, de **Veículos**, de **ambos** ou de **nenhum** (painel: uma
+linha por câmera com dois botões). Mesmo padrão: só com alarme ARMADO, uma visita = um aviso,
+saída em silêncio, teto por câmera e grupo. Texto: "Veículo em Canal 3 · 1 carro, 1 moto · 18:42".
+
+**Veículo estacionado não avisa** (`Parados` em `avisos.py`): cada veículo é acompanhado por
+sobreposição entre inferências (associação única — um carro passando na frente de um
+estacionado não "rouba" a trilha dele); quem está na cena há 60 s, ou já estava quando a câmera
+foi marcada (10 s de aquecimento), deixa de contar. Sem isso, a caminhonete parada da loja
+deixaria o grupo "presente" para sempre e nenhum carro novo avisaria.
+Testes: `apps/detector/tests/test_avisos.py` (9 casos, inclusive estacionado desde o início,
+carro chegando com outro parado, carro que estaciona e carro passando na frente).
+Id da visita: `<câmera>-<p|v>-<epoch ms>` (tag da notificação e nome da foto).
+Fora do escopo por enquanto: aviso de veículo estacionado **saindo** (possível roubo).

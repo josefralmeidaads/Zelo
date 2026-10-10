@@ -155,6 +155,8 @@ uv run zelo-detector    # roda o detector standalone
   saída troca a mesma notificação em silêncio ("ficou X"). Testado ponta a ponta com serviço
   de push falso local (pessoa real no canal 1 → aviso + foto + saída). Custo ≤ 0,04 ms por
   inferência. Spec: `docs/specs/push-notificacoes.md`. Rollback: `backup/2026-10-10-antes-push`.
+  Depois: avisos também de **veículos** por câmera (pessoas/veículos/ambos/nenhum); veículo só
+  conta se andar (estacionado não avisa). A/B ao vivo sem diferença.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

@@ -146,7 +146,7 @@ export function useZeloSocket() {
               return { ...s, agenda: msg };
             case "avisos":
               return { ...s, avisos: msg };
-            case "pessoa":
+            case "visita":
               return s; // só do detector ao gateway
             case "frame":
               return s; // quadros chegam em binário; JSON aqui seria de versão antiga

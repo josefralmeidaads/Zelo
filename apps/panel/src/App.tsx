@@ -22,7 +22,7 @@ const vistaInicial: Vista =
   params.get("vista") === "todas" ? "todas" : params.get("vista") === "camera" ? "camera" : "inicio";
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
 // Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<epoch ms> mostra a foto dele.
-const eventoInicial = /^\d{1,2}-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
+const eventoInicial = /^\d{1,2}-[pv]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
 
 /** Botões lado a lado, um ativo (seletor de modelo e de visão). */
 function Segmentado<T extends string>({
@@ -309,8 +309,8 @@ export function App() {
               />
               <figcaption className="flex flex-col gap-2 text-xs">
                 <span>
-                  Pessoa em {nome(Number(evento.split("-")[0]))} às{" "}
-                  {new Date(Number(evento.split("-")[1])).toLocaleTimeString("pt-BR", {
+                  {evento.split("-")[1] === "v" ? "Veículo" : "Pessoa"} em {nome(Number(evento.split("-")[0]))} às{" "}
+                  {new Date(Number(evento.split("-")[2])).toLocaleTimeString("pt-BR", {
                     timeZone: "America/Sao_Paulo",
                     hour: "2-digit",
                     minute: "2-digit",

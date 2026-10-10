@@ -21,6 +21,9 @@
   `zelo-desempenho`); ultra leve, ultra performático, ultra preciso — nada piora.
 - [x] **Push no celular** (branch `feat/push`): só com alarme ARMADO + câmeras marcadas;
   uma visita = um aviso (foto + horário), saída em silêncio; testado ponta a ponta.
+  - [x] Avisos de **veículos** também (por câmera: pessoas, veículos, ambos ou nenhum);
+    veículo estacionado não avisa (precisa andar; quieto 8 s vira imune). Sem custo medido.
+  - [ ] Futuro: avisar veículo estacionado **saindo** (possível roubo), se o usuário quiser.
   - [ ] **Usuário:** ativar no celular (Android Chrome ou iPhone com o Zelo na Tela de Início,
     pelo https do Tailscale), tocar "testar", marcar as câmeras, armar e conferir um aviso real.
 - [ ] (referência) Push conforme

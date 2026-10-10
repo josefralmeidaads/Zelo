@@ -1,10 +1,11 @@
-import type { PessoaMsg } from "@zelo/protocol";
+import type { VisitaMsg } from "@zelo/protocol";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Push } from "./push.js";
 
 /**
- * Avisos de pessoa no celular: só com o alarme ARMADO e só nas câmeras marcadas.
+ * Avisos no celular, de pessoas e/ou veículos: só com o alarme ARMADO e só no que foi
+ * marcado em cada câmera.
  *
  * Uma visita = uma notificação. Ao entrar: "Pessoa em Canal 1 · 18:42" + foto (Android;
  * no iPhone o Safari não mostra imagem em web push, a foto abre ao tocar). Ao sair, a
@@ -14,7 +15,21 @@ import type { Push } from "./push.js";
 
 const FUSO = "America/Sao_Paulo";
 const MAX_FOTOS = 200; // fotos de eventos guardadas (~40 KB cada); as mais velhas saem
-export const ID_VISITA = /^\d{1,2}-\d{10,14}$/;
+export const ID_VISITA = /^\d{1,2}-[pv]-\d{10,14}$/;
+
+const NOMES: Record<string, [string, string]> = {
+  PESSOA: ["pessoa", "pessoas"],
+  CARRO: ["carro", "carros"],
+  MOTO: ["moto", "motos"],
+};
+
+/** "1 pessoa", "2 pessoas", "1 carro, 1 moto". */
+export function resumo(contagem: Record<string, number> | undefined, grupo: VisitaMsg["grupo"]): string {
+  const partes = Object.entries(contagem ?? {})
+    .filter(([c, n]) => NOMES[c] && n > 0)
+    .map(([c, n]) => `${n} ${NOMES[c][n > 1 ? 1 : 0]}`);
+  return partes.join(", ") || (grupo === "pessoas" ? "1 pessoa" : "1 veículo");
+}
 
 const hora = (ms: number) =>
   new Date(ms).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
@@ -38,15 +53,14 @@ export class Avisos {
     private readonly log: (m: string) => void,
   ) {}
 
-  async recebe(m: PessoaMsg): Promise<void> {
+  async recebe(m: VisitaMsg): Promise<void> {
     if (!ID_VISITA.test(m.visita)) return;
     if (m.fase === "entrou") {
       if (!this.push.aparelhos || !(await this.armado())) return;
       const temFoto = Boolean(m.jpeg);
       if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
-      const n = m.pessoas ?? 1;
-      const titulo = `Pessoa em ${this.nome(m.channel)}`;
-      const corpo = `${n > 1 ? `${n} pessoas` : "1 pessoa"} · ${hora(m.ts)}`;
+      const titulo = `${m.grupo === "pessoas" ? "Pessoa" : "Veículo"} em ${this.nome(m.channel)}`;
+      const corpo = `${resumo(m.contagem, m.grupo)} · ${hora(m.ts)}`;
       this.#avisadas.set(m.visita, { titulo, corpo });
       if (this.#avisadas.size > 100) this.#avisadas.delete(this.#avisadas.keys().next().value as string);
       this.log(`[avisos] ${titulo} (${corpo})`);
@@ -84,8 +98,9 @@ export class Avisos {
       writeFileSync(join(this.dir, `${visita}.jpg`), Buffer.from(jpeg, "base64"));
       const nomes = readdirSync(this.dir).filter((x) => x.endsWith(".jpg"));
       if (nomes.length > MAX_FOTOS) {
-        // nome = "<câmera>-<epoch ms>": ordena pelo instante e apaga as mais velhas
-        const porTempo = nomes.sort((a, b) => Number(a.split("-")[1].slice(0, -4)) - Number(b.split("-")[1].slice(0, -4)));
+        // nome = "<câmera>-<p|v>-<epoch ms>.jpg": ordena pelo instante e apaga as mais velhas
+        const ms = (x: string) => Number(x.slice(x.lastIndexOf("-") + 1, -4));
+        const porTempo = nomes.sort((a, b) => ms(a) - ms(b));
         for (const velho of porTempo.slice(0, nomes.length - MAX_FOTOS)) rmSync(join(this.dir, velho), { force: true });
       }
     } catch (e) {

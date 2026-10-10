@@ -367,3 +367,39 @@ ao vivo: **pendente, no local**.
   221–224 MB nos dois, gateway igual — **sem custo mensurável**.
 - Falta: o usuário ativar no próprio celular (Android Chrome, ou iPhone com o Zelo na Tela de
   Início, pelo https do Tailscale) e conferir um aviso real com o alarme armado.
+
+## 23. Avisos de veículos (pessoas, veículos, ambos ou nenhum)
+
+Mesmo padrão dos avisos de pessoa, por câmera e por grupo. Painel: uma linha por câmera com
+**Pessoas** e **Veículos** (ícones, alvos de 36 px; no PC a lista fica em ~450 px de largura).
+Texto: "Veículo em Canal 3 · 1 carro, 1 moto · 18:42". Id da visita `<câmera>-<p|v>-<ms>`.
+Formato antigo da seleção (lista de câmeras) migra para "pessoas".
+
+**Veículo estacionado não avisa.** Iterações medidas nas 7 gravações (dia/noite, 4 canais):
+1. Presença simples: a caminhonete parada da loja ficaria "presente" sempre → nenhum carro
+   novo avisaria. Rejeitado no desenho.
+2. Trilhas por sobreposição + "parado há 60 s" + aquecimento de 10 s: 12/12 fotos eram veículos
+   reais, mas no teste ponta a ponta um carro parado que sumiu atrás de uma Kombi voltou como
+   "novo" e entrou na contagem ("3 carros").
+3. **Exigir movimento** (o centro andou ≥ 4% do quadro): parado nunca "chega", nem se sumir e
+   voltar. Mas um carro passando na frente de parados mudava a caixa deles ("3 carros" de novo).
+4. Tratar mudança brusca de tamanho como oclusão: **rejeitado** — à noite o farol muda a caixa
+   e escondia carros reais (canal 2: 3 → 1 aviso). Perda de precisão.
+5. **Final**: quem ficou quieto 8 s vira estacionado de vez (imune a ser tapado depois); nos
+   primeiros 10 s após ligar, quem já estava só conta se andar ≥ 12%. Resultado: canal 2 à
+   noite voltou a 3 carros reais; todas as fotos conferidas são veículos em movimento
+   (caminhonete da loja, carro parado do canal 1 e van do canal 4 não avisam). Único resto: no
+   início de uma gravação (= ligar o sistema com trânsito passando) a contagem pode sobrar.
+
+Avisos/h de veículo (com a loja aberta; com alarme armado é bem menos): canal 1 37/h e canal 2
+30/h (rua), loja 20/h (carros na rua vistos pela porta), canal 4 0/h; noite 21/h. Teto de 6 por
+câmera e grupo a cada 10 min. Custo dos dois grupos: **≤ 0,19 ms por inferência** (a inferência
+custa ~14 ms). Testes: detector 12/12 (inclui estacionado desde o início, tapado e reaparecendo,
+tapado por quem passa, carro chegando com outro parado, carro que estaciona, carro passando na
+frente); gateway 7/7 (inclui texto "1 carro, 1 moto" e formato do id).
+Ponta a ponta (serviço falso + pessoa e carros reais no canal 1/2): "Veículo em Canal 2 · 1
+carro" e "Veículo em Canal 1 · 3 carros" com foto. ⚠ Nesse teste, com a flag de teste ligada,
+**4 avisos de teste chegaram ao iPhone do usuário** (17:36–17:37), já inscrito; às 17:39 a
+inscrição dele saiu (desativado no aparelho ou invalidada) — reativar no iPhone se quiser.
+A/B ao vivo intercalado (18h, pessoas + veículos nas 4 câmeras × nenhuma): detector 7,6/8,1%
+× 7,8/8,0%, 355–361 MB nos dois, gateway igual — **sem custo mensurável**.
