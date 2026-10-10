@@ -30,3 +30,6 @@ kernel.errors.txt
 
 # backup da configuração do DVR (equipamento do cliente)
 .dvr-*
+
+# gravações para análise (imagens do cliente)
+gravacoes/
