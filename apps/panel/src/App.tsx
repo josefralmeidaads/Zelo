@@ -2,6 +2,7 @@ import type { DetectGroup, ModoModelo } from "@zelo/protocol";
 import { ArrowLeft, Shield, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AlarmeControle } from "@/components/AlarmeControle";
+import { AvisosControle } from "@/components/AvisosControle";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
 import { Switch } from "@/components/ui/switch";
@@ -20,6 +21,8 @@ const params = new URLSearchParams(location.search);
 const vistaInicial: Vista =
   params.get("vista") === "todas" ? "todas" : params.get("vista") === "camera" ? "camera" : "inicio";
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
+// Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<epoch ms> mostra a foto dele.
+const eventoInicial = /^\d{1,2}-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
 
 /** Botões lado a lado, um ativo (seletor de modelo e de visão). */
 function Segmentado<T extends string>({
@@ -64,6 +67,12 @@ export function App() {
   const { state, send, assinarQuadros } = useZeloSocket();
   const [vista, setVista] = useState<Vista>(vistaInicial);
   const [camSel, setCamSel] = useState(camInicial);
+  const [evento, setEvento] = useState(eventoInicial);
+  const fechaEvento = () => {
+    setEvento(null);
+    params.delete("evento");
+    history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
+  };
   const [visivel, setVisivel] = useState(!document.hidden);
 
   const channels = useMemo(
@@ -212,7 +221,15 @@ export function App() {
         </div>
 
         {state.alarmeDisponivel && (
-          <AlarmeControle alarme={state.alarme} agenda={state.agenda} conectado={state.connected} send={send} />
+          <AlarmeControle alarme={state.alarme} agenda={state.agenda} conectado={state.connected} send={send}>
+            <AvisosControle
+              avisos={state.avisos}
+              cameras={channels}
+              nome={nome}
+              conectado={state.connected}
+              send={send}
+            />
+          </AlarmeControle>
         )}
 
         <div className="flex items-center gap-5 text-sm">
@@ -279,6 +296,32 @@ export function App() {
               }))}
             />
           </div>
+          {evento && (
+            <figure className="flex items-start gap-3 rounded-md border p-2">
+              <img
+                src={`/eventos/${evento}.jpg`}
+                alt="Foto do aviso"
+                decoding="async"
+                onError={(e) => {
+                  e.currentTarget.hidden = true;
+                }}
+                className="max-h-48 w-auto rounded"
+              />
+              <figcaption className="flex flex-col gap-2 text-xs">
+                <span>
+                  Pessoa em {nome(Number(evento.split("-")[0]))} às{" "}
+                  {new Date(Number(evento.split("-")[1])).toLocaleTimeString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+                <button type="button" onClick={fechaEvento} className="self-start text-muted-foreground underline">
+                  fechar foto
+                </button>
+              </figcaption>
+            </figure>
+          )}
           {tile(camSel)}
         </main>
       )}

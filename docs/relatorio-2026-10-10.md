@@ -329,3 +329,41 @@ Ver `docs/specs/push-notificacoes.md`: Web Push do próprio PWA (sem servidor ex
 pela rede das câmeras; iPhone sem imagem na notificação), máquina de estados entrou/saiu com
 anti-spam, foto do melhor quadro (várias pessoas = recorte da união), e como medir o custo
 real antes de ligar.
+
+---
+
+# Fim da tarde (10/10, 16h): avisos no celular — branch `feat/push`
+
+Regras do usuário: só com o alarme **ARMADO**; painel para escolher as **câmeras que avisam**;
+uma visita = um aviso com **foto e horário**; sem excesso da mesma pessoa; ultra leve.
+Rollback: `backup/2026-10-10-antes-push`. Spec completa: `docs/specs/push-notificacoes.md`.
+Agenda do alarme: **testada pelo usuário com a central real — funcionou.** Teste de 8 câmeras
+ao vivo: **pendente, no local**.
+
+## 21. Como ficou
+- **Detector** (`avisos.py`): só nas câmeras marcadas; entrou = pessoa em 2 de 3 inferências;
+  foto = melhor quadro dos primeiros 2 s (nº de pessoas → área × nitidez), recorte da união das
+  caixas (várias pessoas, todas na foto); saiu = 15 s sem pessoa, confirmada após 30 s sem volta
+  (**uma saída por visita**: antes eram 8 saídas para 3 avisos); teto 6 avisos/câmera/10 min.
+- **Gateway** (`avisos.ts`, `push.ts`): lê a central **só quando há visita** (cache 60 s, sem
+  timer) e avisa se ARMADO; Web Push próprio (`node:crypto`, RFC 8291 + VAPID) — **a cifra bate
+  byte a byte com o vetor de teste da RFC 8291**; saída troca a mesma notificação em silêncio.
+- **Painel/PWA**: "avisos" ao lado de "agenda": ativar neste aparelho, testar, desativar; chips
+  grandes com as câmeras (toque salva); orientações para iPhone sem instalar, sem https e
+  bloqueado. Tocar no aviso abre a câmera ao vivo com a foto do evento no topo. Pacote do painel
+  76,6 → 79,7 KB (brotli, com agenda + avisos).
+
+## 22. Testes e custo
+- Unitários: gateway 5/5 (agenda + cifra RFC + JWT VAPID), detector 4/4 (visita simples, sai e
+  volta = mesma visita, quadro falso não avisa, teto).
+- 8 gravações (dia/noite, 4 canais): 0–22 avisos/h por câmera (rua com loja aberta = 22/h; com
+  alarme armado a rua fica vazia); fotos 10–54 KB, nítidas e enquadradas; custo **≤ 0,043 ms por
+  inferência** incluindo a foto (a inferência custa ~14 ms).
+- **Ponta a ponta** com serviço de push falso local (HTTPS, chaves de um "aparelho" de teste):
+  teste chegou e decifrou (209 bytes); pessoa real no canal 1 → "Pessoa em Canal 1 · 2 pessoas ·
+  16:25" + foto 42 KB servida pelo gateway → 51 s depois a mesma notificação em silêncio "…
+  ficou 4 s". Flags de teste e aparelho falso removidos depois.
+- A/B ao vivo intercalado, 4 câmeras avisando × nenhuma: detector 3,2/3,2% × 3,3/2,9%,
+  221–224 MB nos dois, gateway igual — **sem custo mensurável**.
+- Falta: o usuário ativar no próprio celular (Android Chrome, ou iPhone com o Zelo na Tela de
+  Início, pelo https do Tailscale) e conferir um aviso real com o alarme armado.

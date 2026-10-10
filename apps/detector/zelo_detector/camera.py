@@ -29,6 +29,7 @@ import cv2
 import numpy as np
 from av.codec.hwaccel import HWAccel
 
+from .avisos import Presenca
 from .config import Caixa, Config
 from .dianoite import Seletor
 from .estabiliza import FICA, Histerese
@@ -165,6 +166,8 @@ class Canal:
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
         self._histerese = Histerese() if cfg.histerese else None
+        # Só nas câmeras marcadas para avisar (comando "avisar" do gateway).
+        self._presenca: Presenca | None = None
         regiao = cfg.zoom.get(channel)
         self._zoom = Zoom(regiao) if regiao else None
         self._zoom_ultimas: list[Detection] = []
@@ -267,6 +270,11 @@ class Canal:
                 st.boxes.lista = [
                     d for d in st.boxes.lista if getattr(st.toggles, CLASS_GROUP[d["cls"]])
                 ]
+            if self._presenca is not None:
+                # img só existe quando inferiu agora (cena parada não vira foto nova).
+                evento = self._presenca.atualiza(st.boxes.lista, now, img)
+                if evento:
+                    emit(evento)
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):
@@ -275,6 +283,12 @@ class Canal:
                 img = frame.to_ndarray(format="bgr24")
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
+
+    def define_avisar(self, ligado: bool) -> None:
+        if ligado and self._presenca is None:
+            self._presenca = Presenca(self.channel)
+        elif not ligado:
+            self._presenca = None
 
     def _com_zoom(
         self, img: np.ndarray, mini: np.ndarray, now: float, dets: list[Detection]

@@ -34,3 +34,5 @@ kernel.errors.txt
 # gravações para análise (imagens do cliente)
 gravacoes/
 medicoes/
+.zelo-push.json
+.zelo-eventos/

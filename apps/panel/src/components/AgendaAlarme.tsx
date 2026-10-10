@@ -78,7 +78,7 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
         onClick={() => setAberta((a) => !a)}
         aria-expanded={aberta}
         title="Armar e desarmar sozinho em horários fixos (horário de Brasília)"
-        className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+        className="min-h-8 px-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
       >
         agenda
         {proxItem && proxima ? ` · ${proxItem.acao === "armar" ? "arma" : "desarma"} ${quando(proxima.em)}` : ""}

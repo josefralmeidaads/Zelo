@@ -1,5 +1,5 @@
 import type { AgendaMsg, AlarmeMsg, ClientMsg } from "@zelo/protocol";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AgendaAlarme } from "./AgendaAlarme";
 
 /** Quanto o "confirmar desarme" espera o segundo toque. */
@@ -9,6 +9,7 @@ interface Props {
   alarme: AlarmeMsg | null;
   agenda: AgendaMsg | null;
   conectado: boolean;
+  children?: ReactNode; // controles extras na mesma linha (avisos)
   send: (msg: ClientMsg) => void;
 }
 
@@ -21,7 +22,7 @@ const hora = (ms: number) =>
  * se leu há menos de 20 s). **O que aparece é o que a central disse**: o toque só põe
  * o carregando; ARMADO/DESARMADO vem da confirmação dela. Desarmar pede dois toques.
  */
-export function AlarmeControle({ alarme, agenda, conectado, send }: Props) {
+export function AlarmeControle({ alarme, agenda, conectado, send, children }: Props) {
   const [confirmando, setConfirmando] = useState(false);
   const desistir = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -122,6 +123,7 @@ export function AlarmeControle({ alarme, agenda, conectado, send }: Props) {
       </button>
 
       <AgendaAlarme agenda={agenda} conectado={conectado} send={send} />
+      {children}
 
       {alarme?.falha && !ocupado && (
         <span role="alert" className="basis-full text-xs text-[color:var(--color-danger)]">

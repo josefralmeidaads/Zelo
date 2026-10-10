@@ -19,7 +19,11 @@
   tocar mostra "Só 4 câmeras podem detectar ao mesmo tempo".
 - [ ] Toda mudança: linha de base + A/B intercalado + eventos nas gravações (skill
   `zelo-desempenho`); ultra leve, ultra performático, ultra preciso — nada piora.
-- [ ] **Push no celular** (Web Push do PWA): implementar conforme
+- [x] **Push no celular** (branch `feat/push`): só com alarme ARMADO + câmeras marcadas;
+  uma visita = um aviso (foto + horário), saída em silêncio; testado ponta a ponta.
+  - [ ] **Usuário:** ativar no celular (Android Chrome ou iPhone com o Zelo na Tela de Início,
+    pelo https do Tailscale), tocar "testar", marcar as câmeras, armar e conferir um aviso real.
+- [ ] (referência) Push conforme
   `docs/specs/push-notificacoes.md`; antes, estimar notificações/hora nas gravações e decidir
   quando notificar (sugestão: só com alarme armado ou por câmera).
 

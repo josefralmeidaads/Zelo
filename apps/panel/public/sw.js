@@ -2,7 +2,7 @@
 // em vídeo/fotos (vêm pelo /ws). Objetivo: abrir rápido no celular e ser instalável.
 //  - /assets/* (nome com hash, nunca muda): cache primeiro, depois rede.
 //  - página e manifest: rede primeiro (versão nova sempre), cache só se offline.
-const CACHE = "zelo-v1";
+const CACHE = "zelo-v2";
 const CASCO = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -47,4 +47,44 @@ self.addEventListener("fetch", (e) => {
         .catch(() => caches.match(req.mode === "navigate" ? "/" : req)),
     );
   }
+});
+
+// ── Avisos (Web Push) ────────────────────────────────────────────────────────
+// O gateway manda {titulo, corpo, tag, imagem, url, silencioso}. Mesma tag = mesma visita:
+// a saída troca a notificação em silêncio ("ficou 3 min") em vez de criar outra.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch {
+    /* payload inválido: mostra o genérico */
+  }
+  const silencioso = Boolean(d.silencioso);
+  e.waitUntil(
+    self.registration.showNotification(d.titulo || "Zelo", {
+      body: d.corpo || "",
+      tag: d.tag,
+      renotify: Boolean(d.tag) && !silencioso,
+      silent: silencioso,
+      image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
+      icon: "/icons/icon-192.png",
+      data: { url: d.url || "/" },
+    }),
+  );
+});
+
+// Tocar no aviso abre (ou foca) o painel direto na câmera ao vivo, com a foto do evento.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
+      for (const j of janelas) {
+        if (new URL(j.url).origin === self.location.origin && "focus" in j) {
+          return j.navigate(url).then((x) => (x || j).focus());
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

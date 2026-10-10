@@ -195,6 +195,42 @@ export interface AgendaMsg {
   ultima?: AgendaExecucao | null; // só do gateway
 }
 
+/**
+ * Avisos no celular (Web Push): câmeras que avisam quando aparece pessoa, **só com o
+ * alarme ARMADO**. Gateway → painéis; o painel inscreve o aparelho com `chave` (VAPID).
+ */
+export interface AvisosMsg {
+  type: "avisos";
+  cameras: number[]; // câmeras marcadas para avisar
+  chave: string; // applicationServerKey (VAPID, base64url)
+  aparelhos: number; // aparelhos inscritos
+}
+
+/** Painel → gateway: marca as câmeras que avisam. */
+export interface AvisosCamerasMsg {
+  type: "avisosCameras";
+  cameras: number[];
+}
+
+/** Painel → gateway: inscreve/remove este aparelho, ou pede um aviso de teste a ele. */
+export interface AvisoAparelhoMsg {
+  type: "avisoAparelho";
+  acao: "inscrever" | "remover" | "testar";
+  inscricao: { endpoint: string; keys?: { p256dh: string; auth: string } };
+}
+
+/** Detector → gateway: visita de pessoa numa câmera marcada (uma visita = um aviso). */
+export interface PessoaMsg {
+  type: "pessoa";
+  channel: number;
+  fase: "entrou" | "saiu";
+  visita: string; // "<câmera>-<epoch ms do início>"; vira a tag da notificação
+  ts: number; // início da visita (epoch ms)
+  pessoas?: number; // entrou: quantas na foto
+  jpeg?: string; // entrou: foto (base64), melhor quadro dos primeiros ~2 s
+  duracaoS?: number; // saiu: quanto tempo ficou
+}
+
 export type ServerMsg =
   | FrameMsg
   | PhaseMsg
@@ -203,7 +239,9 @@ export type ServerMsg =
   | SnapshotMsg
   | EstadoMsg
   | AlarmeMsg
-  | AgendaMsg;
+  | AgendaMsg
+  | AvisosMsg
+  | PessoaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -248,7 +286,9 @@ export type ClientMsg =
   | AssistirMsg
   | DetectarMsg
   | AlarmePedidoMsg
-  | AgendaMsg;
+  | AgendaMsg
+  | AvisosCamerasMsg
+  | AvisoAparelhoMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

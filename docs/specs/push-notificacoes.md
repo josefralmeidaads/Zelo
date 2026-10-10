@@ -1,6 +1,8 @@
 # Briefing / spec: notificações push no celular
 
-Estado: **TODO** (briefing aprovado antes de implementar). Requisitos do usuário: simples,
+Estado: **implementado no branch `feat/push`** (rollback: tag `backup/2026-10-10-antes-push`).
+Regras do usuário (10/10): **só com o alarme ARMADO** + **painel para escolher as câmeras que
+avisam**; uma visita = um aviso, com foto e horário; nada de excesso da mesma pessoa. Requisitos do usuário: simples,
 leve, performático, objetivo, legível; **sem afetar a rede das câmeras**; sem perder
 desempenho nem precisão; uma notificação quando a pessoa aparece e outra quando sai (com o
 tempo que ficou); foto nítida, com a pessoa perto; tocar abre as câmeras ao vivo.
@@ -75,3 +77,21 @@ Texto (legível, curto):
 - iPhone: sem imagem na notificação (limite da Apple); a foto aparece ao tocar.
 - Celular precisa do Tailscale ligado para abrir o painel e (Android) carregar a foto.
 - Gateway desligado = sem notificação (não há servidor na nuvem, por desenho).
+
+## 7. Como ficou (implementação)
+
+- **Detector** `avisos.py` (`Presenca`): só nas câmeras marcadas (comando `avisar`). Entrou =
+  PESSOA em 2 de 3 inferências; foto = melhor quadro dos primeiros 2 s (nº de pessoas → área ×
+  nitidez), recorte da união das caixas, JPEG 640 px q80; saiu = 15 s sem pessoa; voltou em
+  até 30 s = mesma visita; teto de 6 avisos/câmera em 10 min. Emite `PessoaMsg`.
+- **Gateway** `avisos.ts` + `push.ts`: na entrada lê a central **só nessa hora** (cache 60 s,
+  sem timer) e avisa se ARMADO; guarda a foto em `.zelo-eventos/` (máx. 200) e serve
+  `/eventos/<visita>.jpg`; na saída troca a mesma notificação (mesma tag) **em silêncio** por
+  "… · ficou 3 min". Web Push próprio com `node:crypto` (RFC 8291 + VAPID RFC 8292),
+  validado contra o vetor de teste da RFC (`pnpm --filter @zelo/gateway test`). Chaves e
+  aparelhos em `.zelo-push.json` (fora do git). `ZELO_AVISOS_SEMPRE=1` só para teste.
+- **Painel**: link **avisos** ao lado de "agenda" (no controle do alarme): botão "Ativar avisos
+  aqui" (pede permissão e inscreve o aparelho), "testar", "desativar"; chips com as câmeras que
+  avisam (toque liga/desliga, salva na hora); textos para iPhone sem instalar, sem https e
+  bloqueado. Tocar no aviso abre a câmera ao vivo com a foto do evento no topo.
+- **Service worker**: no PC (localhost) só é registrado quando se ativa o aviso.

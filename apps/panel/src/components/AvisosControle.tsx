@@ -1,0 +1,211 @@
+import type { AvisosMsg, ClientMsg } from "@zelo/protocol";
+import { useCallback, useEffect, useState } from "react";
+
+interface Props {
+  avisos: AvisosMsg | null;
+  cameras: number[];
+  nome: (ch: number) => string;
+  conectado: boolean;
+  send: (msg: ClientMsg) => void;
+}
+
+type Situacao = "verificando" | "ativo" | "inativo" | "negado" | "sem-suporte" | "iphone" | "sem-https";
+
+const deB64u = (s: string) => {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+};
+
+function situacaoInicial(): Situacao {
+  if (!window.isSecureContext) return "sem-https";
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const instalado = window.matchMedia("(display-mode: standalone)").matches;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return ios && !instalado ? "iphone" : "sem-suporte";
+  }
+  if (Notification.permission === "denied") return "negado";
+  return "verificando";
+}
+
+const AVISO: Partial<Record<Situacao, string>> = {
+  "sem-https": "Abra o Zelo pelo endereço https do Tailscale para ativar os avisos.",
+  iphone: "No iPhone: Compartilhar → Adicionar à Tela de Início, abra o Zelo pelo ícone e ative aqui.",
+  "sem-suporte": "Este navegador não recebe avisos.",
+  negado: "Avisos bloqueados para este site nas configurações do navegador.",
+};
+
+/**
+ * Avisos no celular: liga neste aparelho e escolhe as câmeras que avisam.
+ * Regra fixa: só com o alarme ARMADO; uma visita = um aviso (foto + horário).
+ * Custo zero parado: nada roda até abrir; o service worker só acorda com um aviso.
+ */
+export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props) {
+  const [aberto, setAberto] = useState(false);
+  const [situacao, setSituacao] = useState<Situacao>(situacaoInicial);
+  const [ocupado, setOcupado] = useState(false);
+  const [testado, setTestado] = useState(false);
+  const marcadas = new Set(avisos?.cameras ?? []);
+
+  // Inscrição atual deste aparelho (só ao abrir o painel).
+  const inscricao = useCallback(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    return (await reg?.pushManager.getSubscription()) ?? null;
+  }, []);
+
+  useEffect(() => {
+    if (!aberto || situacao !== "verificando" || !avisos) return;
+    void inscricao().then((s) => {
+      // Chave do gateway mudou (chaves novas): a inscrição antiga não vale mais.
+      const chaveAtual = s?.options.applicationServerKey;
+      const mesma =
+        chaveAtual && new Uint8Array(chaveAtual).join() === deB64u(avisos.chave).join();
+      setSituacao(s && mesma ? "ativo" : "inativo");
+    });
+  }, [aberto, situacao, avisos, inscricao]);
+
+  const ativar = async () => {
+    if (!avisos) return;
+    setOcupado(true);
+    try {
+      // No PC (localhost) o service worker só é registrado aqui, quando se pede aviso.
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      if ((await Notification.requestPermission()) !== "granted") {
+        setSituacao(Notification.permission === "denied" ? "negado" : "inativo");
+        return;
+      }
+      const velha = await reg.pushManager.getSubscription();
+      await velha?.unsubscribe();
+      const s = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: deB64u(avisos.chave),
+      });
+      const j = s.toJSON();
+      send({
+        type: "avisoAparelho",
+        acao: "inscrever",
+        inscricao: { endpoint: s.endpoint, keys: { p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" } },
+      });
+      setSituacao("ativo");
+    } catch {
+      setSituacao("inativo");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const desativar = async () => {
+    setOcupado(true);
+    const s = await inscricao();
+    if (s) {
+      send({ type: "avisoAparelho", acao: "remover", inscricao: { endpoint: s.endpoint } });
+      await s.unsubscribe();
+    }
+    setSituacao("inativo");
+    setOcupado(false);
+  };
+
+  const testar = async () => {
+    const s = await inscricao();
+    if (!s) return;
+    send({ type: "avisoAparelho", acao: "testar", inscricao: { endpoint: s.endpoint } });
+    setTestado(true);
+    setTimeout(() => setTestado(false), 5000);
+  };
+
+  const alterna = (ch: number) => {
+    const nova = marcadas.has(ch) ? [...marcadas].filter((c) => c !== ch) : [...marcadas, ch];
+    send({ type: "avisosCameras", cameras: nova });
+  };
+
+  const n = marcadas.size;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAberto((a) => !a)}
+        aria-expanded={aberto}
+        title="Avisos no celular quando aparece pessoa (só com o alarme armado)"
+        className="min-h-8 px-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
+      >
+        avisos{n ? ` · ${n} ${n > 1 ? "câmeras" : "câmera"}` : ""}
+      </button>
+
+      {aberto && (
+        <div className="basis-full rounded-md border p-3 text-sm" aria-label="Avisos no celular">
+          <p className="mb-3 text-xs text-muted-foreground">
+            Avisa com foto e horário quando aparece pessoa nas câmeras marcadas,{" "}
+            <strong className="text-foreground">só com o alarme ARMADO</strong>. Uma visita = um aviso.
+          </p>
+
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">Este aparelho:</span>
+            {situacao === "ativo" ? (
+              <>
+                <span className="rounded bg-[color:var(--color-ok)] px-2 py-1 text-xs font-semibold text-black">
+                  recebendo avisos
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void testar()}
+                  disabled={!conectado}
+                  className="min-h-9 rounded-md border px-3 text-xs"
+                >
+                  {testado ? "enviado ✓" : "testar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void desativar()}
+                  disabled={ocupado}
+                  className="min-h-9 px-2 text-xs text-muted-foreground"
+                >
+                  desativar
+                </button>
+              </>
+            ) : situacao === "inativo" || situacao === "verificando" ? (
+              <button
+                type="button"
+                onClick={() => void ativar()}
+                disabled={ocupado || !conectado || situacao === "verificando"}
+                className="min-h-9 rounded-md bg-[color:var(--color-ok)] px-4 text-xs font-semibold text-black disabled:opacity-50"
+              >
+                {ocupado ? "ativando…" : "Ativar avisos aqui"}
+              </button>
+            ) : (
+              <span className="text-xs text-[color:var(--color-warn)]">{AVISO[situacao]}</span>
+            )}
+            {avisos && avisos.aparelhos > 0 && (
+              <span className="text-xs text-muted-foreground">
+                · {avisos.aparelhos} {avisos.aparelhos > 1 ? "aparelhos" : "aparelho"} no total
+              </span>
+            )}
+          </div>
+
+          <p className="mb-1.5 text-xs text-muted-foreground">Câmeras que avisam:</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Câmeras que avisam">
+            {cameras.map((ch) => {
+              const on = marcadas.has(ch);
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!conectado}
+                  onClick={() => alterna(ch)}
+                  className={`min-h-9 rounded-full border px-3 text-xs ${
+                    on
+                      ? "border-transparent bg-[color:var(--color-ok)] font-semibold text-black"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {on ? "✓ " : ""}
+                  {nome(ch)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

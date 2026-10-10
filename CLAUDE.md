@@ -149,6 +149,12 @@ uv run zelo-detector    # roda o detector standalone
   alarme** (fuso de Brasília, 1 timer até o próximo item, `ZELO_ALARME_SIMULAR=1` para teste;
   `docs/specs/agenda-alarme.md`); push no celular = briefing em `docs/specs/push-notificacoes.md`.
   Specs em `docs/specs/`. Rollback: tag `backup/2026-10-10-antes-cameras-alarme-push`.
+- **Branch `feat/push` (10/10, fim da tarde):** avisos no celular (Web Push do PWA, cifra
+  própria RFC 8291 validada contra o vetor da RFC): só com o alarme **ARMADO** e nas câmeras
+  marcadas no painel ("avisos" ao lado de "agenda"); uma visita = um aviso com foto e horário;
+  saída troca a mesma notificação em silêncio ("ficou X"). Testado ponta a ponta com serviço
+  de push falso local (pessoa real no canal 1 → aviso + foto + saída). Custo ≤ 0,04 ms por
+  inferência. Spec: `docs/specs/push-notificacoes.md`. Rollback: `backup/2026-10-10-antes-push`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

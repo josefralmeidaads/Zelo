@@ -17,6 +17,7 @@ import {
   type HelloMsg,
   MAX_DETECCOES,
   type AgendaItem,
+  type AvisosMsg,
   type GruposCanal,
   type ModoModelo,
   type ServerMsg,
@@ -26,6 +27,8 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
 import { Agenda, validaItens } from "./agenda.js";
 import { alarmeDoAmbiente } from "./alarme.js";
+import { Avisos, ID_VISITA } from "./avisos.js";
+import { Push } from "./push.js";
 import { Detector } from "./detector.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,8 +55,22 @@ function cacheControl(urlPath: string): string {
 }
 
 // ── Servidor HTTP: serve o painel buildado (SPA fallback para index.html) ──
+// Fotos dos avisos (abrem ao tocar na notificação). Fora do git: imagens do cliente.
+const eventosDir = resolve(here, "../../../.zelo-eventos");
+
 const http = createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url ?? "/").split("?")[0]);
+  const evento = /^\/eventos\/([^/]+)\.jpg$/.exec(urlPath);
+  if (evento) {
+    const arq = join(eventosDir, `${evento[1]}.jpg`);
+    if (!ID_VISITA.test(evento[1]) || !existsSync(arq)) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" });
+    createReadStream(arq).pipe(res);
+    return;
+  }
   let filePath = normalize(join(panelDir, urlPath));
   if (!filePath.startsWith(panelDir)) {
     res.writeHead(403).end();
@@ -88,6 +105,7 @@ interface EstadoSalvo {
   modo: ModoModelo;
   grupos: Record<number, GruposCanal>;
   agenda: AgendaItem[];
+  avisos: number[]; // câmeras que avisam no celular (com o alarme armado)
 }
 
 function validaGrupos(g: unknown): Record<number, GruposCanal> {
@@ -109,6 +127,13 @@ function validaDetectar(lista: unknown[]): number[] {
   return [...new Set(ok)].slice(0, MAX_DETECCOES);
 }
 
+function validaCameras(lista: unknown): number[] {
+  if (!Array.isArray(lista)) return [];
+  return [...new Set(lista.filter((c): c is number => Number.isInteger(c) && c >= 1 && c <= config.channels))].sort(
+    (a, b) => a - b,
+  );
+}
+
 // Sem modelo da noite no .env só existe o 26n.
 function modoValido(m: unknown): m is ModoModelo {
   return m === "n" || ((m === "hibrido" || m === "s" || m === "auto") && Boolean(config.modelNoite));
@@ -120,6 +145,7 @@ function carregaEstado(): EstadoSalvo {
     modo: config.modelNoite ? "hibrido" : "n",
     grupos: validaGrupos({}),
     agenda: [],
+    avisos: [],
   };
   try {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
@@ -128,6 +154,7 @@ function carregaEstado(): EstadoSalvo {
       modo: modoValido(s.modo) ? s.modo : padrao.modo,
       grupos: validaGrupos(s.grupos),
       agenda: validaItens(s.agenda),
+      avisos: validaCameras(s.avisos),
     };
   } catch {
     return padrao;
@@ -244,6 +271,33 @@ const agenda = alarme
   : undefined;
 agenda?.definir(estado.agenda);
 
+// Avisos no celular (Web Push). Chaves VAPID e aparelhos em .zelo-push.json (fora do git).
+const logHora = (m: string) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}] ${m}`);
+const push = new Push(
+  resolve(here, "../../../.zelo-push.json"),
+  process.env.ZELO_PUSH_CONTATO?.trim() || "mailto:zelo@example.com",
+  logHora,
+);
+const avisos = new Avisos(
+  push,
+  eventosDir,
+  (ch) => config.nomes[ch] ?? `Canal ${ch}`,
+  async () => {
+    if (process.env.ZELO_AVISOS_SEMPRE === "1") return true; // só para teste
+    if (!alarme) return false;
+    // Lê a central só quando há visita numa câmera marcada (cache de 60 s): sem timer.
+    await alarme.atualizar(60_000);
+    return alarme.estado.situacao === "armado";
+  },
+  logHora,
+);
+const msgAvisos = (): AvisosMsg => ({
+  type: "avisos",
+  cameras: estado.avisos,
+  chave: push.chavePublica,
+  aparelhos: push.aparelhos,
+});
+
 // Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
 // ele abre/fecha os streams de vídeo de acordo.
 let assistindoEnviado = "";
@@ -277,6 +331,10 @@ detector.on("message", (msg: ServerMsg) => {
     }
     return;
   }
+  if (msg.type === "pessoa") {
+    void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
+    return;
+  }
   let data: string;
   if (msg.type === "snapshot") {
     salvaFoto(msg.channel, JSON.stringify(msg));
@@ -292,6 +350,7 @@ detector.on("message", (msg: ServerMsg) => {
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "detectar", channels: estado.detectar });
+  detector.send({ type: "avisar", channels: estado.avisos });
   for (const [ch, g] of Object.entries(estado.grupos)) {
     detector.send({ type: "toggle", group: "pessoas", enabled: g.pessoas, channel: Number(ch) });
     detector.send({ type: "toggle", group: "veiculos", enabled: g.veiculos, channel: Number(ch) });
@@ -307,6 +366,7 @@ wss.on("connection", (ws) => {
   for (const foto of fotos.values()) ws.send(foto);
   if (alarme) ws.send(JSON.stringify({ type: "alarme", ...alarme.estado }));
   if (agenda) ws.send(JSON.stringify(agenda.msg()));
+  ws.send(JSON.stringify(msgAvisos()));
 
   ws.on("message", (raw) => {
     let msg: ClientMsg;
@@ -364,6 +424,21 @@ wss.on("connection", (ws) => {
         salvaEstado();
         agenda.definir(estado.agenda); // reagenda e avisa todos os painéis
         break;
+      case "avisosCameras":
+        estado.avisos = validaCameras(msg.cameras);
+        salvaEstado();
+        detector.send({ type: "avisar", channels: estado.avisos });
+        broadcast(msgAvisos());
+        break;
+      case "avisoAparelho": {
+        const i = msg.inscricao;
+        if (typeof i?.endpoint !== "string") break;
+        if (msg.acao === "inscrever" && i.keys) push.inscreve({ endpoint: i.endpoint, keys: i.keys });
+        else if (msg.acao === "remover") push.remove(i.endpoint);
+        else if (msg.acao === "testar" && push.tem(i.endpoint)) void avisos.teste(i.endpoint);
+        broadcast(msgAvisos());
+        break;
+      }
       case "assistir":
         clients.set(
           ws,

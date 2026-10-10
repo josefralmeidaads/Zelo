@@ -32,6 +32,12 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
             for ch, canal in canais.items():
                 canal.state.detectar = ch in escolhidos
                 canal.aplicar()
+        elif tipo == "avisar":
+            # Câmeras que avisam (pessoa): o detector acompanha a visita e manda a foto;
+            # quem decide se notifica (alarme armado) é o gateway.
+            marcadas = set(msg.get("channels", []))
+            for ch, canal in canais.items():
+                canal.define_avisar(ch in marcadas)
         elif tipo == "assistir":
             vendo = set(msg.get("channels", []))
             for ch, canal in canais.items():
