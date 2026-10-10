@@ -11,6 +11,7 @@ interface Props {
   detectando: boolean;
   vaiSair: number | undefined; // câmera que perde a detecção se esta ligar (teto atingido)
   maxDeteccoes: number;
+  compacto?: boolean; // controles ocultos: só a foto e o nome
   pessoas: boolean;
   veiculos: boolean;
   onDetectar: (enabled: boolean) => void;
@@ -31,6 +32,7 @@ export function SnapshotCard({
   detectando,
   vaiSair,
   maxDeteccoes,
+  compacto = false,
   pessoas,
   veiculos,
   onDetectar,
@@ -89,40 +91,42 @@ export function SnapshotCard({
         </span>
       </button>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs">
-        <label
-          className="flex items-center gap-2"
-          title={
-            !detectando && vaiSair !== undefined
-              ? `Máximo de ${maxDeteccoes} câmeras com detecção: ligar aqui desliga a câmera ${vaiSair}`
-              : "Detecção em segundo plano, mesmo com o painel fechado"
-          }
-        >
-          <span className="font-medium">Detecção</span>
-          <Switch
-            checked={detectando}
-            onCheckedChange={onDetectar}
-          />
-        </label>
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2">
-            <span className="text-[color:var(--color-ok)]">Pessoas</span>
+      {!compacto && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs">
+          <label
+            className="flex items-center gap-2"
+            title={
+              !detectando && vaiSair !== undefined
+                ? `Máximo de ${maxDeteccoes} câmeras com detecção: ligar aqui desliga a câmera ${vaiSair}`
+                : "Detecção em segundo plano, mesmo com o painel fechado"
+            }
+          >
+            <span className="font-medium">Detecção</span>
             <Switch
-              checked={pessoas}
-              disabled={!detectando}
-              onCheckedChange={(v) => onToggle("pessoas", v)}
+              checked={detectando}
+              onCheckedChange={onDetectar}
             />
           </label>
-          <label className="flex items-center gap-2">
-            <span>Veículos</span>
-            <Switch
-              checked={veiculos}
-              disabled={!detectando}
-              onCheckedChange={(v) => onToggle("veiculos", v)}
-            />
-          </label>
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2">
+              <span className="text-[color:var(--color-ok)]">Pessoas</span>
+              <Switch
+                checked={pessoas}
+                disabled={!detectando}
+                onCheckedChange={(v) => onToggle("pessoas", v)}
+              />
+            </label>
+            <label className="flex items-center gap-2">
+              <span>Veículos</span>
+              <Switch
+                checked={veiculos}
+                disabled={!detectando}
+                onCheckedChange={(v) => onToggle("veiculos", v)}
+              />
+            </label>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

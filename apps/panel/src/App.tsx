@@ -1,5 +1,5 @@
 import type { DetectGroup, ModoModelo } from "@zelo/protocol";
-import { ArrowLeft, Shield, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, ChevronUp, Shield, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AlarmeControle } from "@/components/AlarmeControle";
 import { AvisosControle } from "@/components/AvisosControle";
@@ -23,6 +23,19 @@ const vistaInicial: Vista =
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
 // Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<epoch ms> mostra a foto dele.
 const eventoInicial = /^\d{1,2}-[pv]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
+
+// Controles visíveis ou ocultos (só vídeo): escolha guardada por aparelho. Sem escolha,
+// celular começa oculto (tela pequena) e PC visível. localStorage pode faltar (aba privada).
+const CHAVE_CONTROLES = "zelo.controles";
+function controlesIniciais(): boolean {
+  try {
+    const salvo = localStorage.getItem(CHAVE_CONTROLES);
+    if (salvo) return salvo === "visiveis";
+  } catch {
+    /* sem armazenamento: usa o padrão */
+  }
+  return window.innerWidth >= 640;
+}
 
 /** Botões lado a lado, um ativo (seletor de modelo e de visão). */
 function Segmentado<T extends string>({
@@ -68,6 +81,17 @@ export function App() {
   const [vista, setVista] = useState<Vista>(vistaInicial);
   const [camSel, setCamSel] = useState(camInicial);
   const [evento, setEvento] = useState(eventoInicial);
+  const [controles, setControles] = useState(controlesIniciais);
+  const alternaControles = () => {
+    setControles((v) => {
+      try {
+        localStorage.setItem(CHAVE_CONTROLES, v ? "ocultos" : "visiveis");
+      } catch {
+        /* sem armazenamento: vale só nesta aba */
+      }
+      return !v;
+    });
+  };
   const fechaEvento = () => {
     setEvento(null);
     params.delete("evento");
@@ -139,6 +163,7 @@ export function App() {
       pessoas={get(ch).pessoas}
       veiculos={get(ch).veiculos}
       detectando={detectar.has(ch)}
+      compacto={!controles}
       assinar={assinarQuadros}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
     />
@@ -147,7 +172,11 @@ export function App() {
   return (
     // Áreas seguras do iPhone (PWA em tela cheia): entalhe na horizontal e barra de baixo.
     <div className="min-h-screen pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header
+        className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] ${
+          controles ? "pb-3" : "pb-2"
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
           <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
@@ -177,7 +206,7 @@ export function App() {
               {texto}
             </button>
           ))}
-          {state.model && (
+          {controles && state.model && (
             <Segmentado
               rotulo="Modelo de detecção"
               valor={state.modo}
@@ -211,16 +240,31 @@ export function App() {
               ]}
             />
           )}
-          <span
-            className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-            title="Câmeras com detecção / máximo · modelo em uso agora"
-          >
-            detecção {detectar.size}/{state.maxDeteccoes}
-            {ativos && ` · ${ativos}`}
-          </span>
+          {controles && (
+            <span
+              className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+              title="Câmeras com detecção / máximo · modelo em uso agora"
+            >
+              detecção {detectar.size}/{state.maxDeteccoes}
+              {ativos && ` · ${ativos}`}
+            </span>
+          )}
         </div>
 
-        {state.alarmeDisponivel && (
+        {/* Ocultos: só o estado do alarme, para não perder a informação mais importante. */}
+        {!controles && state.alarmeDisponivel && state.alarme?.situacao && (
+          <span
+            className={`rounded px-2 py-0.5 text-xs font-semibold ${
+              state.alarme.situacao === "armado"
+                ? "bg-[color:var(--color-ok)] text-black"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {state.alarme.situacao === "armado" ? "ARMADO" : "DESARMADO"}
+          </span>
+        )}
+
+        {controles && state.alarmeDisponivel && (
           <AlarmeControle alarme={state.alarme} agenda={state.agenda} conectado={state.connected} send={send}>
             <AvisosControle
               avisos={state.avisos}
@@ -233,14 +277,18 @@ export function App() {
         )}
 
         <div className="flex items-center gap-5 text-sm">
-          <label className="flex items-center gap-2">
-            <span className="text-[color:var(--color-ok)]">Pessoas</span>
-            <Switch checked={allOn("pessoas")} onCheckedChange={(v) => setAll("pessoas", v)} />
-          </label>
-          <label className="flex items-center gap-2">
-            <span>Veículos</span>
-            <Switch checked={allOn("veiculos")} onCheckedChange={(v) => setAll("veiculos", v)} />
-          </label>
+          {controles && (
+            <>
+              <label className="flex items-center gap-2">
+                <span className="text-[color:var(--color-ok)]">Pessoas</span>
+                <Switch checked={allOn("pessoas")} onCheckedChange={(v) => setAll("pessoas", v)} />
+              </label>
+              <label className="flex items-center gap-2">
+                <span>Veículos</span>
+                <Switch checked={allOn("veiculos")} onCheckedChange={(v) => setAll("veiculos", v)} />
+              </label>
+            </>
+          )}
           <span
             className="flex items-center gap-1 text-xs"
             title={state.connected ? "Conectado ao gateway" : "Reconectando…"}
@@ -251,6 +299,20 @@ export function App() {
               <WifiOff className="h-4 w-4 text-[color:var(--color-danger)]" />
             )}
           </span>
+          <button
+            type="button"
+            onClick={alternaControles}
+            aria-expanded={controles}
+            title={controles ? "Ocultar controles (mais espaço para as câmeras)" : "Mostrar controles"}
+            className="flex min-h-8 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground hover:text-foreground"
+          >
+            {controles ? (
+              <ChevronUp className="h-4 w-4" aria-hidden />
+            ) : (
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            )}
+            {controles ? "ocultar" : "controles"}
+          </button>
         </div>
       </header>
 
@@ -265,6 +327,7 @@ export function App() {
               detectando={detectar.has(ch)}
               vaiSair={vaiSair}
               maxDeteccoes={state.maxDeteccoes}
+              compacto={!controles}
               pessoas={get(ch).pessoas}
               veiculos={get(ch).veiculos}
               onDetectar={(v) => setDetectar(ch, v)}

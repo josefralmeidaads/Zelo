@@ -296,8 +296,8 @@ class Canal:
     ) -> list[Detection]:
         """Acrescenta o que o zoom vê (pessoa pequena ao longe); só em câmera colorida."""
         assert self._zoom is not None
-        if self.model.em_ir:
-            self._zoom_ultimas = []  # em IR o zoom dava quase só falso positivo (zoom.py)
+        if self.model.em_ir and self.channel not in self.cfg.zoom_ir:
+            self._zoom_ultimas = []  # em IR o zoom só onde foi medido bom (ZELO_ZOOM_IR)
             return dets
         if self._zoom.precisa(mini, now):
             # Sem movimento na região, as caixas do último zoom continuam valendo.

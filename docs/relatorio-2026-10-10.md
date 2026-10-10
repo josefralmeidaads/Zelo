@@ -403,3 +403,23 @@ carro" e "Veículo em Canal 1 · 3 carros" com foto. ⚠ Nesse teste, com a flag
 inscrição dele saiu (desativado no aparelho ou invalidada) — reativar no iPhone se quiser.
 A/B ao vivo intercalado (18h, pessoas + veículos nas 4 câmeras × nenhuma): detector 7,6/8,1%
 × 7,8/8,0%, 355–361 MB nos dois, gateway igual — **sem custo mensurável**.
+
+## 24. Noite de 10/10: "Sempre", painel compacto e pessoa no fundo do corredor (canal 4)
+
+- **Sempre por câmera** (avisos): marcado, a câmera avisa também com o alarme desarmado (o
+  gateway nem consulta a central); sem ele, só armado. Teste no gateway (8/8). Motivo do
+  "não recebo push" do usuário: alarme DESARMADO — por regra; iPhone inscrito e recebendo.
+- **Painel compacto** (pedido: "apertado no celular"): botão **ocultar/controles** no topo.
+  Ocultos: só logo, Câmera/Todas ao vivo, ARMADO/DESARMADO e conexão; somem seletor de
+  modelo, agenda, avisos, chaves e as linhas de métricas/chaves dos quadros. Escolha guardada
+  por aparelho; celular começa oculto, PC visível. Custo zero (menos coisa desenhada).
+- **Canal 4, pessoa no fundo do corredor à noite** (print 18:40:46): ~40×100 px em IR, o 26s
+  dava 0,10–0,44 (quase sempre abaixo de 0,35). Trechos do DVR 18:32–18:38 e 18:39–18:43.
+  Zoom no fundo do corredor (x 0,30–0,80, y 0–0,50, 2× maior): pessoa em **285 de 980**
+  detecções contra **11** sem zoom; noite: 11 + 5 eventos novos, conferidos — a pessoa real.
+  Um falso (caixa enorme no telhado) → zoom descarta objeto > 25% do recorte. De dia: o homem
+  do corredor em mais quadros; um pilar de tijolo fixo virou "pessoa" → `ZELO_IGNORAR_4`.
+  Zoom em IR é **por câmera** (`ZELO_ZOOM_IR=4`): no canal 1 o zoom à noite via poste.
+- A/B do zoom do canal 4 (noite, intercalado): detector 8,5/8,9% × 9,5/8,0% (média igual),
+  364–368 MB, GPU 6% nos dois, quadros/s iguais — sem custo mensurável. `.env` anterior em
+  `.env.backup-2026-10-10c`.

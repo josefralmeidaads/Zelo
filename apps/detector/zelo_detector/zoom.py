@@ -26,6 +26,9 @@ from .movimento import Portao
 # caixa sai bem menor (ou maior) que a do quadro inteiro; com IoU ≥ 0,4 as duas passavam e
 # o painel mostrava o mesmo carro/pessoa duas vezes.
 _MESMA = 0.5
+# Objeto que ocupa mais que isso do recorte não é "pequeno ao longe": o quadro inteiro já o
+# vê. No canal 4 à noite a única caixa falsa do zoom era um "PESSOA" enorme sobre o telhado.
+_MAX_AREA = 0.25
 
 
 def _sobrepoe(a: Detection, b: Detection) -> float:
@@ -54,7 +57,11 @@ class Zoom:
     def junta(self, base: list[Detection], dets: list[Detection]) -> list[Detection]:
         """Leva as caixas do recorte para o quadro inteiro e acrescenta só as novas."""
         x, y, w, h = self.regiao
-        novas = [Detection(d.cls, d.conf, x + d.x * w, y + d.y * h, d.w * w, d.h * h) for d in dets]
+        novas = [
+            Detection(d.cls, d.conf, x + d.x * w, y + d.y * h, d.w * w, d.h * h)
+            for d in dets
+            if d.w * d.h <= _MAX_AREA
+        ]
         return base + [
             n for n in novas if not any(n.cls == b.cls and _sobrepoe(n, b) >= _MESMA for b in base)
         ]

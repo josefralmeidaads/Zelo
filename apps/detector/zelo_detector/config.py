@@ -108,6 +108,9 @@ class Config:
     # ZELO_ZOOM_<canal>: região (x,y,w,h normalizados) inferida de novo em resolução
     # nativa para pegar pessoa pequena ao longe (zoom.py). Só a 1ª caixa vale.
     zoom: dict[int, Caixa]
+    # ZELO_ZOOM_IR="4,…": câmeras onde o zoom roda também em IR. Padrão nenhuma: no canal 1 à
+    # noite o zoom via poste como pessoa; no canal 4 (fundo do corredor) acerta 19 de 20.
+    zoom_ir: frozenset[int]
 
     @property
     def display_sub(self) -> int:
@@ -174,4 +177,7 @@ def load_config() -> Config:
         histerese=_int("ZELO_HISTERESE", 1) == 1,
         ignorar=_caixas_ignoradas(channels),
         zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},
+        zoom_ir=frozenset(
+            int(c) for c in os.environ.get("ZELO_ZOOM_IR", "").split(",") if c.strip().isdigit()
+        ),
     )

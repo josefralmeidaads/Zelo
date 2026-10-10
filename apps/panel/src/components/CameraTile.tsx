@@ -20,6 +20,7 @@ interface Props {
   pessoas: boolean;
   veiculos: boolean;
   detectando: boolean; // câmera escolhida para detecção (máx. 4)
+  compacto?: boolean; // controles ocultos: só o vídeo (sem métricas nem chaves)
   assinar: (channel: number, cb: (q: QuadroAoVivo) => void) => () => void;
   onToggle: (group: "pessoas" | "veiculos", enabled: boolean) => void;
 }
@@ -32,6 +33,7 @@ export function CameraTile({
   pessoas,
   veiculos,
   detectando,
+  compacto = false,
   assinar,
   onToggle,
 }: Props) {
@@ -106,29 +108,31 @@ export function CameraTile({
       </div>
 
       {/* legenda / métricas */}
-      <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px] text-muted-foreground">
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-          {stats ? (
-            <>
-              <Metric label={`${stats.width}×${stats.height}`} />
-              <Metric label={`${stats.fps} fps`} />
-              <Metric label={stats.codec.toUpperCase()} />
-              <Metric label={`dec ${stats.decodeMs}ms`} />
-              <Metric label={`enc ${stats.encodeMs}ms`} />
-              <Metric label={`inf ${stats.inferMs}ms`} />
-              <Metric label={`${stats.detectFps} det/s`} />
-              {/* "yolo26s_int8" -> "26s int8": cabe na legenda e mostra a troca dia/noite */}
-              <Metric label={stats.model.replace(/^yolo/, "").replace(/_/g, " ")} />
-              <Metric label={stats.device} highlight />
-            </>
-          ) : (
-            <span className="opacity-50">—</span>
-          )}
+      {!compacto && (
+        <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+            {stats ? (
+              <>
+                <Metric label={`${stats.width}×${stats.height}`} />
+                <Metric label={`${stats.fps} fps`} />
+                <Metric label={stats.codec.toUpperCase()} />
+                <Metric label={`dec ${stats.decodeMs}ms`} />
+                <Metric label={`enc ${stats.encodeMs}ms`} />
+                <Metric label={`inf ${stats.inferMs}ms`} />
+                <Metric label={`${stats.detectFps} det/s`} />
+                {/* "yolo26s_int8" -> "26s int8": cabe na legenda e mostra a troca dia/noite */}
+                <Metric label={stats.model.replace(/^yolo/, "").replace(/_/g, " ")} />
+                <Metric label={stats.device} highlight />
+              </>
+            ) : (
+              <span className="opacity-50">—</span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* chaves de detecção; sem detecção nesta câmera: travadas (cinza, cadeado) */}
-      {detectando ? (
+      {compacto ? null : detectando ? (
         <div className="flex items-center justify-end gap-4 border-t px-3 py-2 text-xs">
           <label className="flex items-center gap-2">
             <span className="text-[color:var(--color-ok)]">Pessoas</span>

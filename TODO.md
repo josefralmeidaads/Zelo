@@ -23,6 +23,10 @@
   uma visita = um aviso (foto + horário), saída em silêncio; testado ponta a ponta.
   - [x] Avisos de **veículos** também (por câmera: pessoas, veículos, ambos ou nenhum);
     veículo estacionado não avisa (precisa andar; quieto 8 s vira imune). Sem custo medido.
+  - [x] **Sempre** por câmera: avisa também com o alarme desarmado (escolha do usuário).
+  - [x] Painel **compacto** (ocultar controles; celular começa oculto).
+  - [x] Canal 4: pessoa no fundo do corredor à noite → zoom também em IR só no canal 4
+    (`ZELO_ZOOM_IR=4`), objeto > 25% do recorte descartado, pilar fixo em `ZELO_IGNORAR_4`.
   - [ ] Futuro: avisar veículo estacionado **saindo** (possível roubo), se o usuário quiser.
   - [ ] **Usuário:** ativar no celular (Android Chrome ou iPhone com o Zelo na Tela de Início,
     pelo https do Tailscale), tocar "testar", marcar as câmeras, armar e conferir um aviso real.
