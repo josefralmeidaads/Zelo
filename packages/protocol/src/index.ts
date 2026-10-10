@@ -140,6 +140,7 @@ export interface HelloMsg {
   maxDeteccoes: number;
   grupos: Record<number, GruposCanal>;
   alarme: boolean; // central de alarme configurada (ALARME_MAC/ALARME_SENHA no .env)
+  nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
 }
 
 /** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */
@@ -165,6 +166,35 @@ export interface AlarmeMsg {
   setoresAnulados: number[]; // armado com estes setores fora da proteção
 }
 
+/**
+ * Agenda do alarme: armar/desarmar sozinho em dias e horário fixos (hora local).
+ * Gateway guarda (`.zelo-estado.json`) e dispara com um único timer até o próximo item.
+ */
+export interface AgendaItem {
+  id: string;
+  dias: number[]; // 0 = domingo … 6 = sábado
+  hora: string; // "HH:MM"
+  acao: "armar" | "desarmar";
+  ativo: boolean;
+}
+
+/** Resultado do último disparo da agenda (some quando a agenda muda). */
+export interface AgendaExecucao {
+  id: string;
+  em: number; // epoch ms
+  acao: "armar" | "desarmar";
+  ok: boolean;
+  falha: string | null; // motivo (central, rede, perdida por atraso)
+}
+
+/** Gateway → painéis (e painel → gateway para salvar, com `itens`). */
+export interface AgendaMsg {
+  type: "agenda";
+  itens: AgendaItem[];
+  proxima?: { id: string; em: number } | null; // só do gateway
+  ultima?: AgendaExecucao | null; // só do gateway
+}
+
 export type ServerMsg =
   | FrameMsg
   | PhaseMsg
@@ -172,7 +202,8 @@ export type ServerMsg =
   | ModoMsg
   | SnapshotMsg
   | EstadoMsg
-  | AlarmeMsg;
+  | AlarmeMsg
+  | AgendaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -211,7 +242,13 @@ export interface AlarmePedidoMsg {
   pedido: "armar" | "desarmar" | "atualizar" | "ver";
 }
 
-export type ClientMsg = ToggleMsg | ModoMsg | AssistirMsg | DetectarMsg | AlarmePedidoMsg;
+export type ClientMsg =
+  | ToggleMsg
+  | ModoMsg
+  | AssistirMsg
+  | DetectarMsg
+  | AlarmePedidoMsg
+  | AgendaMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

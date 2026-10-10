@@ -1,4 +1,5 @@
 import {
+  type AgendaMsg,
   type AlarmeMsg,
   type ChannelPhase,
   type ChannelStats,
@@ -32,7 +33,9 @@ export interface ZeloState {
   maxDeteccoes: number;
   grupos: Record<number, GruposCanal>; // Pessoas/Veículos por câmera (do gateway)
   alarmeDisponivel: boolean;
+  nomes: Record<number, string>; // nome de cada câmera (do .env, via gateway)
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
+  agenda: AgendaMsg | null; // agenda do alarme (do gateway)
   views: Map<number, ChannelView>;
 }
 
@@ -64,8 +67,10 @@ export function useZeloSocket() {
     detectar: [],
     maxDeteccoes: 4,
     grupos: {},
+    nomes: {},
     alarmeDisponivel: false,
     alarme: null,
+    agenda: null,
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
@@ -126,6 +131,7 @@ export function useZeloSocket() {
                 maxDeteccoes: msg.maxDeteccoes,
                 grupos: msg.grupos,
                 alarmeDisponivel: msg.alarme,
+                nomes: msg.nomes ?? {},
               };
             case "modo":
               return { ...s, modo: msg.modo };
@@ -133,6 +139,8 @@ export function useZeloSocket() {
               return { ...s, detectar: msg.detectar, grupos: msg.grupos };
             case "alarme":
               return { ...s, alarme: msg };
+            case "agenda":
+              return { ...s, agenda: msg };
             case "frame":
               return s; // quadros chegam em binário; JSON aqui seria de versão antiga
           }

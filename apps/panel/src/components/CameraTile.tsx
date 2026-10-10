@@ -1,4 +1,5 @@
-import { Loader2, VideoOff } from "lucide-react";
+import { MAX_DETECCOES } from "@zelo/protocol";
+import { Loader2, Lock, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { desenha } from "@/lib/desenho";
@@ -14,6 +15,7 @@ const PHASE_LABEL: Record<string, string> = {
 
 interface Props {
   channel: number;
+  nome: string;
   view: ChannelView | undefined;
   pessoas: boolean;
   veiculos: boolean;
@@ -25,6 +27,7 @@ interface Props {
 /** Vídeo ao vivo de uma câmera (só existe enquanto alguém a está vendo). */
 export function CameraTile({
   channel,
+  nome,
   view,
   pessoas,
   veiculos,
@@ -98,7 +101,7 @@ export function CameraTile({
           </div>
         )}
         <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
-          Canal {channel}
+          {nome}
         </span>
       </div>
 
@@ -124,25 +127,62 @@ export function CameraTile({
         </div>
       </div>
 
-      {/* chaves de detecção */}
-      <div className="flex items-center justify-end gap-4 border-t px-3 py-2 text-xs">
-        <label className="flex items-center gap-2">
-          <span className="text-[color:var(--color-ok)]">Pessoas</span>
-          <Switch
-            checked={pessoas}
-            disabled={!detectando}
-            onCheckedChange={(v) => onToggle("pessoas", v)}
-          />
-        </label>
-        <label className="flex items-center gap-2">
-          <span>Veículos</span>
-          <Switch
-            checked={veiculos}
-            disabled={!detectando}
-            onCheckedChange={(v) => onToggle("veiculos", v)}
-          />
-        </label>
-      </div>
+      {/* chaves de detecção; sem detecção nesta câmera: travadas (cinza, cadeado) */}
+      {detectando ? (
+        <div className="flex items-center justify-end gap-4 border-t px-3 py-2 text-xs">
+          <label className="flex items-center gap-2">
+            <span className="text-[color:var(--color-ok)]">Pessoas</span>
+            <Switch
+              checked={pessoas}
+              onCheckedChange={(v) => onToggle("pessoas", v)}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <span>Veículos</span>
+            <Switch
+              checked={veiculos}
+              onCheckedChange={(v) => onToggle("veiculos", v)}
+            />
+          </label>
+        </div>
+      ) : (
+        <Travada />
+      )}
+    </div>
+  );
+}
+
+/** Chaves cinza com cadeado; o toque só explica o porquê (sem timer quando parado). */
+function Travada() {
+  const [aviso, setAviso] = useState(false);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(false), 4000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+  const pilula = (
+    <span aria-hidden className="inline-flex h-5 w-9 items-center rounded-full bg-muted opacity-60">
+      <span className="ml-0.5 block h-4 w-4 rounded-full bg-muted-foreground/60" />
+    </span>
+  );
+  return (
+    <div className="border-t px-3 py-2 text-xs">
+      <button
+        type="button"
+        onClick={() => setAviso(true)}
+        aria-disabled
+        title={`Sem detecção nesta câmera (máximo de ${MAX_DETECCOES} ao mesmo tempo)`}
+        className="ml-auto flex cursor-not-allowed items-center gap-3 text-muted-foreground"
+      >
+        <Lock className="h-3.5 w-3.5" aria-hidden />
+        <span className="flex items-center gap-2">Pessoas {pilula}</span>
+        <span className="flex items-center gap-2">Veículos {pilula}</span>
+      </button>
+      {aviso && (
+        <p role="status" className="mt-1 text-right text-[color:var(--color-warn)]">
+          Só {MAX_DETECCOES} câmeras podem detectar ao mesmo tempo.
+        </p>
+      )}
     </div>
   );
 }

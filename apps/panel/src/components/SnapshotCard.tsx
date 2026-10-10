@@ -6,6 +6,7 @@ import type { ChannelView } from "@/lib/useZeloSocket";
 
 interface Props {
   channel: number;
+  nome: string;
   view: ChannelView | undefined;
   detectando: boolean;
   vaiSair: number | undefined; // câmera que perde a detecção se esta ligar (teto atingido)
@@ -25,7 +26,7 @@ const hora = (ts: number) =>
  * encerrado). Não abre conexão nenhuma; clicar abre a câmera ao vivo.
  */
 export function SnapshotCard({
-  channel,
+  nome,
   view,
   detectando,
   vaiSair,
@@ -70,7 +71,7 @@ export function SnapshotCard({
           </div>
         )}
         <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
-          Canal {channel}
+          {nome}
         </span>
         <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
           <span className={`h-2 w-2 rounded-full ${status.cor}`} />

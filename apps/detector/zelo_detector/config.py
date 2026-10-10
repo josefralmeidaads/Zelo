@@ -43,6 +43,26 @@ _DETECT_SUB = {"principal": 0, "substream": 1, "hibrido": 0}
 Caixa = tuple[float, float, float, float]  # x, y, w, h normalizados [0..1]
 
 
+def _cameras(dvr_canais: int) -> dict[int, tuple[int, str]]:
+    """Câmeras do Zelo -> (canal do DVR, nome). Por padrão uma por canal do DVR;
+    ZELO_CAMERA_<n>="<canal do DVR>|<nome>" renomeia uma ou cria outra (ex.: a 5ª câmera
+    que reaproveita o canal 3). Numeração contínua a partir de 1."""
+    cams = {ch: (ch, f"Canal {ch}") for ch in range(1, dvr_canais + 1)}
+    for n in range(1, 17):
+        valor = os.environ.get(f"ZELO_CAMERA_{n}", "").strip()
+        if not valor:
+            continue
+        canal, _, nome = valor.partition("|")
+        try:
+            cams[n] = (int(canal), nome.strip() or f"Canal {n}")
+        except ValueError:
+            continue
+    total = 0
+    while total + 1 in cams:
+        total += 1
+    return {n: cams[n] for n in range(1, total + 1)}
+
+
 def _caixas_ignoradas(channels: int, prefixo: str = "ZELO_IGNORAR") -> dict[int, tuple[Caixa, ...]]:
     """<prefixo>_<canal>="x,y,w,h;x,y,w,h" -> {canal: (caixa, ...)}; lixo é pulado."""
     out: dict[int, tuple[Caixa, ...]] = {}
@@ -64,7 +84,8 @@ class Config:
     host: str
     user: str
     password: str
-    channels: int
+    channels: int  # câmeras do Zelo (podem ser mais que os canais do DVR)
+    cameras: dict[int, tuple[int, str]]  # câmera -> (canal do DVR, nome)
     rtsp_port: int
     model: str
     model_noite: str  # vazio = mesmo modelo dia e noite. Ver dianoite.py
@@ -81,6 +102,7 @@ class Config:
     decode_threads: int
     movimento: bool  # portão de movimento (movimento.py)
     farol: bool  # heurística do farol nos canais em IR (farol.py)
+    histerese: bool  # objeto confirmado não pisca (estabiliza.py)
     # Falsos positivos fixos (placa, luminoso...) por canal. Ver camera._filtra.
     ignorar: dict[int, tuple[Caixa, ...]]
     # ZELO_ZOOM_<canal>: região (x,y,w,h normalizados) inferida de novo em resolução
@@ -102,9 +124,10 @@ class Config:
     def rtsp_url(self, channel: int, subtype: int) -> str:
         """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL."""
         auth = f"{self.user}:{self.password}@" if self.password else ""
+        canal_dvr = self.cameras.get(channel, (channel, ""))[0]
         return (
             f"rtsp://{auth}{self.host}:{self.rtsp_port}"
-            f"/cam/realmonitor?channel={channel}&subtype={subtype}"
+            f"/cam/realmonitor?channel={canal_dvr}&subtype={subtype}"
         )
 
     def safe_rtsp_url(self, channel: int, subtype: int) -> str:
@@ -128,12 +151,14 @@ def load_config() -> Config:
     fonte = os.environ.get("ZELO_VIDEO_FONTE", "principal").strip().lower()
     if fonte not in FONTES:
         fonte = "principal"
-    channels = _int("DVR_CHANNELS", 4)
+    cameras = _cameras(_int("DVR_CHANNELS", 4))
+    channels = len(cameras)
     return Config(
         host=os.environ.get("DVR_HOST", ""),
         user=os.environ.get("DVR_USER", "admin"),
         password=os.environ.get("DVR_PASSWORD", ""),
         channels=channels,
+        cameras=cameras,
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
         model_noite=os.environ.get("ZELO_MODEL_NOITE", "").strip(),
@@ -146,6 +171,7 @@ def load_config() -> Config:
         decode_threads=_int("ZELO_DECODE_THREADS", 1),
         movimento=_int("ZELO_MOVIMENTO", 1) == 1,
         farol=_int("ZELO_FAROL", 0) == 1,
+        histerese=_int("ZELO_HISTERESE", 1) == 1,
         ignorar=_caixas_ignoradas(channels),
         zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},
     )

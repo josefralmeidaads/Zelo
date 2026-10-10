@@ -19,12 +19,32 @@ loadEnv({ path: findEnv() });
 const num = (v: string | undefined, def: number) =>
   v && !Number.isNaN(Number(v)) ? Number(v) : def;
 
+// Câmeras -> nome: uma por canal do DVR, mais ZELO_CAMERA_<n>="<canal do DVR>|<nome>"
+// (espelha detector/config.py:_cameras). Numeração contínua a partir de 1.
+function cameras(dvrCanais: number): Record<number, string> {
+  const nomes: Record<number, string> = {};
+  for (let ch = 1; ch <= dvrCanais; ch++) nomes[ch] = `Canal ${ch}`;
+  for (let n = 1; n <= 16; n++) {
+    const valor = process.env[`ZELO_CAMERA_${n}`]?.trim();
+    if (!valor) continue;
+    const [canal, ...resto] = valor.split("|");
+    if (Number.isNaN(Number(canal))) continue;
+    nomes[n] = resto.join("|").trim() || `Canal ${n}`;
+  }
+  const out: Record<number, string> = {};
+  for (let n = 1; nomes[n] !== undefined; n++) out[n] = nomes[n];
+  return out;
+}
+
+const nomes = cameras(num(process.env.DVR_CHANNELS, 4));
+
 export const config = {
   port: num(process.env.ZELO_PORT, 4800),
   // Só esta máquina por padrão: o painel não tem senha. Acesso de fora (celular)
   // entra pelo `tailscale serve` (HTTPS, só o tailnet), que fala com 127.0.0.1.
   host: process.env.ZELO_HOST?.trim() || "127.0.0.1",
-  channels: num(process.env.DVR_CHANNELS, 4),
+  channels: Object.keys(nomes).length,
+  nomes,
   model: process.env.ZELO_MODEL ?? "yolo26n",
   // Opcional: modelo usado por canal quando a câmera entra em IR (ver detector/dianoite.py).
   modelNoite: process.env.ZELO_MODEL_NOITE?.trim() || undefined,

@@ -1,0 +1,41 @@
+# Orçamento de desempenho do Zelo
+
+Premissa: **ultra leve, ultra performático, ultra preciso.** Toda mudança mantém ou
+melhora estes números, ou entra com um limite explícito e desligável. Método: skill
+`zelo-desempenho` (linha de base → A/B intercalado → eventos em gravações → decidir).
+
+Máquina: i5-1235U, Iris Xe, 8 GB, Windows 11. 4 câmeras do DVR (+1 clone de teste),
+detecção em até 4 câmeras a 5 det/s, ao vivo ~12 fps do substream.
+
+## Linha de base (10/10/2026, 14h, dia, modo 26s, `medicoes/2026-10-10_1400_antes`)
+
+| métrica | parado (painéis fechados) | 4 ao vivo |
+|---|---|---|
+| CPU do detector | 6,3% | 6,9% |
+| RAM do detector | 298 MB | 300 MB |
+| CPU / RAM do gateway | 0,1% / 57 MB | 0,1% / 56 MB |
+| GPU do detector | 3% | 3% |
+| rede do Tailscale (vídeo do site) | 3,45 Mbps | 3,39 Mbps |
+| entregue ao painel | — | 6,96 Mbps; 7–12 quadros/s por câmera |
+| inferência por câmera | — | 14,6–26,9 ms (canal 1 com zoom) |
+
+A CPU da máquina inteira (20–31%) inclui a sessão do Claude e não serve de critério.
+
+## Limites (não ultrapassar sem decisão explícita do usuário)
+
+| recurso | limite |
+|---|---|
+| detecção | **4 câmeras × 5 det/s** (teto; 5ª câmera entra em rodízio) |
+| detector parado | CPU ≤ 8%, RAM ≤ 320 MB (modo 26s, de dia) |
+| detector, cada câmera ao vivo a mais | ≤ +0,3 pt de CPU, ≤ +15 MB |
+| gateway | CPU ≤ 0,5%, RAM ≤ 70 MB; **nenhum timer de varredura** (só eventos/timers até o próximo compromisso) |
+| painel (Edge enxuto) | sem animação contínua, sem blur; JS inicial ≤ 100 KB (brotli) |
+| rede do site (relay) | só o que alguém usa: 1 stream por câmera detectando + substream de quem está ao vivo |
+| recurso novo parado | custo ~0 (sem polling, sem conexão aberta, sem thread acordando) |
+
+## Rejeitados (medido; não tentar de novo sem fato novo)
+
+Decode na GPU (d3d12va, d3d11va, dxva2; qsv não abre), swscale numa passada,
+`skip_frame` NONREF (DVR só manda quadros-referência), DVR a 15 fps (−0,6 pt só),
+26n INT8 640×384 (perde veículos), limiar 0,25 e CLAHE à noite, 10 det/s,
+zoom em câmera em IR (falsos positivos).

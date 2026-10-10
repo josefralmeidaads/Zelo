@@ -31,6 +31,7 @@ from av.codec.hwaccel import HWAccel
 
 from .config import Caixa, Config
 from .dianoite import Seletor
+from .estabiliza import FICA, Histerese
 from .farol import Farol
 from .model import Detection
 from .movimento import Portao, mini_luma
@@ -163,6 +164,7 @@ class Canal:
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
+        self._histerese = Histerese() if cfg.histerese else None
         regiao = cfg.zoom.get(channel)
         self._zoom = Zoom(regiao) if regiao else None
         self._zoom_ultimas: list[Detection] = []
@@ -242,7 +244,17 @@ class Canal:
                 img = frame.to_ndarray(format="bgr24")
                 decode_ms = (time.time() - t) * 1000
                 t = time.time()
-                dets = self.model.infer(img)
+                if self._histerese is None:
+                    dets = self.model.infer(img)
+                else:
+                    # Infere até FICA; fixos ignorados saem ANTES (nunca são "segurados").
+                    dets = self._histerese.filtra(
+                        [
+                            d
+                            for d in self.model.infer(img, FICA)
+                            if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
+                        ]
+                    )
                 if self._zoom is not None and mini is not None:
                     dets = self._com_zoom(img, mini, now, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000

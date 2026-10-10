@@ -16,6 +16,7 @@ import {
   encodeFrameBin,
   type HelloMsg,
   MAX_DETECCOES,
+  type AgendaItem,
   type GruposCanal,
   type ModoModelo,
   type ServerMsg,
@@ -23,6 +24,7 @@ import {
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
+import { Agenda, validaItens } from "./agenda.js";
 import { alarmeDoAmbiente } from "./alarme.js";
 import { Detector } from "./detector.js";
 
@@ -85,6 +87,7 @@ interface EstadoSalvo {
   detectar: number[];
   modo: ModoModelo;
   grupos: Record<number, GruposCanal>;
+  agenda: AgendaItem[];
 }
 
 function validaGrupos(g: unknown): Record<number, GruposCanal> {
@@ -116,6 +119,7 @@ function carregaEstado(): EstadoSalvo {
     detectar: validaDetectar(Array.from({ length: config.channels }, (_, i) => i + 1)),
     modo: config.modelNoite ? "hibrido" : "n",
     grupos: validaGrupos({}),
+    agenda: [],
   };
   try {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
@@ -123,6 +127,7 @@ function carregaEstado(): EstadoSalvo {
       detectar: Array.isArray(s.detectar) ? validaDetectar(s.detectar) : padrao.detectar,
       modo: modoValido(s.modo) ? s.modo : padrao.modo,
       grupos: validaGrupos(s.grupos),
+      agenda: validaItens(s.agenda),
     };
   } catch {
     return padrao;
@@ -188,6 +193,7 @@ const hello = (): HelloMsg => ({
   maxDeteccoes: MAX_DETECCOES,
   grupos: estado.grupos,
   alarme: alarme !== undefined,
+  nomes: config.nomes,
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -216,6 +222,27 @@ const alarme = alarmeDoAmbiente(
   (e) => broadcast({ type: "alarme", ...e }),
   (m) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}] ${m}`),
 );
+
+// Agenda do alarme: usa a mesma rotina do botão; "ok" = a central confirmou o estado pedido.
+// ZELO_ALARME_SIMULAR=1 troca a central por uma de mentira (testar sem armar o real).
+const simular = process.env.ZELO_ALARME_SIMULAR === "1";
+const agenda = alarme
+  ? new Agenda(
+      async (acao) => {
+        if (simular) {
+          console.log(`[agenda] SIMULADO: ${acao}`);
+          return { ok: true, falha: null };
+        }
+        await alarme.executar(acao);
+        const e = alarme.estado;
+        const quer = acao === "armar" ? "armado" : "desarmado";
+        return { ok: e.situacao === quer && !e.falha, falha: e.falha ?? (e.situacao === quer ? null : "central não confirmou") };
+      },
+      (m) => broadcast(m),
+      (m) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}] ${m}`),
+    )
+  : undefined;
+agenda?.definir(estado.agenda);
 
 // Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
 // ele abre/fecha os streams de vídeo de acordo.
@@ -279,6 +306,7 @@ wss.on("connection", (ws) => {
   ws.send(JSON.stringify(hello()));
   for (const foto of fotos.values()) ws.send(foto);
   if (alarme) ws.send(JSON.stringify({ type: "alarme", ...alarme.estado }));
+  if (agenda) ws.send(JSON.stringify(agenda.msg()));
 
   ws.on("message", (raw) => {
     let msg: ClientMsg;
@@ -329,6 +357,12 @@ wss.on("connection", (ws) => {
         if (!alarme) break;
         if (msg.pedido === "armar" || msg.pedido === "desarmar") void alarme.executar(msg.pedido);
         else void alarme.atualizar(msg.pedido === "atualizar" ? 3_000 : undefined);
+        break;
+      case "agenda":
+        if (!agenda) break;
+        estado.agenda = validaItens(msg.itens);
+        salvaEstado();
+        agenda.definir(estado.agenda); // reagenda e avisa todos os painéis
         break;
       case "assistir":
         clients.set(

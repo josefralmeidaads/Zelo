@@ -97,6 +97,7 @@ export function App() {
 
   const allOn = (group: DetectGroup) => channels.every((ch) => get(ch)[group]);
   const setModo = (modo: ModoModelo) => send({ type: "modo", modo });
+  const nome = (ch: number) => state.nomes[ch] ?? `Canal ${ch}`;
   const setDetectar = (ch: number, enabled: boolean) => send({ type: "detectar", channel: ch, enabled });
   const abrir = (ch: number) => {
     setCamSel(ch);
@@ -124,6 +125,7 @@ export function App() {
     <CameraTile
       key={ch}
       channel={ch}
+      nome={nome(ch)}
       view={state.views.get(ch)}
       pessoas={get(ch).pessoas}
       veiculos={get(ch).veiculos}
@@ -210,7 +212,7 @@ export function App() {
         </div>
 
         {state.alarmeDisponivel && (
-          <AlarmeControle alarme={state.alarme} conectado={state.connected} send={send} />
+          <AlarmeControle alarme={state.alarme} agenda={state.agenda} conectado={state.connected} send={send} />
         )}
 
         <div className="flex items-center gap-5 text-sm">
@@ -241,6 +243,7 @@ export function App() {
             <SnapshotCard
               key={ch}
               channel={ch}
+              nome={nome(ch)}
               view={state.views.get(ch)}
               detectando={detectar.has(ch)}
               vaiSair={vaiSair}
@@ -271,7 +274,7 @@ export function App() {
               onChange={(v) => setCamSel(Number(v))}
               opcoes={channels.map((ch) => ({
                 valor: String(ch),
-                texto: `Canal ${ch}`,
+                texto: nome(ch),
                 dica: detectar.has(ch) ? "Com detecção" : "Sem detecção",
               }))}
             />

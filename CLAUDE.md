@@ -13,6 +13,17 @@ RTSP (por canal) ─▶ detector (Python/OpenVINO) ─WebSocket─▶ gateway (N
 - **apps/panel** (Vite + React 19 + Tailwind v4 + shadcn/ui): **sob demanda**. Tela inicial = câmeras fechadas, cada uma com o **último quadro (PNG tirado ao encerrar o ao vivo dela)**, zero vídeo; botão **Câmera** (uma ao vivo por vez) e **Todas ao vivo**. Seleção de quais câmeras detectam (máx. 4, salvo no gateway, vale com o painel fechado), chaves de Pessoas/Veículos, seletor de modelo YOLO26n/Híbrido. Janela oculta = não pede vídeo.
 - **packages/protocol**: tipos TypeScript das mensagens WebSocket. Fonte única da verdade entre gateway e painel.
 
+## Regra nº 1: desempenho e precisão nunca pioram
+
+**Ultra leve, ultra performático, ultra preciso.** Toda mudança (código, modelo, `.env`,
+painel) mantém ou melhora desempenho **e** precisão, ou entra com limite explícito e
+desligável. Antes de mexer: linha de base (`scripts/linha-base.ps1`). Para aceitar: A/B
+**intercalado** (`scripts/ab-env.ps1`, `scripts/ab-modo.ps1`) e eventos nas gravações do DVR
+(`zelo_detector.baixar` + `zelo_detector.avaliar`), conferindo amostras a olho. Método
+completo: skill `zelo-desempenho`; agente `zelo-desempenho`; limites e rejeitados em
+`docs/specs/orcamento-desempenho.md`. Recurso novo parado = custo ~0 (sem polling).
+Pesquise na web (docs oficiais, papers recentes) antes de técnica nova e cite as fontes.
+
 ## Regras do projeto
 
 - **Segredos só no `.env`** (raiz, fora do git). Nunca commitar serial, usuário, senha ou host do DVR. Use `.env.example` como referência. Nunca imprima a senha em log — mascare.
@@ -132,6 +143,12 @@ uv run zelo-detector    # roda o detector standalone
   detecções contra 3% do 26n) e +4 a +9 eventos de pessoa por câmera em 8 min, sem falsos
   nas amostras. Custo de dia contra o híbrido: CPU igual, GPU +4 pts, RAM +59 MB (o 26n
   é liberado nesse modo: `Dia` em `dianoite.py`).
+- **Branch `feat/cameras-alarme-push` (10/10, tarde):** câmeras nomeadas e 5ª câmera
+  (`ZELO_CAMERA_<n>="<canal do DVR>|<nome>"`; em teste a "Recanto das Flores" = clone do
+  canal 3, a real fica para segunda no local), rodízio do teto de 4 testado; **agenda do
+  alarme** (fuso de Brasília, 1 timer até o próximo item, `ZELO_ALARME_SIMULAR=1` para teste;
+  `docs/specs/agenda-alarme.md`); push no celular = briefing em `docs/specs/push-notificacoes.md`.
+  Specs em `docs/specs/`. Rollback: tag `backup/2026-10-10-antes-cameras-alarme-push`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

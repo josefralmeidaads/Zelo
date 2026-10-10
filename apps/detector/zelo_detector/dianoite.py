@@ -176,13 +176,13 @@ class Seletor:
         m = self._modelo_noite
         return m.name if m is not None else self._dia.nome
 
-    def infer(self, frame: np.ndarray) -> list[Detection]:
+    def infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         noite = self._noite
         if noite is None or noite.auto is None:
-            return self._infer(frame)
+            return self._infer(frame, conf_th)
         # Modo auto: mede a latência real (com a disputa entre câmeras) para o Auto.
         t = time.perf_counter()
-        dets = self._infer(frame)
+        dets = self._infer(frame, conf_th)
         ms = (time.perf_counter() - t) * 1000
         auto = noite.auto
         if auto is not None:
@@ -194,7 +194,7 @@ class Seletor:
         """Inferência extra (zoom) com o modelo em uso, sem decidir dia/noite nem medir."""
         return (self._modelo_noite or self._dia.get()).infer(frame)
 
-    def _infer(self, frame: np.ndarray) -> list[Detection]:
+    def _infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         noite = self._noite
         agora = time.monotonic()
         mudou_modo = noite is not None and self._versao != noite.versao
@@ -213,7 +213,7 @@ class Seletor:
         if noite is not None and not noite.ativo:
             self._modelo_noite = None  # solta a referência para o modelo sair da memória
         m = self._modelo_noite
-        return (m or self._dia.get()).infer(frame)
+        return (m or self._dia.get()).infer(frame, conf_th)
 
     def _decide(self, quer_noite: bool) -> None:
         assert self._noite is not None

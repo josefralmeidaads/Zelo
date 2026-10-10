@@ -268,3 +268,64 @@ Painel: o selo "detecção 4/4 · …" mostrava o modelo da foto antiga (26n) em
 Conclusão: o detector está perto do piso nesta máquina (de dia, modo 26s: ~7% de CPU,
 ~300 MB). O que sobra é decodificar 4×30 quadros/s de H.265, obrigatório (o DVR só manda
 quadros-referência e não serve 3º stream).
+
+---
+
+# Tarde (10/10, 14h–16h): branch `feat/cameras-alarme-push`
+
+Rollback: tag `backup/2026-10-10-antes-cameras-alarme-push`. Specs em `docs/specs/`
+(orçamento de desempenho, câmeras, agenda do alarme, push). Método fixado na skill e no
+agente `zelo-desempenho`; ferramentas no repositório: `scripts/linha-base.ps1`,
+`scripts/ab-env.ps1`, `scripts/ab-modo.ps1`, `scripts/cliente-vivo.mjs`,
+`python -m zelo_detector.baixar` e `python -m zelo_detector.avaliar`.
+
+## 15. Linha de base antes de mexer (14h, modo 26s)
+Parado: detector 6,3% / 298 MB, gateway 0,1% / 57 MB, GPU 3%, rede 3,45 Mbps. 4 ao vivo:
+detector 6,9% / 300 MB, 6,96 Mbps ao painel, 7–12 quadros/s, inferência 14,6–26,9 ms.
+
+## 16. Câmeras nomeadas e 5ª câmera
+`ZELO_CAMERA_<n>="<canal do DVR>|<nome>"`. A câmera real "Recanto das Flores" não está no
+DVR (4 canais analógicos, nenhuma IP) nem no Tailscale; achar exigiria varrer a rede do site
+pelo relay — não feito, fica para segunda no local. Teste com clone do canal 3. Rodízio do
+teto: [1,2,3,4] + liga 5 → [2,3,4,5]. A/B intercalado sem/com câmera 5 configurada
+(parada): detector 7,6% × 8,0%, 296 × 300 MB, mesma rede e quadros/s — dentro do ruído.
+Uma primeira rodada deu "detector parado" nas fases com a câmera 5: era a **rede do site
+caindo** (Tailscale em 0 Mbps; o usuário confirmou "a rede voltou"); o `ab-env.ps1` agora
+mede quadros/s ao vivo em cada fase para pegar isso.
+
+## 17. Agenda do alarme
+Implementada (spec `agenda-alarme.md`): fuso de Brasília, 1 timer até o próximo item, não
+executa se a máquina estava parada (> 10 min de atraso). Testes `pnpm --filter @zelo/gateway
+test` (3/3) e ao vivo com central **simulada**: item às 14:20 disparou às 14:20:00.007.
+A central real não foi tocada (o teste real fica com o usuário, no horário que escolher).
+
+## 18. Canal 1: falso "CARRO" no canto e moto que pisca
+Gravação 15:08–15:14 (1703 detecções, 26s). Caixas fixas: "CARRO" alto = carro real
+estacionado (fica); "CARRO" no canto inferior direito = estrutura/suporte da placa (1580
+vezes, 20–88%) → `ZELO_IGNORAR_1`. Moto estacionada real piscando: passa de 0,20 em 869
+detecções e de 0,35 só em 521.
+
+**Histerese** (`estabiliza.py`, `ZELO_HISTERESE=1`, ideia do ByteTrack): objeto novo precisa
+de 0,35; o já confirmado (mesma classe, IoU ≥ 0,5 com a inferência anterior) fica até 0,20.
+Fixos ignorados saem antes (nunca são "segurados"). Em 6 gravações:
+
+| gravação | piscadas sem → com (fica 0,25) | com fica 0,20 | eventos novos |
+|---|---|---|---|
+| canal 1, moto (15h) | 197 → 103 | **71** | 0 |
+| canal 4 dia | 34 → 22 | **17** | 0 |
+| canal 1 noite | 6 → 6 | **4** | 0 |
+| canal 1 dia / canal 2 / canal 3 | 33→27 / 29→28 / 3→2 | — | 0 |
+
+Custo: microbenchmark intercalado nos mesmos quadros, CPU por inferência 13,67 → 13,95 ms
+(+0,28 ms; ≤ 0,05 pt da máquina a 20 inf/s). O A/B ao vivo ficou dominado pelo ruído da cena
+(detector 6,4 × 6,7% no par limpo; a CPU da máquina variou por processos fora do Zelo).
+
+## 19. Painel: câmera sem detecção
+No ao vivo, câmera fora do teto mostra Pessoas/Veículos **cinza com cadeado**; tocar mostra
+"Só 4 câmeras podem detectar ao mesmo tempo." Sem timer quando parado.
+
+## 20. Push no celular: briefing (TODO)
+Ver `docs/specs/push-notificacoes.md`: Web Push do próprio PWA (sem servidor extra; não passa
+pela rede das câmeras; iPhone sem imagem na notificação), máquina de estados entrou/saiu com
+anti-spam, foto do melhor quadro (várias pessoas = recorte da união), e como medir o custo
+real antes de ligar.

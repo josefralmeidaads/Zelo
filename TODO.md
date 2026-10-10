@@ -1,5 +1,28 @@
 # TODO
 
+## Branch feat/cameras-alarme-push (10/10/2026, tarde) — specs em docs/specs/
+
+- [x] Linha de base de desempenho antes de mexer (`scripts/linha-base.ps1`).
+- [x] Câmeras nomeadas + 5ª câmera (clone do canal 3 "Recanto das Flores"); rodízio do teto.
+- [ ] **Segunda, no local:** achar a câmera real "Recanto das Flores" (IP no app/roteador; sem
+  varrer a rede pelo relay) e ligar como câmera 5 (URL RTSP própria por câmera, se for IP).
+- [ ] **Segunda:** medir 8 câmeras ao vivo com as reais (`linha-base.ps1 -Vivo 1,…,8`);
+  se o painel passar de ~8 Mbps, grade com 6 fps por câmera acima de 4 ao vivo.
+- [x] Agenda do alarme (fuso de Brasília), testada com central simulada.
+  - [ ] Teste com a central real **no horário que o usuário escolher**.
+- [x] Canal 1: "CARRO" no canto inferior direito era a estrutura/suporte da placa (fixo,
+  1580 vezes em 6 min, 20–88%) -> `ZELO_IGNORAR_1`. O "CARRO" lá no alto é carro real.
+- [x] Canal 1: moto estacionada piscando (confiança 0,20–0,45) -> **histerese** (`estabiliza.py`,
+  `ZELO_HISTERESE=1`): objeto novo precisa de 0,35, o confirmado fica até 0,20. Piscadas
+  197 -> 71, nenhum evento novo nas 6 gravações. Custo: ver A/B no relatório.
+- [x] Ao vivo de câmera sem detecção (ex.: 5ª câmera fora do teto): chaves cinza com cadeado;
+  tocar mostra "Só 4 câmeras podem detectar ao mesmo tempo".
+- [ ] Toda mudança: linha de base + A/B intercalado + eventos nas gravações (skill
+  `zelo-desempenho`); ultra leve, ultra performático, ultra preciso — nada piora.
+- [ ] **Push no celular** (Web Push do PWA): implementar conforme
+  `docs/specs/push-notificacoes.md`; antes, estimar notificações/hora nas gravações e decidir
+  quando notificar (sugestão: só com alarme armado ou por câmera).
+
 ## Modelos e detecção (10/10/2026)
 
 - [x] Terceiro modo **YOLO26s** (26s em todas as câmeras, dia e noite) além de YOLO26n e
