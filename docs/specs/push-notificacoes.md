@@ -111,3 +111,11 @@ Testes: `apps/detector/tests/test_avisos.py` (9 casos, inclusive estacionado des
 carro chegando com outro parado, carro que estaciona e carro passando na frente).
 Id da visita: `<câmera>-<p|v>-<epoch ms>` (tag da notificação e nome da foto).
 Fora do escopo por enquanto: aviso de veículo estacionado **saindo** (possível roubo).
+
+## 9. "Sempre" por câmera (10/10, noite)
+
+Pedido do usuário: avisar **também com o alarme desarmado**, mas só nas câmeras que ele escolher.
+Cada câmera ganhou o botão **Sempre** (âmbar): marcado, os avisos dela saem desarmado (o gateway
+nem consulta a central); sem ele, continua só com o alarme ARMADO. Aviso no painel quando há
+alguma câmera com Sempre: "na rua, ~20–37 por hora". Custo: um booleano. Teste no gateway:
+desarmado avisa só a câmera com Sempre (e sem consultar a central); armado avisa todas.

@@ -139,8 +139,10 @@ function validaAvisos(v: unknown): Record<number, GruposAviso> {
   for (const [k, g] of entradas) {
     const ch = Number(k);
     if (!Number.isInteger(ch) || ch < 1 || ch > config.channels || typeof g !== "object" || !g) continue;
-    const { pessoas, veiculos } = g as Partial<GruposAviso>;
-    if (pessoas || veiculos) out[ch] = { pessoas: pessoas === true, veiculos: veiculos === true };
+    const { pessoas, veiculos, sempre } = g as Partial<GruposAviso>;
+    if (pessoas || veiculos || sempre) {
+      out[ch] = { pessoas: pessoas === true, veiculos: veiculos === true, sempre: sempre === true };
+    }
   }
   return out;
 }
@@ -300,6 +302,7 @@ const avisos = new Avisos(
     await alarme.atualizar(60_000);
     return alarme.estado.situacao === "armado";
   },
+  (ch) => estado.avisos[ch]?.sempre === true,
   logHora,
 );
 const msgAvisos = (): AvisosMsg => ({

@@ -195,10 +195,11 @@ export interface AgendaMsg {
   ultima?: AgendaExecucao | null; // só do gateway
 }
 
-/** O que uma câmera avisa: pessoas, veículos, ambos ou nenhum. */
+/** O que uma câmera avisa: pessoas, veículos, ambos ou nenhum; e se avisa sempre. */
 export interface GruposAviso {
   pessoas: boolean;
   veiculos: boolean;
+  sempre?: boolean; // avisa também com o alarme DESARMADO (só nesta câmera)
 }
 
 /**

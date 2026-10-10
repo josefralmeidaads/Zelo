@@ -1,5 +1,5 @@
 import type { AvisosMsg, ClientMsg, GruposAviso } from "@zelo/protocol";
-import { Car, User } from "lucide-react";
+import { BellRing, Car, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 interface Props {
@@ -116,9 +116,10 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
 
   // Liga/desliga um grupo numa câmera; manda a lista inteira (o gateway valida e salva).
   const alterna = (ch: number, g: keyof GruposAviso) => {
-    const atual = marcadas[ch] ?? { pessoas: false, veiculos: false };
+    const atual = marcadas[ch] ?? { pessoas: false, veiculos: false, sempre: false };
     send({ type: "avisosCameras", cameras: { ...marcadas, [ch]: { ...atual, [g]: !atual[g] } } });
   };
+  const algumSempre = Object.values(marcadas).some((g) => g.sempre && (g.pessoas || g.veiculos));
 
   const n = Object.values(marcadas).filter((g) => g.pessoas || g.veiculos).length;
   return (
@@ -137,8 +138,9 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
         <div className="basis-full rounded-md border p-3 text-sm" aria-label="Avisos no celular">
           <p className="mb-3 text-xs text-muted-foreground">
             Avisa com foto e horário quando aparece pessoa ou veículo no que estiver marcado,{" "}
-            <strong className="text-foreground">só com o alarme ARMADO</strong>. Uma visita = um aviso;
-            veículo estacionado não avisa.
+            <strong className="text-foreground">só com o alarme ARMADO</strong> — a não ser nas câmeras
+            com <strong className="text-[color:var(--color-warn)]">Sempre</strong>, que avisam também
+            desarmado. Uma visita = um aviso; veículo estacionado não avisa.
           </p>
 
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -187,17 +189,22 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
           <p className="mb-1.5 text-xs text-muted-foreground">O que cada câmera avisa:</p>
           <ul className="flex max-w-md flex-col divide-y divide-border">
             {cameras.map((ch) => {
-              const g = marcadas[ch] ?? { pessoas: false, veiculos: false };
-              const chip = (grupo: keyof GruposAviso, rotulo: string, icone: React.ReactNode) => (
+              const g = marcadas[ch] ?? { pessoas: false, veiculos: false, sempre: false };
+              const chip = (
+                grupo: keyof GruposAviso,
+                rotulo: string,
+                icone: React.ReactNode,
+                cor = "bg-[color:var(--color-ok)]",
+                dica?: string,
+              ) => (
                 <button
                   type="button"
-                  aria-pressed={g[grupo]}
+                  aria-pressed={Boolean(g[grupo])}
                   disabled={!conectado}
                   onClick={() => alterna(ch, grupo)}
+                  title={dica}
                   className={`flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs ${
-                    g[grupo]
-                      ? "border-transparent bg-[color:var(--color-ok)] font-semibold text-black"
-                      : "text-muted-foreground"
+                    g[grupo] ? `border-transparent ${cor} font-semibold text-black` : "text-muted-foreground"
                   }`}
                 >
                   {icone}
@@ -205,16 +212,28 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
                 </button>
               );
               return (
-                <li key={ch} className="flex items-center justify-between gap-2 py-1.5">
+                <li key={ch} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
                   <span className="min-w-0 truncate text-xs">{nome(ch)}</span>
                   <span className="flex shrink-0 gap-1.5" role="group" aria-label={`Avisos de ${nome(ch)}`}>
                     {chip("pessoas", "Pessoas", <User className="h-3.5 w-3.5" aria-hidden />)}
                     {chip("veiculos", "Veículos", <Car className="h-3.5 w-3.5" aria-hidden />)}
+                    {chip(
+                      "sempre",
+                      "Sempre",
+                      <BellRing className="h-3.5 w-3.5" aria-hidden />,
+                      "bg-[color:var(--color-warn)]",
+                      "Avisa também com o alarme desarmado (só esta câmera)",
+                    )}
                   </span>
                 </li>
               );
             })}
           </ul>
+          {algumSempre && (
+            <p className="mt-2 text-xs text-[color:var(--color-warn)]">
+              Câmeras com Sempre avisam também com a loja aberta (na rua, ~20–37 por hora).
+            </p>
+          )}
         </div>
       )}
     </>

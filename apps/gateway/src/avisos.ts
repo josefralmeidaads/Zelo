@@ -50,13 +50,15 @@ export class Avisos {
     private readonly nome: (ch: number) => string,
     // true = pode avisar agora (alarme armado). Consulta a central só quando há visita.
     private readonly armado: () => Promise<boolean>,
+    // Câmera marcada "Sempre": avisa mesmo com o alarme desarmado (nem consulta a central).
+    private readonly sempre: (ch: number) => boolean,
     private readonly log: (m: string) => void,
   ) {}
 
   async recebe(m: VisitaMsg): Promise<void> {
     if (!ID_VISITA.test(m.visita)) return;
     if (m.fase === "entrou") {
-      if (!this.push.aparelhos || !(await this.armado())) return;
+      if (!this.push.aparelhos || !(this.sempre(m.channel) || (await this.armado()))) return;
       const temFoto = Boolean(m.jpeg);
       if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
       const titulo = `${m.grupo === "pessoas" ? "Pessoa" : "Veículo"} em ${this.nome(m.channel)}`;
