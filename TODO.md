@@ -32,6 +32,8 @@
 - [x] Rejeitados (medidos): swscale numa passada; decode na GPU dxva2/d3d11va/d3d12va/qsv.
 - [ ] Ferramenta para achar falso positivo fixo sozinho (caixa no mesmo lugar > 80% do
   tempo numa gravação) e sugerir a linha do `ZELO_IGNORAR_<canal>` — custo zero no runtime.
+  Referência automática (sem treino): BEM, memória de fundo que rebaixa a confiança de
+  caixa parecida com o fundo (arXiv 2604.11714) — medir custo antes.
 - [ ] Zoom em outras câmeras? Só onde houver fundo distante (canal 2: rua ao fundo).
 - [ ] Reavaliar o farol e o Auto com os modelos novos (noite de 10/10).
 
