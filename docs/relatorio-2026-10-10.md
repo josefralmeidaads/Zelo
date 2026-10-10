@@ -189,3 +189,53 @@ Fontes: [ROI-Gated SAHI](https://arxiv.org/pdf/2608.23923),
 [SAHI](https://arxiv.org/pdf/2202.06934),
 [detecção por ROI de movimento (patente)](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11922669),
 [OpenVINO — preprocessing](https://docs.openvino.ai/2023.3/openvino_docs_OV_UG_Preprocessing_Details.html).
+
+---
+
+# Canal 4: pessoa meio escondida pela árvore (10/10, 09h–10h)
+
+Caso: às 09:48:12 uma pessoa parada no portão do canal 4, metade atrás da árvore, sem caixa.
+Trecho baixado do DVR (09:47:15–09:49:15) + 8 min de dia do canal 4 (09:30–09:38). Ela não é
+pequena (~60×280 px): o problema é **oclusão** (só cabeça, ombro e pernas aparecem).
+
+## 10. O que resolve: o modelo maior, não zoom nem limiar
+
+Detecções (5/s) com a pessoa na área do portão, 469 no trecho:
+
+| modelo | ≥ 35% | ≥ 25% | confiança mediana |
+|---|---|---|---|
+| 26n 640×384 (dia, em uso) | 3% | 9% | 0,00 |
+| 26n + zoom no portão | 23% | 36% | 0,17 |
+| **26s INT8 640×384** | **85%** | 89% | **0,66** |
+| 26s FP32 640×640 | 63% | 75% | 0,52 |
+
+Por eventos, 26n × 26s nos clipes de dia (8 min cada): canal 4 pessoa 2 → **10 eventos**
+(3 s → 58 s com pessoa; os 9 extras conferidos: um homem no corredor atrás do portão que o
+26n nunca viu), carro/moto pequenos no fim da rua +3; canal 1 +4 pessoas; canal 2 +4
+pessoas. Nenhum falso positivo nas amostras conferidas.
+
+## 11. Custo do 26s de dia e o modelo do dia liberado
+
+A/B/A/B ao vivo (de dia, 4 min por fase, portão + 640×384 + zoom): 26s = +0,7 pt de CPU do
+detector, +5 pts de GPU, **+130 MB** — os dois modelos ficavam carregados. Cada modelo ocupa
+~110–125 MB (medido). Agora o modelo do dia (`Dia` em `dianoite.py`) é liberado no "26s
+sempre" e recarregado (cache, < 0,5 s) se voltar ao híbrido/26n:
+
+| de dia, ao vivo | Híbrido | 26s antes | 26s agora |
+|---|---|---|---|
+| CPU do detector | 7,6% | 8,1% | **7,3%** |
+| RAM do detector | 245 MB | 377 MB | **304 MB** |
+| GPU do detector | 6% | 10% | 10% |
+
+**Em uso: modo 26s** (salvo no gateway; volta pelo painel). À noite o custo é o do híbrido
+(3 câmeras já ficam em IR com o 26s).
+
+## 12. Zoom: caixas duplicadas corrigidas
+
+No canal 1 o mesmo carro/pessoa aparecia duas vezes (quadro inteiro + zoom com caixas de
+tamanhos diferentes, IoU < 0,4). Agora a caixa do zoom é descartada se ≥ 50% dela (pela
+caixa menor) coincide com uma da mesma classe no quadro inteiro.
+
+Fontes: [pessoa ocluída com YOLO leve (arXiv 2408.06633)](https://www.arxiv.org/pdf/2408.06633),
+[detector de pessoas para CFTV (Sensors 2025)](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11768800/),
+[Ultralytics — OpenVINO latência x throughput](https://docs.ultralytics.com/pt/guides/optimizing-openvino-latency-vs-throughput-modes).

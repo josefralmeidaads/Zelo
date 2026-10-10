@@ -24,6 +24,10 @@
   agora em 26n FP32 640×384 (mais fiel que o INT8 antigo, que chamava bicicleta de MOTO).
   Ao vivo: CPU igual mesmo com o zoom, RAM do detector −52 MB.
 - [x] Rejeitado: pular quadros não-referência no decode (DVR só manda referência).
+- [x] Canal 4, pessoa meio escondida pela árvore: o **26s** vê (85% das detecções) e o 26n
+  não (3%). **Modo 26s em uso**; o modelo do dia sai da memória nesse modo (304 MB contra
+  377 MB; híbrido 245 MB). CPU igual, GPU +4 pts.
+- [x] Zoom: caixa duplicada (mesmo objeto no quadro inteiro e no zoom) corrigida.
 - [ ] Zoom em outras câmeras? Só onde houver fundo distante (canal 2: rua ao fundo).
 - [ ] Reavaliar o farol e o Auto com os modelos novos (noite de 10/10).
 

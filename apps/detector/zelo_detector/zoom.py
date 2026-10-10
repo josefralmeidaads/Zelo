@@ -22,14 +22,16 @@ from .model import Detection
 from .movimento import Portao
 
 # Caixa do zoom que coincide com uma do quadro inteiro é a mesma coisa: fica a do quadro.
-_MESMA_IOU = 0.4
+# Mede a sobreposição pela caixa menor, não por IoU: o zoom vê o objeto mais nítido e a
+# caixa sai bem menor (ou maior) que a do quadro inteiro; com IoU ≥ 0,4 as duas passavam e
+# o painel mostrava o mesmo carro/pessoa duas vezes.
+_MESMA = 0.5
 
 
-def _iou(a: Detection, b: Detection) -> float:
+def _sobrepoe(a: Detection, b: Detection) -> float:
     ix = max(0.0, min(a.x + a.w, b.x + b.w) - max(a.x, b.x))
     iy = max(0.0, min(a.y + a.h, b.y + b.h) - max(a.y, b.y))
-    i = ix * iy
-    return i / (a.w * a.h + b.w * b.h - i + 1e-9)
+    return ix * iy / (min(a.w * a.h, b.w * b.h) + 1e-9)
 
 
 class Zoom:
@@ -53,4 +55,6 @@ class Zoom:
         """Leva as caixas do recorte para o quadro inteiro e acrescenta só as novas."""
         x, y, w, h = self.regiao
         novas = [Detection(d.cls, d.conf, x + d.x * w, y + d.y * h, d.w * w, d.h * h) for d in dets]
-        return base + [n for n in novas if not any(_iou(n, b) >= _MESMA_IOU for b in base)]
+        return base + [
+            n for n in novas if not any(n.cls == b.cls and _sobrepoe(n, b) >= _MESMA for b in base)
+        ]

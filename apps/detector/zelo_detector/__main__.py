@@ -8,8 +8,8 @@ import threading
 
 from .camera import Canal, ChannelState
 from .config import load_config
-from .dianoite import Seletor, SobDemanda
-from .model import MODELS_DIR, Model
+from .dianoite import Dia, Seletor, SobDemanda
+from .model import MODELS_DIR
 
 # Espelha MAX_DETECCOES do @zelo/protocol: orçamento da GPU = 4 câmeras × 5 det/s.
 # O gateway já limita; aqui é a segunda trava, para nunca passar do teto.
@@ -55,7 +55,7 @@ def main() -> int:
         print("DVR_HOST vazio no .env — nada a conectar", file=sys.stderr)
 
     try:
-        model = Model(cfg.model, cfg.device)
+        model = Dia(cfg.model, cfg.device)
     except FileNotFoundError as err:
         print(str(err), file=sys.stderr)
         return 1
@@ -67,6 +67,7 @@ def main() -> int:
             print(f"modelo da noite não encontrado: {xml}", file=sys.stderr)
             return 1
         noite = SobDemanda(cfg.model_noite, cfg.device)
+        noite.dia = model
 
     extra = f" noite={cfg.model_noite}" if noite else ""
     print(

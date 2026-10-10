@@ -128,6 +128,10 @@ uv run zelo-detector    # roda o detector standalone
   contra 16,9 do INT8 quadrado, mais fiel), noite `yolo26s_int8_640x384` (−29%). **Zoom**
   guiado por movimento no fundo da rua do canal 1 (`zoom.py`, `ZELO_ZOOM_1`, só colorido)
   para pessoa pequena ao longe. Ao vivo: CPU igual, RAM do detector −52 MB.
+- **Modo 26s em uso (10/10, 10h):** de dia o 26s vê pessoa meio escondida (canal 4: 85% das
+  detecções contra 3% do 26n) e +4 a +9 eventos de pessoa por câmera em 8 min, sem falsos
+  nas amostras. Custo de dia contra o híbrido: CPU igual, GPU +4 pts, RAM +59 MB (o 26n
+  é liberado nesse modo: `Dia` em `dianoite.py`).
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

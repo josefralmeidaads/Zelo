@@ -39,6 +39,38 @@ def _croma(img: np.ndarray) -> float:
     return float(np.abs(ycc[..., 1:] - 128).mean())
 
 
+class Dia:
+    """Modelo do dia, compartilhado pelos canais. Carregado na partida (é o caso comum),
+    mas liberado no "26s sempre", em que nenhum canal o usa: cada modelo ocupa ~110–125 MB
+    (medido) e com os dois carregados o 26s custava +130 MB sobre o híbrido."""
+
+    def __init__(self, nome: str, device: str) -> None:
+        self.nome = nome
+        self._device = device
+        self._lock = threading.Lock()
+        self._modelo: Model | None = Model(nome, device)
+        self.device = self._modelo.device
+
+    def get(self) -> Model:
+        m = self._modelo
+        if m is None:
+            with self._lock:
+                if self._modelo is None:
+                    t = time.perf_counter()
+                    self._modelo = Model(self.nome, self._device)
+                    ms = (time.perf_counter() - t) * 1000
+                    print(f"[detector] {self.nome} carregado ({ms:.0f} ms)", file=sys.stderr)
+                m = self._modelo
+        return m
+
+    def libera(self) -> None:
+        with self._lock:
+            if self._modelo is not None:
+                # Quem estiver no meio de um infer segura a própria referência.
+                self._modelo = None
+                print(f"[detector] {self.nome} liberado (modo 26s)", file=sys.stderr)
+
+
 class SobDemanda:
     """Modelo da noite compartilhado pelos canais, carregado no 1º canal em IR."""
 
@@ -58,6 +90,7 @@ class SobDemanda:
         self.auto: Auto | None = None
         # Muda a cada troca de modo: o Seletor reavalia já, sem esperar _INTERVALO_S.
         self.versao = 0
+        self.dia: Dia | None = None  # liberado no "26s sempre" (definido no __main__)
 
     def define_modo(self, modo: str) -> None:
         if modo == "auto":
@@ -81,6 +114,10 @@ class SobDemanda:
             self.ativo = ativo
             self.sempre = modo == "s"
             self.versao += 1
+            if self.sempre and self.dia is not None:
+                # Cada canal troca para o 26s na própria próxima inferência (versao mudou),
+                # antes de inferir: ninguém mais pede o modelo do dia.
+                self.dia.libera()
             if not ativo:
                 self._em_ir.clear()
                 self._livre_desde = time.monotonic()
@@ -119,7 +156,7 @@ class SobDemanda:
 class Seletor:
     """Fachada com a mesma interface do Model (infer/device/name), uma por canal."""
 
-    def __init__(self, canal: int, dia: Model, noite: SobDemanda | None) -> None:
+    def __init__(self, canal: int, dia: Dia, noite: SobDemanda | None) -> None:
         self._canal = canal
         self._dia = dia
         self._noite = noite
@@ -136,7 +173,8 @@ class Seletor:
 
     @property
     def name(self) -> str:
-        return (self._modelo_noite or self._dia).name
+        m = self._modelo_noite
+        return m.name if m is not None else self._dia.nome
 
     def infer(self, frame: np.ndarray) -> list[Detection]:
         noite = self._noite
@@ -149,12 +187,12 @@ class Seletor:
         auto = noite.auto
         if auto is not None:
             auto.registra(self.name, ms, any(d.cls == "PESSOA" for d in dets))
-        noite.ajusta(self._dia.name)
+        noite.ajusta(self._dia.nome)
         return dets
 
     def infer_extra(self, frame: np.ndarray) -> list[Detection]:
         """Inferência extra (zoom) com o modelo em uso, sem decidir dia/noite nem medir."""
-        return (self._modelo_noite or self._dia).infer(frame)
+        return (self._modelo_noite or self._dia.get()).infer(frame)
 
     def _infer(self, frame: np.ndarray) -> list[Detection]:
         noite = self._noite
@@ -175,7 +213,7 @@ class Seletor:
         if noite is not None and not noite.ativo:
             self._modelo_noite = None  # solta a referência para o modelo sair da memória
         m = self._modelo_noite
-        return (m or self._dia).infer(frame)
+        return (m or self._dia.get()).infer(frame)
 
     def _decide(self, quer_noite: bool) -> None:
         assert self._noite is not None
