@@ -1,0 +1,56 @@
+"""Zoom: 2ª inferência numa região da câmera, em resolução nativa.
+
+Pessoa ao longe no fundo da rua (canal 1) tem ~15x35 px no quadro 1280x720; reduzido
+para a entrada do modelo fica com ~7x17 px, no limite do YOLO, e some. Recortando a
+região do fundo (ex.: 640x360 px) e inferindo de novo, ela entra 2x maior.
+
+Medido nas gravações do canal 1 (09–10/10): de dia +14 eventos de pessoa em 8 min, todos
+reais (ciclista, motociclistas e pedestres ao fundo); à noite, em IR, quase só falsos
+(poste e sombra viram pessoa), por isso o zoom só roda em câmera colorida.
+
+Custo: uma inferência a mais, mas só quando há movimento *dentro* da região (portão
+próprio, na miniatura que o portão do quadro já calculou) — ideia do recorte guiado
+por movimento, alternativa barata ao SAHI (fatiar a imagem toda).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .config import Caixa
+from .model import Detection
+from .movimento import Portao
+
+# Caixa do zoom que coincide com uma do quadro inteiro é a mesma coisa: fica a do quadro.
+_MESMA_IOU = 0.4
+
+
+def _iou(a: Detection, b: Detection) -> float:
+    ix = max(0.0, min(a.x + a.w, b.x + b.w) - max(a.x, b.x))
+    iy = max(0.0, min(a.y + a.h, b.y + b.h) - max(a.y, b.y))
+    i = ix * iy
+    return i / (a.w * a.h + b.w * b.h - i + 1e-9)
+
+
+class Zoom:
+    def __init__(self, regiao: Caixa) -> None:
+        self.regiao = regiao
+        self._portao = Portao()
+
+    def precisa(self, mini: np.ndarray, agora: float) -> bool:
+        """Movimento dentro da região (ou refresco), olhando só o pedaço da miniatura."""
+        x, y, w, h = self.regiao
+        mh, mw = mini.shape
+        pedaco = mini[int(y * mh) : int((y + h) * mh), int(x * mw) : int((x + w) * mw)]
+        return self._portao.precisa_inferir(pedaco, agora)
+
+    def recorte(self, img: np.ndarray) -> np.ndarray:
+        x, y, w, h = self.regiao
+        ih, iw = img.shape[:2]
+        return img[int(y * ih) : int((y + h) * ih), int(x * iw) : int((x + w) * iw)]
+
+    def junta(self, base: list[Detection], dets: list[Detection]) -> list[Detection]:
+        """Leva as caixas do recorte para o quadro inteiro e acrescenta só as novas."""
+        x, y, w, h = self.regiao
+        novas = [Detection(d.cls, d.conf, x + d.x * w, y + d.y * h, d.w * w, d.h * h) for d in dets]
+        return base + [n for n in novas if not any(_iou(n, b) >= _MESMA_IOU for b in base)]

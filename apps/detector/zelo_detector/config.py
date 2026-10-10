@@ -43,12 +43,12 @@ _DETECT_SUB = {"principal": 0, "substream": 1, "hibrido": 0}
 Caixa = tuple[float, float, float, float]  # x, y, w, h normalizados [0..1]
 
 
-def _caixas_ignoradas(channels: int) -> dict[int, tuple[Caixa, ...]]:
-    """ZELO_IGNORAR_<canal>="x,y,w,h;x,y,w,h" -> {canal: (caixa, ...)}; lixo é pulado."""
+def _caixas_ignoradas(channels: int, prefixo: str = "ZELO_IGNORAR") -> dict[int, tuple[Caixa, ...]]:
+    """<prefixo>_<canal>="x,y,w,h;x,y,w,h" -> {canal: (caixa, ...)}; lixo é pulado."""
     out: dict[int, tuple[Caixa, ...]] = {}
     for ch in range(1, channels + 1):
         caixas: list[Caixa] = []
-        for parte in os.environ.get(f"ZELO_IGNORAR_{ch}", "").split(";"):
+        for parte in os.environ.get(f"{prefixo}_{ch}", "").split(";"):
             try:
                 x, y, w, h = (float(v) for v in parte.split(","))
             except ValueError:
@@ -83,6 +83,9 @@ class Config:
     farol: bool  # heurística do farol nos canais em IR (farol.py)
     # Falsos positivos fixos (placa, luminoso...) por canal. Ver camera._filtra.
     ignorar: dict[int, tuple[Caixa, ...]]
+    # ZELO_ZOOM_<canal>: região (x,y,w,h normalizados) inferida de novo em resolução
+    # nativa para pegar pessoa pequena ao longe (zoom.py). Só a 1ª caixa vale.
+    zoom: dict[int, Caixa]
 
     @property
     def display_sub(self) -> int:
@@ -144,4 +147,5 @@ def load_config() -> Config:
         movimento=_int("ZELO_MOVIMENTO", 1) == 1,
         farol=_int("ZELO_FAROL", 0) == 1,
         ignorar=_caixas_ignoradas(channels),
+        zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},
     )

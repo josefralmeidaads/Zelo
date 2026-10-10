@@ -152,6 +152,10 @@ class Seletor:
         noite.ajusta(self._dia.name)
         return dets
 
+    def infer_extra(self, frame: np.ndarray) -> list[Detection]:
+        """Inferência extra (zoom) com o modelo em uso, sem decidir dia/noite nem medir."""
+        return (self._modelo_noite or self._dia).infer(frame)
+
     def _infer(self, frame: np.ndarray) -> list[Detection]:
         noite = self._noite
         agora = time.monotonic()

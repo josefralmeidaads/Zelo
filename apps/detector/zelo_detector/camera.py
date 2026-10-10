@@ -32,7 +32,9 @@ from av.codec.hwaccel import HWAccel
 from .config import Caixa, Config
 from .dianoite import Seletor
 from .farol import Farol
+from .model import Detection
 from .movimento import Portao, mini_luma
+from .zoom import Zoom
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
 CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
@@ -161,6 +163,9 @@ class Canal:
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
+        regiao = cfg.zoom.get(channel)
+        self._zoom = Zoom(regiao) if regiao else None
+        self._zoom_ultimas: list[Detection] = []
         self._emit_cad = _Cadencia(cfg.display_fps)
         # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
         # quando a câmera deixa de ser assistida.
@@ -230,7 +235,7 @@ class Canal:
 
         # detecção: só no stream de detecção e no ritmo de detect_fps
         if detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now):
-            mini = mini_luma(frame) if self._portao or self._farol else None
+            mini = mini_luma(frame) if self._portao or self._farol or self._zoom else None
             # Cena parada: mantém as caixas da última inferência e nem converte o quadro.
             if self._portao is None or mini is None or self._portao.precisa_inferir(mini, now):
                 t = time.time()
@@ -238,6 +243,8 @@ class Canal:
                 decode_ms = (time.time() - t) * 1000
                 t = time.time()
                 dets = self.model.infer(img)
+                if self._zoom is not None and mini is not None:
+                    dets = self._com_zoom(img, mini, now, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000
                 lista = _filtra(dets, st.toggles, self._ignorar)
                 if self._farol is not None and mini is not None:
@@ -256,6 +263,21 @@ class Canal:
                 img = frame.to_ndarray(format="bgr24")
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
+
+    def _com_zoom(
+        self, img: np.ndarray, mini: np.ndarray, now: float, dets: list[Detection]
+    ) -> list[Detection]:
+        """Acrescenta o que o zoom vê (pessoa pequena ao longe); só em câmera colorida."""
+        assert self._zoom is not None
+        if self.model.em_ir:
+            self._zoom_ultimas = []  # em IR o zoom dava quase só falso positivo (zoom.py)
+            return dets
+        if self._zoom.precisa(mini, now):
+            # Sem movimento na região, as caixas do último zoom continuam valendo.
+            self._zoom_ultimas = self._zoom.junta(
+                [], self.model.infer_extra(self._zoom.recorte(img))
+            )
+        return self._zoom.junta(dets, self._zoom_ultimas)
 
     def _clarao(self, mini: np.ndarray, lista: list[dict]) -> list[dict]:
         """Carro que virou só farol no IR (farol.py); vazio fora do IR."""

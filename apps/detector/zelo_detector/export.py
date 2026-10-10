@@ -33,9 +33,7 @@ def _captura_calibracao(cfg: Config, destino: Path, por_canal: int, intervalo_s:
     for ch in range(1, cfg.channels + 1):
         print(f"calibração: canal {ch} ({cfg.safe_rtsp_url(ch, 0)})")
         try:
-            container = av.open(
-                cfg.rtsp_url(ch, 0), options={"rtsp_transport": "tcp"}, timeout=8
-            )
+            container = av.open(cfg.rtsp_url(ch, 0), options={"rtsp_transport": "tcp"}, timeout=8)
         except av.error.FFmpegError as err:
             print(f"  canal {ch} indisponível: {cfg.mascara(str(err))}", file=sys.stderr)
             continue
@@ -73,6 +71,10 @@ def main() -> int:
     ap.add_argument("--por-canal", type=int, default=40, help="frames de calibração por canal")
     ap.add_argument("--intervalo", type=float, default=1.5, help="segundos entre frames")
     ap.add_argument("--recapturar", action="store_true", help="refaz os frames de calibração")
+    ap.add_argument("--modelo", help="yolo26n | yolo26s (padrão: ZELO_MODEL sem _int8)")
+    # Retangular (LxA, ex. 640x384): o quadro 16:9 ocupa 640x360; no quadrado 640x640,
+    # 44% da inferência era borda. O nome ganha o sufixo _LxA (ZELO_MODEL=..._640x384).
+    ap.add_argument("--imgsz", default="640", help="640 (quadrado) ou LxA, ex.: 640x384")
     args = ap.parse_args()
 
     try:
@@ -83,8 +85,14 @@ def main() -> int:
 
     cfg = load_config()
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    name = cfg.model.removesuffix("_int8")
+    name = args.modelo or cfg.model.split("_")[0]
     model = YOLO(f"{name}.pt")
+    if "x" in args.imgsz:
+        largura, altura = (int(v) for v in args.imgsz.lower().split("x"))
+        imgsz: int | list[int] = [altura, largura]
+        sufixo = f"_{largura}x{altura}"
+    else:
+        imgsz, sufixo = int(args.imgsz), ""
 
     extra: dict[str, object] = {}
     if args.int8:
@@ -98,12 +106,12 @@ def main() -> int:
         extra = {"int8": True, "data": str(_dataset_yaml(imagens, model.names)), "fraction": 1.0}
 
     print(f"convertendo {name} -> OpenVINO {'INT8' if args.int8 else 'FP32'} em {MODELS_DIR}")
-    out = Path(model.export(format="openvino", imgsz=640, half=False, **extra))
+    out = Path(model.export(format="openvino", imgsz=imgsz, half=False, **extra))
     print(f"exportado: {out}")
 
     # O Model carrega models/<ZELO_MODEL>_openvino_model/<ZELO_MODEL>.xml; o INT8
     # ganha nome próprio para conviver com o FP32 e ser escolhido só pelo .env.
-    final = f"{name}_int8" if args.int8 else name
+    final = (f"{name}_int8" if args.int8 else name) + sufixo
     target = MODELS_DIR / f"{final}_openvino_model"
     if out.resolve() != target.resolve():
         if target.exists():

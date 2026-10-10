@@ -123,6 +123,11 @@ uv run zelo-detector    # roda o detector standalone
   13,3% → 5,5% de CPU, GPU 25% → ~0–3% à noite, 0 eventos perdidos nas gravações;
   **farol** experimental (`farol.py`, `ZELO_FAROL=1`, só IR); confiança no overlay; teto de
   4 detecções em rodízio (a mais antiga sai); brotli no build do painel.
+- **Rodada 4 (10/10, manhã, medida):** modelos reexportados com **entrada 640×384**
+  (o quadro 16:9 desperdiçava 44% da entrada quadrada): dia `yolo26n_640x384` (FP32, 14,1 ms
+  contra 16,9 do INT8 quadrado, mais fiel), noite `yolo26s_int8_640x384` (−29%). **Zoom**
+  guiado por movimento no fundo da rua do canal 1 (`zoom.py`, `ZELO_ZOOM_1`, só colorido)
+  para pessoa pequena ao longe. Ao vivo: CPU igual, RAM do detector −52 MB.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

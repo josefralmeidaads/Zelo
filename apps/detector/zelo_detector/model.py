@@ -18,11 +18,11 @@ from openvino.preprocess import ColorFormat, PrePostProcessor
 
 # COCO -> classe Zelo. Caminhonete costuma cair em "truck"; ônibus em "bus".
 COCO_TO_ZELO: dict[int, str] = {
-    0: "PESSOA",   # person
-    2: "CARRO",    # car
-    3: "MOTO",     # motorcycle
-    5: "CARRO",    # bus
-    7: "CARRO",    # truck
+    0: "PESSOA",  # person
+    2: "CARRO",  # car
+    3: "MOTO",  # motorcycle
+    5: "CARRO",  # bus
+    7: "CARRO",  # truck
 }
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
@@ -103,7 +103,16 @@ class Model:
         # Pré-processamento dentro do modelo (roda na GPU): a CPU só redimensiona e
         # entrega uint8 BGR NHWC; u8->f32, BGR->RGB, /255 e NHWC->NCHW ficam no
         # OpenVINO. Em numpy isso custava ~6,8 ms de CPU por inferência (1/3 do total).
-        ppp = PrePostProcessor(core.read_model(str(xml)))
+        # Tamanho da entrada vem do próprio modelo (exportado 640x640 ou retangular,
+        # ex. 640x384: o quadro 16:9 ocupa 640x360 e o quadrado inferia 44% de borda).
+        # Não dá para só remodelar: a cabeça do YOLO26 tem as âncoras fixas no export.
+        modelo = core.read_model(str(xml))
+        forma = modelo.input().get_partial_shape()
+        if forma.is_static:
+            self.entrada = (forma[3].get_length(), forma[2].get_length())  # (L, A) de NCHW
+        else:
+            self.entrada = (INPUT_SIZE, INPUT_SIZE)
+        ppp = PrePostProcessor(modelo)
         ppp.input().tensor().set_element_type(ov.Type.u8).set_layout(
             ov.Layout("NHWC")
         ).set_color_format(ColorFormat.BGR)
@@ -118,11 +127,12 @@ class Model:
     def _preprocess(self, frame: np.ndarray) -> tuple[np.ndarray, int, int]:
         """Letterbox em uint8 num canvas reaproveitado por thread (sem alocar por quadro)."""
         h, w = frame.shape[:2]
-        scale = INPUT_SIZE / max(h, w)
+        ew, eh = self.entrada
+        scale = min(ew / w, eh / h)
         nw, nh = int(round(w * scale)), int(round(h * scale))
         canvas = getattr(self._local, "canvas", None)
         if canvas is None:
-            canvas = self._local.canvas = np.full((INPUT_SIZE, INPUT_SIZE, 3), 114, np.uint8)
+            canvas = self._local.canvas = np.full((eh, ew, 3), 114, np.uint8)
             self._local.dims = (nw, nh)
         elif self._local.dims != (nw, nh):
             canvas[:] = 114  # mudou o tamanho do quadro: limpa a borda do letterbox
@@ -140,9 +150,7 @@ class Model:
         raw = req.infer([blob])[self.out]
         return self._postprocess(raw, nw, nh, conf_th)
 
-    def _postprocess(
-        self, raw: np.ndarray, nw: int, nh: int, conf_th: float
-    ) -> list[Detection]:
+    def _postprocess(self, raw: np.ndarray, nw: int, nh: int, conf_th: float) -> list[Detection]:
         # YOLO26 é end-to-end (sem NMS). Saída típica: [1, N, 6] = x1,y1,x2,y2,conf,cls.
         arr = np.squeeze(raw)
         dets: list[Detection] = []

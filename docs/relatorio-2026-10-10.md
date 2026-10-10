@@ -116,3 +116,76 @@ Fontes: [OpenVINO — performance hints](https://docs.openvino.ai/2026/openvino-
 [OpenVINO — throughput](https://docs.openvino.ai/2025/openvino-workflow/running-inference/optimize-inference/optimizing-throughput.html),
 [RAMS (troca de modelo por recurso)](https://arxiv.org/pdf/2606.14716),
 [RAVAS](https://lass.cs.umass.edu/papers/pdf/sec2023-ravas.pdf).
+
+---
+
+# Rodada da manhã (10/10, 07h–09h): pessoa pequena ao longe e entrada retangular
+
+Caso: às 07:18:45 um ciclista passou no fundo da rua do canal 1 sem caixa. Trecho baixado do
+DVR (07:17:45–07:19:45). Ele tem ~15×35 px no quadro 1280×720; reduzido para a entrada do
+modelo fica com ~7×17 px, no limite do YOLO.
+
+## 6. Zoom guiado por movimento (`zoom.py`, `ZELO_ZOOM_<canal>`)
+
+Uma 2ª inferência num recorte da câmera em resolução nativa (canal 1: 640×360 px do fundo
+da rua, `ZELO_ZOOM_1=0.156,0,0.5,0.5`), só quando há movimento **dentro** do recorte —
+alternativa barata ao SAHI (fatiar a imagem toda), como recomenda a literatura de recorte
+guiado por movimento. As caixas novas entram no quadro; as repetidas (IoU ≥ 0,4) não.
+
+| gravação (canal 1) | pessoa sem zoom | com zoom | conferido |
+|---|---|---|---|
+| ciclista, 2 min | 24 s com pessoa | 30 s; o ciclista aparece (46%) | real |
+| dia, 8 min | 103 s | 114 s, **+14 eventos** | os 14 reais (ciclistas, motociclistas, pedestres ao fundo) |
+| noite (IR), 8 min | 13 s | 29 s, +10 eventos | **quase todos falsos** (poste e sombra) |
+
+Por isso o zoom **só roda em câmera colorida**.
+
+## 7. Entrada retangular 640×384 (reexport, `--imgsz 640x384`)
+
+O quadro 16:9 reduzido ocupa 640×360; a entrada quadrada 640×640 inferia 44% de borda
+cinza. A cabeça do YOLO26 tem as âncoras fixas no export, então é preciso reexportar
+(`python -m zelo_detector.export [--int8] --modelo yolo26n --imgsz 640x384`); o detector lê
+o tamanho da entrada do próprio modelo.
+
+Tempo de inferência na GPU, intercalado nos mesmos quadros (mede só a rede):
+
+| modelo | 640×640 | 640×384 |
+|---|---|---|
+| 26n INT8 | 16,9 ms | 13,7 ms |
+| 26n FP32 | 19,4 ms | **14,1 ms** |
+| 26s INT8 | 28,6 ms | **20,3 ms** (−29%) |
+
+Fidelidade (1299 quadros, referência = 26n FP32 640×640, 705 caixas): FP32 640×384 = 693
+iguais, 12 perdidas, 27 a mais; o **INT8 640×640 que estava em uso** = 679 / 26 / **164 a
+mais**; INT8 640×384 = 660 / 45 / 63. O formato retangular é fiel; quem se afasta é a
+quantização INT8 do 26n. Por eventos (contra o modelo em uso): o 26n FP32 640×384 ganha
++2 pessoas no dia de cada canal e "perde" 3 segundos de veículo — conferidos: um borrão ao
+fundo chamado de CARRO (36%), uma **bicicleta que o INT8 chamava de MOTO** e 1 s de uma moto
+real (pega nos segundos vizinhos). O 26s INT8 640×384 ficou praticamente idêntico ao
+quadrado (812 iguais, Δconf −0,002).
+
+**Em uso:** dia `ZELO_MODEL=yolo26n_640x384` (FP32), noite
+`ZELO_MODEL_NOITE=yolo26s_int8_640x384`, zoom no canal 1. Backup: `.env.backup-2026-10-10`.
+
+## 8. A/B ao vivo (de dia, A/B/A/B, 4 min por fase, com o portão de movimento)
+
+| | atual | novo (retangular + zoom no canal 1) |
+|---|---|---|
+| CPU do detector | 6,5% / 6,5% | 6,5% / 6,4% |
+| RAM do detector | 296 / 294 MB | **243 / 242 MB** |
+| GPU do detector | 2–4% | 2–4% |
+
+O zoom saiu de graça: a entrada retangular pagou a inferência extra, e sobraram −52 MB.
+(A CPU da máquina variou 15–20% entre fases por processos fora do Zelo.)
+
+## 9. Testado e rejeitado
+
+- **Pular quadros não-referência no decode** (`skip_frame=NONREF`): o DVR manda só
+  quadros-referência (IPPP): nenhum ganho. Só keyframes = 0,5 quadro/s, inviável.
+- **26n INT8 640×384**: mais rápido, mas perde eventos de carro/moto. O FP32 640×384 é quase
+  tão rápido e mais fiel.
+
+Fontes: [ROI-Gated SAHI](https://arxiv.org/pdf/2608.23923),
+[SAHI](https://arxiv.org/pdf/2202.06934),
+[detecção por ROI de movimento (patente)](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11922669),
+[OpenVINO — preprocessing](https://docs.openvino.ai/2023.3/openvino_docs_OV_UG_Preprocessing_Details.html).

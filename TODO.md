@@ -16,6 +16,17 @@
 - [ ] **HLC na câmera 1 (pendente, no local)**: compensação de luz forte no menu da câmera
   (UTC pelo DVR); remotamente o DVR só expõe ganho.
 
+## Desempenho e detecção — rodada 4 (10/10/2026, manhã)
+
+- [x] Ciclista ao longe no canal 1 sem caixa: **zoom guiado por movimento** (`zoom.py`,
+  `ZELO_ZOOM_1`), só em câmera colorida. Dia: +14 eventos reais de pessoa em 8 min.
+- [x] **Entrada retangular 640×384** (reexport): inferência −20% (26n) e −29% (26s); dia
+  agora em 26n FP32 640×384 (mais fiel que o INT8 antigo, que chamava bicicleta de MOTO).
+  Ao vivo: CPU igual mesmo com o zoom, RAM do detector −52 MB.
+- [x] Rejeitado: pular quadros não-referência no decode (DVR só manda referência).
+- [ ] Zoom em outras câmeras? Só onde houver fundo distante (canal 2: rua ao fundo).
+- [ ] Reavaliar o farol e o Auto com os modelos novos (noite de 10/10).
+
 ## Desempenho — rodada 3 (10/10/2026)
 
 - [x] **Portão de movimento** (`movimento.py`): cena parada não converte o quadro nem infere
