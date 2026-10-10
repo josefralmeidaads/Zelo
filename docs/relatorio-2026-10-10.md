@@ -239,3 +239,32 @@ caixa menor) coincide com uma da mesma classe no quadro inteiro.
 Fontes: [pessoa ocluída com YOLO leve (arXiv 2408.06633)](https://www.arxiv.org/pdf/2408.06633),
 [detector de pessoas para CFTV (Sensors 2025)](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11768800/),
 [Ultralytics — OpenVINO latência x throughput](https://docs.ultralytics.com/pt/guides/optimizing-openvino-latency-vs-throughput-modes).
+
+---
+
+# Meio-dia (10/10, 12h): caixas como MOTO no canal 3 e mais desempenho
+
+## 13. Falso positivo fixo no canal 3
+
+A pilha de caixas vermelhas da loja virava "MOTO" (35–64%). Em 6 min gravados do DVR
+(12:10–12:16, 1100 detecções com o 26s), a caixa falsa estava sempre no mesmo lugar
+(x 0,79 y 0,69 w 0,21 h 0,31, ~950 vezes). Entrou em `ZELO_IGNORAR_3` (mecanismo já usado
+para placa/luminoso, custo zero). Depois: a moto real (x 0,76 y 0,26, 72–89%) segue em
+1090/1100 e o carro em 1097/1100; a falsa sumiu. Backup do `.env`: `.env.backup-2026-10-10b`.
+
+Painel: o selo "detecção 4/4 · …" mostrava o modelo da foto antiga (26n) em vez do ao vivo
+(26s). Agora usa o ao vivo primeiro e o mesmo formato das câmeras ("26s int8 640x384").
+
+## 14. Desempenho: testado e rejeitado (medido)
+
+- **Converter e reduzir numa passada (swscale `reformat` 640×360)**: 3,9–7,4 ms contra
+  3,4 ms do caminho atual (BGR 1280×720 + `cv2.resize`). Os 15–18 ms de "dec" no painel são
+  disputa entre as 4 câmeras no mesmo processo, não a conversão.
+- **Decode na GPU de novo, outras APIs** (3000 quadros H.265, convertendo 1 a cada 6 como as
+  5 det/s; CPU do processo): software 9,9–13,2 s, dxva2 10,3 s, d3d11va 13,3 s, d3d12va
+  15,4 s; qsv não abre este stream. A CPU da máquina inteira oscilou muito entre rodadas
+  (34 e 51 núcleo·s no software), mas nenhum decodificador de GPU ficou abaixo.
+
+Conclusão: o detector está perto do piso nesta máquina (de dia, modo 26s: ~7% de CPU,
+~300 MB). O que sobra é decodificar 4×30 quadros/s de H.265, obrigatório (o DVR só manda
+quadros-referência e não serve 3º stream).

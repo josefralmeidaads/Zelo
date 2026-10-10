@@ -28,6 +28,10 @@
   não (3%). **Modo 26s em uso**; o modelo do dia sai da memória nesse modo (304 MB contra
   377 MB; híbrido 245 MB). CPU igual, GPU +4 pts.
 - [x] Zoom: caixa duplicada (mesmo objeto no quadro inteiro e no zoom) corrigida.
+- [x] Canal 3: caixas vermelhas como MOTO -> `ZELO_IGNORAR_3` (+ 0.79,0.69,0.21,0.31).
+- [x] Rejeitados (medidos): swscale numa passada; decode na GPU dxva2/d3d11va/d3d12va/qsv.
+- [ ] Ferramenta para achar falso positivo fixo sozinho (caixa no mesmo lugar > 80% do
+  tempo numa gravação) e sugerir a linha do `ZELO_IGNORAR_<canal>` — custo zero no runtime.
 - [ ] Zoom em outras câmeras? Só onde houver fundo distante (canal 2: rua ao fundo).
 - [ ] Reavaliar o farol e o Auto com os modelos novos (noite de 10/10).
 

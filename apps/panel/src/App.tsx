@@ -109,12 +109,13 @@ export function App() {
     let device = "";
     for (const ch of state.detectar) {
       const v = state.views.get(ch);
-      const m = v?.snapshot?.detectando ? v.snapshot.model : v?.stats?.model;
+      // Ao vivo primeiro: a foto é do fim do último ao vivo e pode ser de outro modo.
+      const m = v?.stats?.model ?? (v?.snapshot?.detectando ? v.snapshot.model : undefined);
       if (m) cont.set(m, (cont.get(m) ?? 0) + 1);
       device ||= v?.snapshot?.device ?? v?.stats?.device ?? "";
     }
     const lista = [...cont]
-      .map(([m, n]) => `${m.replace(/^yolo/, "").replace(/_int8$/, "")} ×${n}`)
+      .map(([m, n]) => `${m.replace(/^yolo/, "").replaceAll("_", " ")} ×${n}`)
       .join(" · ");
     return lista && `${lista} · ${device}`;
   }, [state.detectar, state.views]);
