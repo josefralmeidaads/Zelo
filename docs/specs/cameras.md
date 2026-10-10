@@ -43,4 +43,5 @@ Conclusão: **a máquina aguenta** 8 ao vivo com folga (detecção continua no t
 O gargalo é a **rede**: o link do site (relay) e o celular (14 Mbps é muito pelo 4G).
 Proposta para ficar ultra leve com 8: na grade "Todas ao vivo" com mais de 4 câmeras,
 **6 fps por câmera** (metade dos quadros e dos bytes); 12 fps só na câmera aberta sozinha.
-Confirmar na segunda com as câmeras reais (linha-base com 8 ao vivo).
+**PENDENTE (no local):** teste de 8 câmeras ao vivo com as reais
+(`scripts/linha-base.ps1 -Vivo 1,2,3,4,5,6,7,8`), conferindo o link do site e o celular.

@@ -1,6 +1,7 @@
 # Spec: agenda do alarme (armar/desarmar por horário)
 
-Estado: **implementado** (branch `feat/cameras-alarme-push`), testado com central simulada.
+Estado: **implementado e aprovado** (branch `feat/cameras-alarme-push`): testado com central
+simulada e **pelo usuário com a central real (10/10/2026): funcionou**.
 
 ## O que faz
 Arma ou desarma a central (ANM 24 Net G2, pelo Cloud Intelbras) sozinho em dias da semana
@@ -32,5 +33,5 @@ Parado: 1 timer. Por disparo: a mesma conversa com o Cloud do botão (~300 ms). 
 impacto na rede das câmeras (o Cloud é acessado pela internet deste PC).
 
 ## Pendente
-- Teste com a central real: **o usuário escolhe o horário** (armar com gente dentro dispara).
+- ~~Teste com a central real~~: feito pelo usuário em 10/10, ok.
 - Aviso no celular quando a agenda falhar (depende do push, `push-notificacoes.md`).
