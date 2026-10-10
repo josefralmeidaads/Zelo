@@ -1,5 +1,36 @@
 # TODO
 
+## Modelos e detecção (10/10/2026)
+
+- [x] Terceiro modo **YOLO26s** (26s em todas as câmeras, dia e noite) além de YOLO26n e
+  Híbrido; troca pelo painel sem reiniciar. Medição A/B dos 3 modos: ver relatório.
+- [x] Confiança no overlay ("PESSOA 87%"): o valor já vinha na mensagem, custo zero.
+- [x] Teto de 4 detecções em rodízio: ligar a 5ª câmera desliga a ligada há mais tempo.
+- [x] **Modo Auto** (`auto.py`): escolhe 26n / híbrido / 26s pela latência da inferência,
+  CPU e RAM livre, com histerese; custo ~0. Testado em simulação e ao vivo.
+  - [ ] Observar um dia inteiro no Auto, sem a sessão do Claude aberta (RAM livre real).
+- [x] **Heurística do farol** (`farol.py`, experimental, `ZELO_FAROL=1`): nas gravações do
+  canal 1 pegou os 3 carros de clarão + 4 carros reais de farol que nenhum modelo via.
+  - [ ] Conferir falsos positivos ao vivo nos canais 3 e 4 (lanterna, reflexo) antes de
+    deixar ligada de vez.
+- [ ] **HLC na câmera 1 (pendente, no local)**: compensação de luz forte no menu da câmera
+  (UTC pelo DVR); remotamente o DVR só expõe ganho.
+
+## Desempenho — rodada 3 (10/10/2026)
+
+- [x] **Portão de movimento** (`movimento.py`): cena parada não converte o quadro nem infere
+  (reaproveita as caixas; refresco a cada 2 s). Ao vivo: detector 13,3% → 5,5% de CPU, GPU
+  25% → ~0–3% (madrugada); gravações: pula 42–71% sem perder evento.
+  - [ ] Medir de dia, com movimento (o ganho esperado é menor).
+- [x] Painel: brotli pré-gerado no build (JS 281 → 77 KB na 1ª carga do celular) e canvas
+  opaco (`alpha: false`).
+- [ ] **Conversão de cor e redimensionamento na GPU** (OpenVINO PrePostProcessor com entrada
+  I420/NV12 + resize + pad): a conversão YUV→BGR custa 8,9 ms de CPU por detecção (medido),
+  mais o letterbox. Tirar da CPU é o maior ganho de CPU que sobrou no detector.
+- [ ] A/B de propriedades do OpenVINO na GPU via `ZELO_OV_CONFIG` (ex.:
+  `GPU_QUEUE_THROTTLE=LOW`, `PERFORMANCE_HINT=THROUGHPUT`): menos CPU do driver esperando
+  a GPU? Medir antes de adotar.
+
 ## Desempenho — rodada 2 (09/10/2026, medido)
 
 - Item 1 (stream de detecção mais leve): DVR **MHDX 1004-C** não serve 3º stream por RTSP

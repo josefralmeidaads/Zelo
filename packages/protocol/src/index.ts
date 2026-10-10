@@ -120,8 +120,12 @@ export interface GruposCanal {
  * Modo de detecção escolhido no painel.
  * "n"       = YOLO26n em todas as câmeras (menor custo; o modelo da noite sai da memória).
  * "hibrido" = 26n nas câmeras coloridas + modelo da noite (26s) só nas que estão em IR.
+ * "s"       = modelo da noite (26s) em todas as câmeras, dia e noite: vê pessoas pequenas
+ *             e distantes que o 26n perde (medido em 09/10); custa mais GPU, CPU igual.
+ * "auto"    = o detector escolhe entre os três pela folga da máquina (latência da
+ *             inferência, CPU, RAM livre), com histerese de minutos.
  */
-export type ModoModelo = "n" | "hibrido";
+export type ModoModelo = "n" | "hibrido" | "s" | "auto";
 
 /** Snapshot do estado ao conectar o painel. */
 export interface HelloMsg {

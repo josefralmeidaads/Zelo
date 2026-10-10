@@ -19,6 +19,7 @@ import time
 import cv2
 import numpy as np
 
+from .auto import Auto
 from .model import Detection, Model
 
 # Desvio médio da crominância (Cr/Cb) em relação ao neutro. Medido neste DVR:
@@ -48,12 +49,38 @@ class SobDemanda:
         self._modelo: Model | None = None
         self._em_ir: set[int] = set()
         self._livre_desde = time.monotonic()
-        # False = modo "YOLO26n" escolhido no painel: ninguém usa o modelo da noite.
+        # Modo efetivo: "n" = ninguém usa o modelo da noite; "hibrido" = só canais em
+        # IR; "s" = todos, dia e noite (sem medir a crominância). No "auto" do painel,
+        # quem escolhe o efetivo é o Auto, pela folga da máquina.
+        self.efetivo = "hibrido"
         self.ativo = True
+        self.sempre = False
+        self.auto: Auto | None = None
+        # Muda a cada troca de modo: o Seletor reavalia já, sem esperar _INTERVALO_S.
+        self.versao = 0
 
-    def define_ativo(self, ativo: bool) -> None:
+    def define_modo(self, modo: str) -> None:
+        if modo == "auto":
+            # Começa no híbrido (o padrão medido) e deixa a folga decidir.
+            self.auto = self.auto or Auto()
+            self._aplica(self.efetivo if self.efetivo in ("hibrido", "s") else "hibrido")
+        else:
+            self.auto = None
+            self._aplica(modo)
+
+    def ajusta(self, dia: str) -> None:
+        """Chamado a cada inferência no modo auto; só faz algo a cada tick do Auto."""
+        auto = self.auto
+        if auto is not None and (novo := auto.decide(self.efetivo, dia, self.nome)):
+            self._aplica(novo)
+
+    def _aplica(self, modo: str) -> None:
         with self._lock:
+            self.efetivo = modo
+            ativo = modo in ("hibrido", "s")
             self.ativo = ativo
+            self.sempre = modo == "s"
+            self.versao += 1
             if not ativo:
                 self._em_ir.clear()
                 self._livre_desde = time.monotonic()
@@ -98,6 +125,10 @@ class Seletor:
         self._noite = noite
         self._modelo_noite: Model | None = None
         self._proxima = 0.0
+        self._versao = -1
+        # Câmera em IR agora (pela crominância). Medido em todo modo: a heurística do
+        # farol usa, e no "26s sempre" o modelo não diz se é noite.
+        self.em_ir = False
 
     @property
     def device(self) -> str:
@@ -108,23 +139,45 @@ class Seletor:
         return (self._modelo_noite or self._dia).name
 
     def infer(self, frame: np.ndarray) -> list[Detection]:
-        if self._noite is not None and not self._noite.ativo:
-            self._modelo_noite = None  # solta a referência para o modelo sair da memória
-        elif self._noite is not None:
-            agora = time.monotonic()
-            if agora >= self._proxima:
-                self._proxima = agora + _INTERVALO_S
-                self._decide(_croma(frame))
-            m = self._modelo_noite
-            if m is not None:
-                return m.infer(frame)
-        return self._dia.infer(frame)
+        noite = self._noite
+        if noite is None or noite.auto is None:
+            return self._infer(frame)
+        # Modo auto: mede a latência real (com a disputa entre câmeras) para o Auto.
+        t = time.perf_counter()
+        dets = self._infer(frame)
+        ms = (time.perf_counter() - t) * 1000
+        auto = noite.auto
+        if auto is not None:
+            auto.registra(self.name, ms, any(d.cls == "PESSOA" for d in dets))
+        noite.ajusta(self._dia.name)
+        return dets
 
-    def _decide(self, croma: float) -> None:
+    def _infer(self, frame: np.ndarray) -> list[Detection]:
+        noite = self._noite
+        agora = time.monotonic()
+        mudou_modo = noite is not None and self._versao != noite.versao
+        if agora >= self._proxima or mudou_modo:
+            self._proxima = agora + _INTERVALO_S
+            croma = _croma(frame)  # microssegundos, a cada 5 s
+            if self.em_ir and croma > _VOLTA_DIA:
+                self.em_ir = False
+            elif not self.em_ir and croma < _ENTRA_NOITE:
+                self.em_ir = True
+            if noite is not None:
+                self._versao = noite.versao
+                if noite.ativo:
+                    # "26s sempre": modelo da noite em todo canal, IR ou não.
+                    self._decide(noite.sempre or self.em_ir)
+        if noite is not None and not noite.ativo:
+            self._modelo_noite = None  # solta a referência para o modelo sair da memória
+        m = self._modelo_noite
+        return (m or self._dia).infer(frame)
+
+    def _decide(self, quer_noite: bool) -> None:
         assert self._noite is not None
-        if self._modelo_noite is not None and croma > _VOLTA_DIA:
+        if self._modelo_noite is not None and not quer_noite:
             self._modelo_noite = None
             self._noite.sai(self._canal)
-        elif self._modelo_noite is None and croma < _ENTRA_NOITE:
+        elif self._modelo_noite is None and quer_noite:
             self._modelo_noite = self._noite.entra(self._canal)
         self._noite.manutencao()

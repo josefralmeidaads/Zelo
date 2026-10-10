@@ -8,7 +8,7 @@ interface Props {
   channel: number;
   view: ChannelView | undefined;
   detectando: boolean;
-  podeLigar: boolean; // false quando já há MAX_DETECCOES câmeras com detecção
+  vaiSair: number | undefined; // câmera que perde a detecção se esta ligar (teto atingido)
   maxDeteccoes: number;
   pessoas: boolean;
   veiculos: boolean;
@@ -28,7 +28,7 @@ export function SnapshotCard({
   channel,
   view,
   detectando,
-  podeLigar,
+  vaiSair,
   maxDeteccoes,
   pessoas,
   veiculos,
@@ -92,15 +92,14 @@ export function SnapshotCard({
         <label
           className="flex items-center gap-2"
           title={
-            !detectando && !podeLigar
-              ? `Máximo de ${maxDeteccoes} câmeras com detecção: desligue outra primeiro`
+            !detectando && vaiSair !== undefined
+              ? `Máximo de ${maxDeteccoes} câmeras com detecção: ligar aqui desliga a câmera ${vaiSair}`
               : "Detecção em segundo plano, mesmo com o painel fechado"
           }
         >
           <span className="font-medium">Detecção</span>
           <Switch
             checked={detectando}
-            disabled={!detectando && !podeLigar}
             onCheckedChange={onDetectar}
           />
         </label>

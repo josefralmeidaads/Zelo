@@ -64,11 +64,17 @@ const http = createServer((req, res) => {
     res.writeHead(404).end("painel não buildado: rode `pnpm build`");
     return;
   }
+  const tipo = MIME[extname(filePath)] ?? "application/octet-stream";
+  // .br gerado no build do painel: comprimido uma vez, servido pronto (sem CPU aqui).
+  const br = `${filePath}.br`;
+  const usaBr = /br/.test(String(req.headers["accept-encoding"] ?? "")) && existsSync(br);
   res.writeHead(200, {
-    "content-type": MIME[extname(filePath)] ?? "application/octet-stream",
+    "content-type": tipo,
     "cache-control": cacheControl(urlPath),
+    vary: "accept-encoding",
+    ...(usaBr ? { "content-encoding": "br" } : {}),
   });
-  createReadStream(filePath).pipe(res);
+  createReadStream(usaBr ? br : filePath).pipe(res);
 });
 
 // ── Estado salvo: câmeras com detecção, Pessoas/Veículos e modo do modelo ──
@@ -95,7 +101,14 @@ function validaDetectar(lista: unknown[]): number[] {
   const ok = lista.filter(
     (c): c is number => Number.isInteger(c) && (c as number) >= 1 && (c as number) <= config.channels,
   );
-  return [...new Set(ok)].sort((x, y) => x - y).slice(0, MAX_DETECCOES);
+  // Ordem = ordem em que a detecção foi ligada (a mais antiga primeiro): é ela que
+  // sai quando o cliente liga uma câmera além do teto.
+  return [...new Set(ok)].slice(0, MAX_DETECCOES);
+}
+
+// Sem modelo da noite no .env só existe o 26n.
+function modoValido(m: unknown): m is ModoModelo {
+  return m === "n" || ((m === "hibrido" || m === "s" || m === "auto") && Boolean(config.modelNoite));
 }
 
 function carregaEstado(): EstadoSalvo {
@@ -108,7 +121,7 @@ function carregaEstado(): EstadoSalvo {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
     return {
       detectar: Array.isArray(s.detectar) ? validaDetectar(s.detectar) : padrao.detectar,
-      modo: s.modo === "n" || (s.modo === "hibrido" && config.modelNoite) ? s.modo : padrao.modo,
+      modo: modoValido(s.modo) ? s.modo : padrao.modo,
       grupos: validaGrupos(s.grupos),
     };
   } catch {
@@ -288,7 +301,7 @@ wss.on("connection", (ws) => {
         break;
       }
       case "modo":
-        if (msg.modo === "n" || (msg.modo === "hibrido" && config.modelNoite)) {
+        if (modoValido(msg.modo)) {
           estado.modo = msg.modo;
           salvaEstado();
           detector.send({ type: "modo", modo: estado.modo });
@@ -297,12 +310,11 @@ wss.on("connection", (ws) => {
         }
         break;
       case "detectar": {
-        const atual = new Set(estado.detectar);
-        if (msg.enabled) atual.add(msg.channel);
-        else atual.delete(msg.channel);
-        const nova = validaDetectar([...atual]);
-        // Passou do teto (5ª câmera): recusa e devolve o estado para o painel se acertar.
-        if (msg.enabled && !nova.includes(msg.channel)) {
+        const sem = estado.detectar.filter((c) => c !== msg.channel);
+        // Ligar além do teto desliga a detecção ligada há mais tempo: continua no
+        // máximo MAX_DETECCOES (orçamento da GPU) sem o cliente ter de desligar outra antes.
+        const nova = validaDetectar(msg.enabled ? [...sem, msg.channel].slice(-MAX_DETECCOES) : sem);
+        if (nova.join() === estado.detectar.join()) {
           ws.send(JSON.stringify(msgEstado()));
           break;
         }

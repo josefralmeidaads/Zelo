@@ -79,6 +79,8 @@ class Config:
     # Threads de decode por stream em software; 0 = automático do FFmpeg. Medido (4
     # streams 720p30): 1 thread = detector -15% CPU e -178 MB de RAM contra o automático.
     decode_threads: int
+    movimento: bool  # portão de movimento (movimento.py)
+    farol: bool  # heurística do farol nos canais em IR (farol.py)
     # Falsos positivos fixos (placa, luminoso...) por canal. Ver camera._filtra.
     ignorar: dict[int, tuple[Caixa, ...]]
 
@@ -139,5 +141,7 @@ def load_config() -> Config:
         jpeg_quality=_int("ZELO_JPEG_QUALITY", 70),
         hwaccel=_hwaccel(),
         decode_threads=_int("ZELO_DECODE_THREADS", 1),
+        movimento=_int("ZELO_MOVIMENTO", 1) == 1,
+        farol=_int("ZELO_FAROL", 0) == 1,
         ignorar=_caixas_ignoradas(channels),
     )

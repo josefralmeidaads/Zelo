@@ -26,7 +26,7 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
         tipo = msg.get("type")
         if tipo == "modo":
             if noite is not None:
-                noite.define_ativo(msg.get("modo") == "hibrido")
+                noite.define_modo(str(msg.get("modo")))
         elif tipo == "detectar":
             escolhidos = [c for c in msg.get("channels", []) if c in canais][:MAX_DETECCOES]
             for ch, canal in canais.items():

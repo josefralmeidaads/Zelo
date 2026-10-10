@@ -71,7 +71,8 @@ export function App() {
     [state.channels],
   );
   const detectar = useMemo(() => new Set(state.detectar), [state.detectar]);
-  const podeLigar = detectar.size < state.maxDeteccoes;
+  // No teto, ligar mais uma desliga a que está ligada há mais tempo (o gateway decide).
+  const vaiSair = detectar.size >= state.maxDeteccoes ? state.detectar[0] : undefined;
 
   // Janela minimizada/oculta: não pede vídeo nenhum (o Edge congela a página e o
   // vídeo seria só custo de rede e CPU sem ninguém olhando).
@@ -179,6 +180,22 @@ export function App() {
                     ? "26n de dia; 26s só nas câmeras em infravermelho"
                     : "Defina ZELO_MODEL_NOITE no .env para habilitar",
                 },
+                {
+                  valor: "s",
+                  texto: "YOLO26s",
+                  desabilitado: !state.hibridoDisponivel,
+                  dica: state.hibridoDisponivel
+                    ? "26s em todas as câmeras, dia e noite: vê pessoas menores e mais longe (mais GPU)"
+                    : "Defina ZELO_MODEL_NOITE no .env para habilitar",
+                },
+                {
+                  valor: "auto",
+                  texto: "Auto",
+                  desabilitado: !state.hibridoDisponivel,
+                  dica: state.hibridoDisponivel
+                    ? "O sistema escolhe 26n, Híbrido ou 26s pela folga da máquina (GPU, CPU, RAM)"
+                    : "Defina ZELO_MODEL_NOITE no .env para habilitar",
+                },
               ]}
             />
           )}
@@ -225,7 +242,7 @@ export function App() {
               channel={ch}
               view={state.views.get(ch)}
               detectando={detectar.has(ch)}
-              podeLigar={podeLigar}
+              vaiSair={vaiSair}
               maxDeteccoes={state.maxDeteccoes}
               pessoas={get(ch).pessoas}
               veiculos={get(ch).veiculos}

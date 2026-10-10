@@ -37,7 +37,9 @@ export function desenha(
     canvas.width = w;
     canvas.height = h;
   }
-  const ctx = canvas.getContext("2d");
+  // alpha:false: o quadro cobre o canvas inteiro, então o navegador o compõe como opaco
+  // (sem mistura com o fundo a cada quadro ao vivo).
+  const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return;
   ctx.drawImage(img, 0, 0, w, h);
 
@@ -53,14 +55,15 @@ export function desenha(
     ctx.strokeStyle = color;
     ctx.strokeRect(x, y, b.w * w, b.h * h);
 
-    // rótulo grande com fundo para contraste
+    // rótulo grande com fundo para contraste; a confiança vem na mesma mensagem (custo zero)
+    const texto = `${b.cls} ${Math.round(b.conf * 100)}%`;
     const padX = fontSize * 0.3;
-    const tw = ctx.measureText(b.cls).width + padX * 2;
+    const tw = ctx.measureText(texto).width + padX * 2;
     const th = fontSize * 1.25;
     const ly = y - th < 0 ? y : y - th;
     ctx.fillStyle = color;
     ctx.fillRect(x, ly, tw, th);
     ctx.fillStyle = b.cls === "PESSOA" ? "#ffffff" : "#000000";
-    ctx.fillText(b.cls, x + padX, ly + th * 0.12);
+    ctx.fillText(texto, x + padX, ly + th * 0.12);
   }
 }

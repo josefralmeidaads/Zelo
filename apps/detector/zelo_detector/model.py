@@ -6,6 +6,7 @@ precisa ter sido exportado antes com `uv run zelo-export`.
 
 from __future__ import annotations
 
+import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,6 +69,18 @@ class Detection:
     h: float
 
 
+def _ov_config(core: ov.Core, device: str) -> dict[str, str]:
+    """ZELO_OV_CONFIG="CHAVE=valor;..." (ex.: GPU_QUEUE_THROTTLE=LOW) para A/B de
+    propriedades do OpenVINO sem mexer no código. Chave que o device não suporta é
+    ignorada (a mesma linha serve para GPU e CPU)."""
+    texto = os.environ.get("ZELO_OV_CONFIG", "").strip()
+    if not texto:
+        return {}
+    suportadas = set(core.get_property(device, "SUPPORTED_PROPERTIES"))
+    pares = (p.split("=", 1) for p in texto.split(";") if "=" in p)
+    return {k.strip(): v.strip() for k, v in pares if k.strip() in suportadas}
+
+
 class Model:
     def __init__(self, name: str, device: str) -> None:
         xml = MODELS_DIR / f"{name}_openvino_model" / f"{name}.xml"
@@ -98,7 +111,7 @@ class Model:
         ppp.input().preprocess().convert_element_type(ov.Type.f32).convert_color(
             ColorFormat.RGB
         ).scale(255.0)
-        self.compiled = core.compile_model(ppp.build(), chosen)
+        self.compiled = core.compile_model(ppp.build(), chosen, _ov_config(core, chosen))
         self.out = self.compiled.output(0)
         self._local = threading.local()
 

@@ -31,6 +31,8 @@ from av.codec.hwaccel import HWAccel
 
 from .config import Caixa, Config
 from .dianoite import Seletor
+from .farol import Farol
+from .movimento import Portao, mini_luma
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
 CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
@@ -157,6 +159,8 @@ class Canal:
         self._lock = threading.Lock()
         self._streams: dict[int, _Stream] = {}
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
+        self._portao = Portao() if cfg.movimento else None
+        self._farol = Farol() if cfg.farol else None
         self._emit_cad = _Cadencia(cfg.display_fps)
         # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
         # quando a câmera deixa de ser assistida.
@@ -226,13 +230,24 @@ class Canal:
 
         # detecção: só no stream de detecção e no ritmo de detect_fps
         if detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now):
-            t = time.time()
-            img = frame.to_ndarray(format="bgr24")
-            decode_ms = (time.time() - t) * 1000
-            t = time.time()
-            dets = self.model.infer(img)
-            st.boxes.infer_ms = (time.time() - t) * 1000
-            st.boxes.lista = _filtra(dets, st.toggles, self._ignorar)
+            mini = mini_luma(frame) if self._portao or self._farol else None
+            # Cena parada: mantém as caixas da última inferência e nem converte o quadro.
+            if self._portao is None or mini is None or self._portao.precisa_inferir(mini, now):
+                t = time.time()
+                img = frame.to_ndarray(format="bgr24")
+                decode_ms = (time.time() - t) * 1000
+                t = time.time()
+                dets = self.model.infer(img)
+                st.boxes.infer_ms = (time.time() - t) * 1000
+                lista = _filtra(dets, st.toggles, self._ignorar)
+                if self._farol is not None and mini is not None:
+                    lista += self._clarao(mini, lista)
+                st.boxes.lista = lista
+            else:
+                # Chave de Pessoas/Veículos desligada vale já, sem esperar a próxima inferência.
+                st.boxes.lista = [
+                    d for d in st.boxes.lista if getattr(st.toggles, CLASS_GROUP[d["cls"]])
+                ]
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):
@@ -241,6 +256,18 @@ class Canal:
                 img = frame.to_ndarray(format="bgr24")
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
+
+    def _clarao(self, mini: np.ndarray, lista: list[dict]) -> list[dict]:
+        """Carro que virou só farol no IR (farol.py); vazio fora do IR."""
+        assert self._farol is not None
+        if not self.model.em_ir:
+            self._farol.reinicia()
+            return []
+        procura = self.state.toggles.veiculos and not any(
+            d["cls"] in ("CARRO", "MOTO") for d in lista
+        )
+        d = self._farol.avalia(mini, procura)
+        return _filtra([d], self.state.toggles, self._ignorar) if d else []
 
     def _foto_final(self) -> None:
         """Emite o último quadro exibido como PNG (uma vez, ao fechar o ao vivo)."""
@@ -351,8 +378,10 @@ class _Stream(threading.Thread):
             except Exception as err:  # noqa: BLE001
                 _sem_hw.add(chave)
                 msg = cfg.mascara(str(err))[:100]
-                print(f"[detector] canal {chave[0]}: {cfg.hwaccel} falhou ({msg}); usando CPU",
-                      file=sys.stderr)
+                print(
+                    f"[detector] canal {chave[0]}: {cfg.hwaccel} falhou ({msg}); usando CPU",
+                    file=sys.stderr,
+                )
         return av.open(url, options=_RTSP_OPTS, timeout=8)
 
     def _ler(self) -> None:

@@ -117,7 +117,14 @@ uv run zelo-detector    # roda o detector standalone
   (MHDX 1004-C) mantido em 30 fps: 15 fps só deu −0,6 pt. Teste de 2 h sem vazamento.
   Noite real com híbrido: GPU 18% (+7), CPU igual. Quedas de stream vêm do relay do
   Tailscale (o site não aceita conexão direta).
-- Relatório completo: `docs/relatorio-2026-10-08.md`. Rollback: tags `backup/2026-10-08-*`.
+- **Rodada 3 (10/10, medida):** modos **26n · Híbrido · 26s · Auto** no painel (Auto =
+  `auto.py`, pela latência/CPU/RAM, híbrido é o piso no IR); **portão de movimento**
+  (`movimento.py`, `ZELO_MOVIMENTO=1`): cena parada não converte nem infere — detector
+  13,3% → 5,5% de CPU, GPU 25% → ~0–3% à noite, 0 eventos perdidos nas gravações;
+  **farol** experimental (`farol.py`, `ZELO_FAROL=1`, só IR); confiança no overlay; teto de
+  4 detecções em rodízio (a mais antiga sai); brotli no build do painel.
+- Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
+  `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
 
 Detalhes e passo a passo completo: `BRIEFING.md`.
