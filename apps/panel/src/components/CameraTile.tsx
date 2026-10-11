@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { type Camadas, desenha } from "@/lib/desenho";
 import type { ChannelView, QuadroAoVivo } from "@/lib/useZeloSocket";
+import { DecodificadorH264 } from "@/lib/video";
 
 const PHASE_LABEL: Record<string, string> = {
   conectando: "Conectando…",
@@ -34,6 +35,8 @@ interface Props {
   // "Isto não é pessoa": tocar numa caixa detectada passa a ignorá-la ali; tocar numa
   // caixa ignorada (cinza) volta a detectar. Só existe enquanto o modo está ligado.
   onIgnorar?: (acao: { caixa?: number[]; indice?: number }) => void;
+  // Ao vivo econômico: este aparelho não conseguiu decodificar o H.264 (volta ao JPEG).
+  onSemH264?: () => void;
 }
 
 /** Toque na tela -> ponto normalizado da imagem (o canvas usa object-contain). */
@@ -82,6 +85,7 @@ export function CameraTile({
   camadas,
   onPontos,
   onIgnorar,
+  onSemH264,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [temQuadro, setTemQuadro] = useState(false);
@@ -94,7 +98,9 @@ export function CameraTile({
   const camadasRef = useRef(camadas);
   camadasRef.current = camadas;
   // Último quadro (para redesenhar na hora ao marcar um ponto, sem esperar o próximo).
-  const ultimo = useRef<{ bmp: ImageBitmap; boxes: Box[] } | null>(null);
+  const ultimo = useRef<{ bmp: ImageBitmap | VideoFrame; boxes: Box[] } | null>(null);
+  const semH264 = useRef(onSemH264);
+  semH264.current = onSemH264;
 
   // Arraste de ponto em andamento: índice, se andou, onde começou e se o ponto acabou de nascer
   // (ponto novo não some ao soltar sem arrastar).
@@ -158,13 +164,32 @@ export function CameraTile({
       }
     };
 
+    // Ao vivo econômico: o pacote H.264 do DVR é decodificado aqui e o quadro pintado como
+    // os outros (mesmas caixas, mesmas zonas). Só existe quando chega pacote de vídeo.
+    let h264: DecodificadorH264 | null = null;
+    const pintaVideo = (quadro: VideoFrame, boxes: Box[]) => {
+      if (!vivo) return quadro.close();
+      if (canvasRef.current) desenha(canvasRef.current, quadro, boxes, camadasRef.current);
+      ultimo.current?.bmp.close();
+      ultimo.current = { bmp: quadro, boxes };
+      if (primeiro) {
+        primeiro = false;
+        setTemQuadro(true);
+        setDim([quadro.displayWidth, quadro.displayHeight]);
+      }
+    };
+
     const cancela = assinar(channel, (q) => {
-      if (ocupado) pendente = q;
+      if (q.header.type === "video") {
+        h264 ??= new DecodificadorH264(pintaVideo, () => semH264.current?.());
+        h264.pacote(q.header, q.jpeg);
+      } else if (ocupado) pendente = q;
       else void pinta(q);
     });
     return () => {
       vivo = false;
       cancela();
+      h264?.fecha();
       ultimo.current?.bmp.close();
       ultimo.current = null;
     };

@@ -1,0 +1,237 @@
+/**
+ * Ao vivo econômico: o H.264 do DVR decodificado aqui (WebCodecs) em vez do JPEG.
+ * Medido em 11/10: ~194 kbps por câmera contra ~1.980 em JPEG — é o que faz 4 ou 8 câmeras
+ * caberem numa rede móvel. No PC (rede local) continua o JPEG, como sempre foi.
+ *
+ * Escolha por aparelho (fica no aparelho): "auto" = econômico no celular, JPEG no PC.
+ */
+import type { Box } from "@zelo/protocol";
+
+export type ModoVideo = "auto" | "economico" | "normal";
+const CHAVE = "zelo.video";
+const CHAVE_FALHOU = "zelo.video.semH264";
+
+export function lerModoVideo(): ModoVideo {
+  try {
+    const v = localStorage.getItem(CHAVE);
+    return v === "economico" || v === "normal" ? v : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+export function salvarModoVideo(m: ModoVideo): void {
+  try {
+    localStorage.setItem(CHAVE, m);
+    // escolher de novo é pedir para tentar de novo
+    localStorage.removeItem(CHAVE_FALHOU);
+  } catch {
+    /* sem armazenamento: vale só nesta sessão */
+  }
+}
+
+/** Este aparelho já tentou o H.264 e não conseguiu mostrar (fica no JPEG até escolherem de novo). */
+export function h264Falhou(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_FALHOU) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function marcaH264Falhou(): void {
+  try {
+    localStorage.setItem(CHAVE_FALHOU, "1");
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+/** Celular ou tablet: tela de toque sem mouse (é onde a rede costuma ser a móvel). */
+export const ehCelular =
+  typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+
+/** O navegador decodifica o H.264 do DVR (High, 352×240)? Perguntado uma vez. */
+let suporte: Promise<boolean> | undefined;
+export function suportaH264(): Promise<boolean> {
+  suporte ??= (async () => {
+    try {
+      if (typeof VideoDecoder === "undefined" || typeof EncodedVideoChunk === "undefined") return false;
+      const r = await VideoDecoder.isConfigSupported({ codec: "avc1.640015", optimizeForLatency: true });
+      return r.supported === true;
+    } catch {
+      return false;
+    }
+  })();
+  return suporte;
+}
+
+/**
+ * O DVR manda o H.264 com códigos de início (formato "Annex B"), e a norma do WebCodecs
+ * aceita assim. Mas o caminho que todo navegador exercita (é o do MP4) é o outro: cada
+ * unidade com o tamanho na frente e SPS/PPS numa descrição à parte ("avcC"). Para não
+ * depender de como cada navegador trata o Annex B — o iPhone não pôde ser testado aqui —,
+ * o painel converte: é só reescrever 4 bytes por unidade.
+ */
+function unidades(d: Uint8Array): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  let ini = -1;
+  const n = d.length;
+  for (let i = 0; i + 2 < n; i++) {
+    if (d[i] !== 0 || d[i + 1] !== 0) continue;
+    const tres = d[i + 2] === 1;
+    if (!tres && !(d[i + 2] === 0 && d[i + 3] === 1)) continue;
+    if (ini >= 0) out.push(d.subarray(ini, i));
+    ini = i + (tres ? 3 : 4);
+    i = ini - 1;
+  }
+  if (ini >= 0 && ini < n) out.push(d.subarray(ini));
+  return out;
+}
+
+/** Pacote do DVR -> { quadro com tamanhos na frente, descrição avcC se trouxe SPS e PPS }. */
+export function paraAvcc(pacote: Uint8Array): { dados: Uint8Array; descricao?: Uint8Array; codec?: string } {
+  const nals = unidades(pacote);
+  let sps: Uint8Array | undefined;
+  let pps: Uint8Array | undefined;
+  let total = 0;
+  const corpo: Uint8Array[] = [];
+  for (const u of nals) {
+    const tipo = (u[0] ?? 0) & 0x1f;
+    if (tipo === 7) sps = u;
+    else if (tipo === 8) pps = u;
+    else if (tipo !== 9 && u.length) {
+      corpo.push(u);
+      total += 4 + u.length;
+    }
+  }
+  const dados = new Uint8Array(total);
+  const v = new DataView(dados.buffer);
+  let o = 0;
+  for (const u of corpo) {
+    v.setUint32(o, u.length);
+    dados.set(u, o + 4);
+    o += 4 + u.length;
+  }
+  if (!sps || !pps || sps.length < 4) return { dados };
+  const perfil = sps[1] ?? 0x64;
+  // Perfis High pedem o final com o formato de cor (4:2:0, 8 bits: o que o DVR manda).
+  const alto = perfil === 100 || perfil === 110 || perfil === 122 || perfil === 244;
+  const d = new Uint8Array(11 + sps.length + pps.length + (alto ? 4 : 0));
+  d.set([1, perfil, sps[2] ?? 0, sps[3] ?? 0, 0xff, 0xe1, sps.length >> 8, sps.length & 0xff]);
+  d.set(sps, 8);
+  let p = 8 + sps.length;
+  d.set([1, pps.length >> 8, pps.length & 0xff], p);
+  d.set(pps, p + 3);
+  p += 3 + pps.length;
+  if (alto) d.set([0xfd, 0xf8, 0xf8, 0], p);
+  const hex = (b: number) => b.toString(16).padStart(2, "0");
+  return { dados, descricao: d, codec: `avc1.${hex(perfil)}${hex(sps[2] ?? 0)}${hex(sps[3] ?? 0)}` };
+}
+
+const iguais = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * Decodificador de uma câmera. Recebe os pacotes na ordem em que chegam e entrega cada
+ * quadro pronto com as caixas que vieram no mesmo pacote. Começa (e recomeça, depois de
+ * qualquer buraco) num quadro-chave; se a fila de decodificação crescer (aba que ficou
+ * parada), larga tudo e espera o próximo quadro-chave: "último quadro vence".
+ */
+export class DecodificadorH264 {
+  #dec: VideoDecoder | null = null;
+  #config: VideoDecoderConfig | null = null;
+  #descricao: Uint8Array | null = null;
+  #pronto = false; // já passou por um quadro-chave desde a última (re)configuração
+  #seq = -1;
+  readonly #caixas = new Map<number, Box[]>();
+  #saiu = false;
+  #vigia: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    private readonly aoQuadro: (quadro: VideoFrame, boxes: Box[]) => void,
+    /** Não deu para decodificar neste aparelho: quem chama volta para o JPEG. */
+    private readonly aoFalhar: () => void,
+  ) {}
+
+  pacote(h: { seq: number; key: boolean; codec?: string; boxes: Box[] }, dados: Uint8Array): void {
+    const buraco = this.#seq >= 0 && h.seq !== this.#seq + 1;
+    this.#seq = h.seq;
+    if (buraco && !h.key) this.#pronto = false;
+    const { dados: quadro, descricao, codec } = paraAvcc(dados);
+    if (h.key) {
+      // Sem SPS/PPS neste quadro-chave e sem descrição anterior: espera o próximo.
+      if (descricao) {
+        if (!this.#abre(codec ?? h.codec ?? "avc1.640015", descricao)) return;
+      } else if (!this.#config) return;
+      this.#pronto = true;
+    }
+    const dec = this.#dec;
+    if (!this.#pronto || !dec) return;
+    if (dec.decodeQueueSize > 12) {
+      this.#pronto = false; // atrasou: volta no próximo quadro-chave
+      this.#reinicia();
+      return;
+    }
+    const ts = h.seq * 1000;
+    if (this.#caixas.size > 60) this.#caixas.clear();
+    this.#caixas.set(ts, h.boxes);
+    try {
+      dec.decode(new EncodedVideoChunk({ type: h.key ? "key" : "delta", timestamp: ts, data: quadro }));
+    } catch {
+      this.#falha();
+    }
+  }
+
+  fecha(): void {
+    clearTimeout(this.#vigia);
+    this.#vigia = undefined;
+    if (this.#dec && this.#dec.state !== "closed") this.#dec.close();
+    this.#dec = null;
+    this.#caixas.clear();
+  }
+
+  #abre(codec: string, descricao: Uint8Array): boolean {
+    if (this.#dec?.state === "configured" && this.#descricao && iguais(descricao, this.#descricao)) return true;
+    this.#descricao = descricao.slice();
+    this.#config = { codec, description: this.#descricao, optimizeForLatency: true };
+    try {
+      if (!this.#dec || this.#dec.state === "closed") {
+        this.#dec = new VideoDecoder({
+          output: (q) => {
+            this.#saiu = true;
+            const boxes = this.#caixas.get(q.timestamp) ?? [];
+            this.#caixas.delete(q.timestamp);
+            this.aoQuadro(q, boxes);
+          },
+          error: () => this.#falha(),
+        });
+      }
+      this.#dec.configure(this.#config);
+    } catch {
+      this.#falha();
+      return false;
+    }
+    // Chegou quadro-chave e em 5 s não saiu imagem nenhuma: este aparelho não decodifica.
+    if (!this.#saiu && !this.#vigia) {
+      this.#vigia = setTimeout(() => {
+        this.#vigia = undefined;
+        if (!this.#saiu) this.#falha();
+      }, 5000);
+    }
+    return true;
+  }
+
+  #reinicia(): void {
+    try {
+      this.#dec?.reset();
+      if (this.#config) this.#dec?.configure(this.#config);
+    } catch {
+      this.#falha();
+    }
+  }
+
+  #falha(): void {
+    this.fecha();
+    this.aoFalhar();
+  }
+}

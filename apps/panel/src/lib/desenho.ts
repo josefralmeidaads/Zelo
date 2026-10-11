@@ -71,12 +71,12 @@ export function useImagemNoCanvas(
 /** Pinta imagem + caixas. Exportada para o vivo, que desenha um ImageBitmap direto. */
 export function desenha(
   canvas: HTMLCanvasElement,
-  img: HTMLImageElement | ImageBitmap,
+  img: HTMLImageElement | ImageBitmap | VideoFrame,
   boxes: Box[],
   camadas?: Camadas,
 ) {
-  const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
-  const h = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
+  const w = img instanceof HTMLImageElement ? img.naturalWidth : "displayWidth" in img ? img.displayWidth : img.width;
+  const h = img instanceof HTMLImageElement ? img.naturalHeight : "displayHeight" in img ? img.displayHeight : img.height;
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;

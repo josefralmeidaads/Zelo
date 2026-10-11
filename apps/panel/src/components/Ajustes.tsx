@@ -1,5 +1,6 @@
 import type { DetectGroup, GruposCanal, ModoModelo } from "@zelo/protocol";
 import { Switch } from "@/components/ui/switch";
+import type { ModoVideo } from "@/lib/video";
 
 interface Props {
   cameras: number[];
@@ -17,7 +18,15 @@ interface Props {
   onDetectar: (ch: number, v: boolean) => void;
   onGrupo: (ch: number, g: DetectGroup, v: boolean) => void;
   onTodos: (g: DetectGroup, v: boolean) => void;
+  // Vídeo ao vivo neste aparelho (ausente = o gateway não oferece o econômico).
+  video?: { modo: ModoVideo; emUso: boolean; decodifica: boolean; onModo: (m: ModoVideo) => void };
 }
+
+const VIDEOS: { valor: ModoVideo; texto: string }[] = [
+  { valor: "auto", texto: "Automático" },
+  { valor: "economico", texto: "Econômico" },
+  { valor: "normal", texto: "Normal" },
+];
 
 const MODOS: { valor: ModoModelo; texto: string; dica: string }[] = [
   { valor: "auto", texto: "Auto", dica: "O sistema escolhe pela folga da máquina. Recomendado." },
@@ -46,6 +55,7 @@ export function Ajustes({
   onDetectar,
   onGrupo,
   onTodos,
+  video,
 }: Props) {
   const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
   const escolhido = MODOS.find((m) => m.valor === modo);
@@ -81,6 +91,42 @@ export function Ajustes({
           <p className="mt-2 text-xs text-muted-foreground">
             {escolhido?.dica}
             {ativos && ` Em uso agora: ${ativos}.`}
+          </p>
+        </section>
+      )}
+
+      {video && (
+        <section className="rounded-lg border p-3" aria-labelledby="aj-video">
+          <h2 id="aj-video" className="mb-2 font-semibold">
+            Vídeo ao vivo neste aparelho
+          </h2>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-label="Vídeo ao vivo">
+            {VIDEOS.map((v) => {
+              const ativo = video.modo === v.valor;
+              return (
+                <button
+                  key={v.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  onClick={() => !ativo && video.onModo(v.valor)}
+                  className={`min-h-11 rounded-md px-1 md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {v.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Econômico usa cerca de 10 vezes menos dados (bom para a rede móvel) e mostra o vídeo como a câmera
+            mandou. Automático: econômico no celular, normal no computador.{" "}
+            {video.emUso
+              ? "Em uso agora: econômico."
+              : video.decodifica
+                ? "Em uso agora: normal."
+                : "Este aparelho não mostrou o vídeo econômico: fica no normal."}
           </p>
         </section>
       )}

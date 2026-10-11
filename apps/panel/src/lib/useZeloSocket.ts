@@ -9,9 +9,9 @@ import {
   type ChannelStats,
   type ClientMsg,
   decodeFrameBin,
-  type FrameHeader,
   type GruposCanal,
   type ModoModelo,
+  type QuadroHeader,
   type ServerMsg,
   type SnapshotMsg,
 } from "@zelo/protocol";
@@ -37,6 +37,7 @@ export interface ZeloState {
   maxDeteccoes: number;
   grupos: Record<number, GruposCanal>; // Pessoas/Veículos por câmera (do gateway)
   alarmeDisponivel: boolean;
+  h264Disponivel: boolean; // o gateway pode mandar o ao vivo em H.264 (econômico)
   nomes: Record<number, string>; // nome de cada câmera (do .env, via gateway)
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
   agenda: AgendaMsg | null; // agenda do alarme (do gateway)
@@ -50,14 +51,16 @@ export interface ZeloState {
 
 /** Quadro ao vivo entregue direto a quem desenha, sem passar pelo estado do React. */
 export interface QuadroAoVivo {
-  header: FrameHeader;
-  jpeg: Uint8Array;
+  header: QuadroHeader;
+  jpeg: Uint8Array; // JPEG do quadro, ou o pacote H.264 quando header.type é "video"
 }
 type Ouvinte = (q: QuadroAoVivo) => void;
 
 const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 // Legenda (fps, inf, decode...) não precisa de 12 atualizações por segundo.
 const STATS_MS = 500;
+// Confirmação de recebimento do vídeo (o gateway mede o atraso da rede com ela).
+const RECEBI_MS = 100;
 
 /**
  * Conexão única com o gateway. Mensagens de texto (fotos, fases, estado) vão para
@@ -78,6 +81,7 @@ export function useZeloSocket() {
     grupos: {},
     nomes: {},
     alarmeDisponivel: false,
+    h264Disponivel: false,
     alarme: null,
     agenda: null,
     avisos: null,
@@ -95,16 +99,37 @@ export function useZeloSocket() {
     let closed = false;
     let retry: ReturnType<typeof setTimeout>;
 
+    // Confirma ao gateway quantos quadros chegaram: já, se a última confirmação tem mais de
+    // RECEBI_MS; senão uma vez só, daqui a pouco. Sem vídeo chegando, nenhum timer.
+    let recebidos = 0;
+    let confirmados = 0;
+    let confirmadoEm = 0;
+    let confirmaDepois: ReturnType<typeof setTimeout> | undefined;
+    const confirma = () => {
+      confirmaDepois = undefined;
+      const ws = wsRef.current;
+      if (ws?.readyState !== WebSocket.OPEN || recebidos === confirmados) return;
+      confirmados = recebidos;
+      confirmadoEm = performance.now();
+      ws.send(`{"type":"recebi","n":${recebidos}}`);
+    };
+
     const quadro = (buf: ArrayBuffer) => {
       const q = decodeFrameBin(buf);
       const ch = q.header.channel;
-      for (const cb of ouvintes.current.get(ch) ?? []) cb(q);
       const agora = performance.now();
-      if (agora - (statsEm.current.get(ch) ?? 0) < STATS_MS) return;
+      recebidos++;
+      // As primeiras confirmações saem na hora: é com elas que o gateway mede a rede logo ao
+      // abrir o vídeo (em rede local, em milissegundos).
+      if (recebidos <= 16 || agora - confirmadoEm >= RECEBI_MS) confirma();
+      else confirmaDepois ??= setTimeout(confirma, RECEBI_MS);
+      for (const cb of ouvintes.current.get(ch) ?? []) cb(q);
+      const stats = q.header.stats; // no H.264 só vem nos quadros-chave
+      if (!stats || agora - (statsEm.current.get(ch) ?? 0) < STATS_MS) return;
       statsEm.current.set(ch, agora);
       setState((s) => {
         const views = new Map(s.views);
-        views.set(ch, { ...views.get(ch), phase: "streaming", stats: q.header.stats });
+        views.set(ch, { ...views.get(ch), phase: "streaming", stats });
         return { ...s, views };
       });
     };
@@ -113,6 +138,7 @@ export function useZeloSocket() {
       const ws = new WebSocket(WS_URL);
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
+      recebidos = confirmados = 0; // a contagem é por conexão
 
       ws.onopen = () => setState((s) => ({ ...s, connected: true }));
       ws.onclose = () => {
@@ -145,6 +171,7 @@ export function useZeloSocket() {
                 maxDeteccoes: msg.maxDeteccoes,
                 grupos: msg.grupos,
                 alarmeDisponivel: msg.alarme,
+                h264Disponivel: msg.h264 === true,
                 nomes: msg.nomes ?? {},
               };
             case "modo":
@@ -213,6 +240,7 @@ export function useZeloSocket() {
       navigator.serviceWorker?.removeEventListener("message", doSw);
       closed = true;
       clearTimeout(retry);
+      clearTimeout(confirmaDepois);
       wsRef.current?.close();
     };
   }, []);

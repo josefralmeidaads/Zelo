@@ -2,7 +2,7 @@
 // em vídeo/fotos (vêm pelo /ws). Objetivo: abrir rápido no celular e ser instalável.
 //  - /assets/* (nome com hash, nunca muda): cache primeiro, depois rede.
 //  - página e manifest: rede primeiro (versão nova sempre), cache só se offline.
-const CACHE = "zelo-v4";
+const CACHE = "zelo-v5";
 const CASCO = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

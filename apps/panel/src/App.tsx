@@ -21,6 +21,7 @@ import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
 import { destravaSom } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
+import { ehCelular, h264Falhou, lerModoVideo, marcaH264Falhou, type ModoVideo, salvarModoVideo, suportaH264 } from "@/lib/video";
 
 /**
  * Seções do painel. No celular ficam numa barra embaixo, ao alcance do polegar; no PC, no
@@ -107,6 +108,21 @@ export function App() {
   // Modo "isto não é pessoa" (na tela de uma câmera): tocar numa caixa passa a ignorá-la.
   const [ignorando, setIgnorando] = useState(false);
   const [visivel, setVisivel] = useState(!document.hidden);
+  // Ao vivo econômico (H.264 do DVR, ~10× menos dados): no celular por padrão; no PC, JPEG.
+  const [modoVideo, setModoVideo] = useState<ModoVideo>(lerModoVideo);
+  const [decodifica, setDecodifica] = useState(false);
+  const [semH264, setSemH264] = useState(h264Falhou);
+  useEffect(() => void suportaH264().then(setDecodifica), []);
+  const economico =
+    state.h264Disponivel &&
+    decodifica &&
+    !semH264 &&
+    (modoVideo === "economico" || (modoVideo === "auto" && ehCelular));
+  const trocaModoVideo = (m: ModoVideo) => {
+    salvarModoVideo(m);
+    setModoVideo(m);
+    setSemH264(false);
+  };
   const zonaSalva = (ch: number, tipo: TipoZona) => state.zonas[ch]?.[tipo] ?? [];
   const editaZona = (ch: number, tipo: TipoZona) => setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
 
@@ -142,8 +158,8 @@ export function App() {
     if (!state.connected) return;
     const vendo = visivel && aba === "cameras";
     const lista = !vendo ? [] : vista === "camera" ? [camSel] : vista === "todas" ? channels : [];
-    send({ type: "assistir", channels: lista });
-  }, [state.connected, visivel, aba, vista, camSel, channels, send]);
+    send({ type: "assistir", channels: lista, h264: economico, confirma: true });
+  }, [state.connected, visivel, aba, vista, camSel, channels, economico, send]);
 
   // Alarme: com o painel visível o gateway acompanha a central e manda o estado sozinho
   // (armaram no teclado do local: aparece aqui sem tocar em nada). Oculto, avisa que saiu
@@ -217,6 +233,10 @@ export function App() {
       denso={!sozinha && denso}
       compacto={sozinha ? false : "celular"}
       assinar={assinarQuadros}
+      onSemH264={() => {
+        marcaH264Falhou(); // este aparelho fica no JPEG até escolherem de novo em Ajustes
+        setSemH264(true);
+      }}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
       onAbrir={sozinha ? undefined : () => abrir(ch)}
       camadas={{
@@ -571,6 +591,11 @@ export function App() {
               onDetectar={setDetectar}
               onGrupo={setChannel}
               onTodos={(group, enabled) => send({ type: "toggle", group, enabled })}
+              video={
+                state.h264Disponivel
+                  ? { modo: modoVideo, emUso: economico, decodifica: decodifica && !semH264, onModo: trocaModoVideo }
+                  : undefined
+              }
             />
           </main>
         )}
