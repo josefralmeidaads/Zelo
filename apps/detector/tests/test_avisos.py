@@ -18,10 +18,11 @@ ZONA = [(0.0, 0.6), (0.35, 0.6), (0.35, 1.0), (0.0, 1.0)]
 P_ZONA = P | {"x": 0.1}
 
 
-def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0):
-    """seq: [(caixas ou função do quadro, segundos)]. Devolve os eventos."""
+def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0, ligado_ha=2.0):
+    """seq: [(caixas ou função do quadro, segundos)]. Devolve os eventos.
+    ligado_ha: há quanto tempo a câmera está ligada (0 = a cena começa na partida)."""
     a, t, evs = AvisosCamera(1), t0, []
-    a.define(set(grupos), zonas or {}, t0)
+    a.define(set(grupos), zonas or {}, t0 - ligado_ha)
     for caixas, dur in seq:
         for k in range(round(dur / 0.2)):
             t += 0.2
@@ -128,10 +129,10 @@ def test_saida_traz_a_melhor_foto_da_visita():
 
 
 def test_teto():
-    # pessoas novas (posições diferentes) a cada 4 s (fora da rajada), dentro da janela de 10 min
+    # pessoas novas, andando, a cada 4 s (fora da rajada), dentro da janela de 10 min
     seq = []
     for k in range(MAX_AVISOS + 10):
-        seq += [([P | {"x": (k % 3) * 0.3, "w": 0.04, "h": 0.1}], 1), ([], 3)]
+        seq += [(andando(P | {"y": 0.05 + (k % 3) * 0.3, "w": 0.04, "h": 0.1}), 1), ([], 3)]
     assert fases(roda(seq)).count("entrou") == MAX_AVISOS
 
 
@@ -187,6 +188,67 @@ def test_fila_pelo_mesmo_caminho_cada_pessoa_e_nova():
 
     evs = roda([(fila, 130)])
     assert fases(evs).count("entrou") == 30
+
+
+TELHA = {"cls": "PESSOA", "x": 0.69, "y": 0.0, "w": 0.105, "h": 0.325, "conf": 0.44}
+
+
+def pisca(caixa, ligado=1.0, desligado=12.0, tremor=0.004):
+    """Falso parado: aparece `ligado` s, some `desligado` s, com a caixa tremendo um pouco."""
+    ciclo = round((ligado + desligado) / 0.2)
+
+    def f(k):
+        if k % ciclo >= round(ligado / 0.2):
+            return []
+        d = tremor if k % 2 else -tremor
+        return [caixa | {"x": caixa["x"] + d, "h": caixa["h"] + d}]
+
+    return f
+
+
+def test_falso_parado_que_pisca_avisa_uma_vez_so():
+    # a telha do canal 4: some mais que os 8 s da trilha e volta no mesmo lugar, por 20 min
+    evs = roda([(pisca(TELHA | {"conf": 0.7}), 1200)])
+    assert fases(evs).count("entrou") == 1
+
+
+def test_parado_fraco_e_curto_nao_avisa():
+    # 44% por 1 s (5 inferências) de cada vez: nunca chega a ser avisado
+    assert roda([(pisca(TELHA), 1200)]) == []
+
+
+def test_parado_fraco_que_fica_avisa_depois_de_um_tempo():
+    evs = roda([([TELHA], 10)])  # gente de verdade parada ao longe: avisa, ~1,6 s depois
+    assert fases(evs) == ["entrou"]
+    assert 1.4 <= evs[0]["ts"] / 1000 - 1000 <= 1.8
+
+
+def test_fraco_que_anda_avisa_na_hora():
+    evs = roda([(andando(P | {"conf": 0.4}), 5)])
+    assert fases(evs) == ["entrou"] and evs[0]["ts"] / 1000 - 1000 <= 0.61
+
+
+def test_gente_nova_no_lugar_do_parado_avisa_quando_anda():
+    # depois do falso parado avisado e sumido, alguém aparece ali e sai andando
+    sai = lambda k: [TELHA | {"conf": 0.7, "x": 0.69 - 0.02 * min(k, 15)}]  # noqa: E731
+    evs = roda([([TELHA | {"conf": 0.7}], 2), ([], 60), (sai, 5)])
+    assert fases(evs).count("entrou") == 2
+
+
+def test_parado_ja_na_cena_quando_o_detector_sobe_avisa():
+    # reinício não pode calar quem já está lá: gente parada ao fundo no canal 4 à noite
+    assert fases(roda([([P], 60)], ligado_ha=0)) == ["entrou"]
+
+
+def test_zona_falso_parado_que_pisca_alerta_uma_vez_so():
+    parado = P_ZONA | {"conf": 0.5}
+    evs = roda([(pisca(parado, 2.0, 70.0), 1200)], grupos=(), zonas={"invasao": ZONA})
+    assert fases(evs) == ["invasao"]
+
+
+def test_zona_continua_imediata_mesmo_parado_e_fraco():
+    evs = roda([([P_ZONA | {"conf": 0.36}], 5)], grupos=(), zonas={"invasao": ZONA})
+    assert fases(evs) == ["invasao"] and evs[0]["ts"] / 1000 - 1000 <= 0.41
 
 
 def test_zona_e_aviso_juntos():

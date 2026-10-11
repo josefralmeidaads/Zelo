@@ -31,7 +31,11 @@ _DESCE_S = 30.0
 # Folga: todos juntos por _SOBE_S fazem subir um degrau.
 _LAT_FOLGA_MS = 60.0
 _CPU_FOLGA = 60.0
-_RAM_FOLGA_MB = 1200.0
+# RAM livre para subir. Era 1200: nesta máquina (8 GB, ~1 GB livre com o painel aberto) o
+# Auto nunca saía do híbrido e de dia ficava no 26n, que vê a telha do canal 4 como pessoa
+# (0,75) e perde gente meio escondida. Subir para o 26s custa +59 MB (medido em 10/10) e a
+# descida é abaixo de 600: 850 deixa 250 MB de histerese.
+_RAM_FOLGA_MB = 850.0
 _SOBE_S = 120.0
 _ESPERA_APOS_DESCER_S = 600.0
 _PESSOA_TRAVA_S = 30.0

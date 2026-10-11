@@ -57,6 +57,19 @@ PARADO_S = 60.0
 RAJADA_S = {"pessoas": 3.0, "veiculos": 5.0}
 NA_ZONA = 2  # inferências seguidas com os pés na zona (~0,4 s)
 REARMA_S = 60.0
+# Pessoa que não anda. Falso positivo fixo (telha do canal 4 de dia: o 26n dá 0,35–0,75 no
+# mesmo lugar, piscando) virava trilha nova a cada volta e avisava de novo: 15 avisos em 20 min
+# em 11/10. Nas gravações, quem anda sai 2% do quadro da origem em 0,2–0,4 s (rua) e o tremor
+# de uma caixa parada fica em ~1%. Então:
+# - pessoa nova avisa na hora se andou ou se a confiança é alta; parada e fraca espera
+#   PARADA_VISTAS inferências (os falsos parados curtos das gravações têm 2–7);
+# - parada já avisada que some e volta no mesmo lugar é a mesma trilha por FANTASMA_S (como o
+#   veículo estacionado): não avisa nem alerta zona de novo. Se sair andando, é visita nova.
+ANDOU_P = 0.02
+PARADA_VISTAS = 8  # ~1,6 s a 5 inferências/s
+CONF_CERTA = 0.6
+FANTASMA_S = 1800.0
+_FANTASMA_IOU = 0.5
 
 
 def _iou(a: dict, b: dict) -> float:
@@ -73,6 +86,10 @@ def _centro(d: dict) -> tuple[float, float]:
 def _nota(t: _Trilha, c: dict, agora: float) -> float:
     """Quanto a caixa parece ser a continuação da trilha (0 = não é)."""
     a = t.caixa
+    if t.fantasma(agora):
+        # Parada guardada há muito tempo: só volta para ela a caixa que cai no mesmo lugar.
+        iou = _iou(a, c)
+        return 1.0 + iou if iou >= _FANTASMA_IOU else 0.0
     dt = min(agora - t.ultimo, 2.0)
     dx, dy = t.vel[0] * dt, t.vel[1] * dt  # quanto a trilha deve ter andado desde a última vista
     # Sobreposição com a caixa **prevista**, não com a última vista (como no SORT). Com a última
@@ -116,19 +133,23 @@ class _Trilha:
         "andou",
         "aviso",
         "caixa",
+        "certa",
+        "espera",
         "estacionado",
         "hits",
         "limiar",
         "na_zona",
         "origem",
         "primeiro",
+        "revivida",
         "saiu_zona",
         "ultimo",
         "vel",
+        "vistas",
         "zona_alerta",
     )
 
-    def __init__(self, caixa: dict, agora: float, aquecendo: bool) -> None:
+    def __init__(self, caixa: dict, agora: float, aquecendo: bool, espera: float = 8.0) -> None:
         self.caixa, self.primeiro, self.ultimo = caixa, agora, agora
         self.origem = _centro(caixa)
         self.vel = (0.0, 0.0)  # deslocamento do centro por segundo (para prever onde está)
@@ -136,10 +157,17 @@ class _Trilha:
         self.estacionado = False
         self.limiar = ANDOU_AQUECE if aquecendo else ANDOU
         self.hits = 1  # inferências em que foi vista (até 3)
+        self.vistas = 1  # inferências em que foi vista (sem teto)
+        self.certa = caixa["conf"] >= CONF_CERTA
+        self.espera = espera  # sumiço normal do grupo; além disso a trilha é "fantasma"
+        self.revivida = False  # voltou depois de sumir mais que o normal (parada que pisca)
         self.aviso: str | None = None  # id do aviso que a incluiu
         self.na_zona: dict[str, int] = {}  # zona -> inferências seguidas com os pés nela
         self.zona_alerta: dict[str, float] = {}  # zona -> quando alertou
         self.saiu_zona: set[str] = set()  # saiu da zona depois do alerta (pode alertar de novo)
+
+    def fantasma(self, agora: float) -> bool:
+        return agora - self.ultimo > self.espera
 
 
 class Rastreio:
@@ -147,7 +175,7 @@ class Rastreio:
 
     def __init__(self, grupo: str, agora: float) -> None:
         self.grupo = grupo
-        self._inicio = agora
+        self.inicio = agora
         self.trilhas: list[_Trilha] = []
 
     def atualiza(self, caixas: list[dict], agora: float) -> list[_Trilha]:
@@ -175,14 +203,17 @@ class Rastreio:
                 continue
             usadas.add(ti)
             dono[ci] = self.trilhas[ti]
-        aquecendo = agora - self._inicio < AQUECE_S
+        aquecendo = agora - self.inicio < AQUECE_S
         vistas = []
         for ci, c in enumerate(caixas):
             t = dono.get(ci)
             if t is None:
-                t = _Trilha(c, agora, aquecendo)
+                t = _Trilha(c, agora, aquecendo, _PERDE_S[self.grupo])
                 self.trilhas.append(t)
             else:
+                if t.fantasma(agora):
+                    # parada que piscou: continua a mesma, medindo o andar a partir daqui
+                    t.revivida, t.origem, t.vel = True, _centro(c), (0.0, 0.0)
                 dt = max(agora - t.ultimo, 1e-3)
                 (ax, ay), (nx, ny) = _centro(t.caixa), _centro(c)
                 # média móvel da velocidade: um tranco da caixa não estraga a previsão
@@ -192,6 +223,18 @@ class Rastreio:
                 )
                 t.caixa, t.ultimo = c, agora
                 t.hits = min(3, t.hits + 1)
+                t.vistas += 1
+                t.certa = t.certa or c["conf"] >= CONF_CERTA
+                if self.grupo == "pessoas" and not t.andou:
+                    cx, cy = _centro(c)
+                    if abs(cx - t.origem[0]) + abs(cy - t.origem[1]) >= ANDOU_P:
+                        t.andou = True
+                        if t.revivida:
+                            # a "parada" saiu andando: é gente nova no lugar, avisa e alerta
+                            t.aviso = None
+                            t.na_zona.clear()
+                            t.zona_alerta.clear()
+                            t.saiu_zona.clear()
                 if self.grupo == "veiculos" and not t.andou and not t.estacionado:
                     cx, cy = _centro(c)
                     if abs(cx - t.origem[0]) + abs(cy - t.origem[1]) >= t.limiar:
@@ -199,23 +242,26 @@ class Rastreio:
                     elif agora - t.primeiro >= QUIETO_S:
                         t.estacionado = True  # ficou quieto: daqui em diante não chega
             vistas.append(t)
-        perde = _PERDE_S[self.grupo]
-        self.trilhas = [
-            t
-            for t in self.trilhas
-            if agora - t.ultimo <= (_PERDE_PARADO_S if self._parado(t, agora) else perde)
-        ]
+        self.trilhas = [t for t in self.trilhas if agora - t.ultimo <= self._guarda(t, agora)]
         return vistas
 
     def _parado(self, t: _Trilha, agora: float) -> bool:
         return self.grupo == "veiculos" and (t.estacionado or agora - t.primeiro >= PARADO_S)
+
+    def _guarda(self, t: _Trilha, agora: float) -> float:
+        """Por quanto tempo a trilha sobrevive sem ser vista."""
+        if self._parado(t, agora):
+            return _PERDE_PARADO_S
+        if self.grupo == "pessoas" and not t.andou and (t.aviso is not None or t.zona_alerta):
+            return FANTASMA_S  # pessoa parada já avisada: se voltar no mesmo lugar, é a mesma
+        return _PERDE_S[self.grupo]
 
     def confirmada(self, t: _Trilha, agora: float) -> bool:
         if t.hits < 2:
             return False
         if self.grupo == "veiculos":
             return t.andou and not t.estacionado and agora - t.primeiro < PARADO_S
-        return True
+        return t.andou or t.certa or t.vistas >= PARADA_VISTAS
 
 
 def _recorte(img: np.ndarray, caixas: list[dict], margem: float, minimo: float) -> np.ndarray:
@@ -357,7 +403,7 @@ class AvisosCamera:
         contagem: dict[str, int] = {}
         for t in novas:
             contagem[t.caixa["cls"]] = contagem.get(t.caixa["cls"], 0) + 1
-        foto = _jpeg(_recorte(img, [t.caixa for t in novas], 0.35, 1 / 3))
+        foto = self._foto(g, img, [t.caixa for t in novas])
         # As caixas vão junto só para o log do gateway: aviso falso num ponto fixo (telhado,
         # prateleira) vira ZELO_IGNORAR_<canal> copiando daqui, sem caçar a caixa ao vivo.
         caixas = [[t.caixa[k] for k in ("x", "y", "w", "h")] for t in novas]
@@ -371,6 +417,14 @@ class AvisosCamera:
             caixas=caixas,
             jpeg=foto,
         )
+
+    @staticmethod
+    def _foto(g: str, img: np.ndarray, caixas: list[dict]) -> str:
+        """Foto do aviso. Pessoa: de perto e nítida (recorte justo, ampliado e realçado, como a
+        da zona); veículo: com o entorno, que é o que diz de onde ele vem."""
+        if g == "pessoas":
+            return _jpeg_perto(_recorte(img, caixas, 0.25, 0.0))
+        return _jpeg(_recorte(img, caixas, 0.35, 1 / 3))
 
     def _zonas(self, vistas: list[_Trilha], agora: float, img: np.ndarray | None) -> list[dict]:
         eventos = []
@@ -411,11 +465,7 @@ class AvisosCamera:
                 fim = max(t.ultimo for t in trilhas)
                 melhor = self._melhor.pop(visita, None)
                 # Só manda foto nova se a melhor não for a do próprio aviso (instante inicial).
-                foto = (
-                    _jpeg(_recorte(melhor[1], melhor[2], 0.35, 1 / 3))
-                    if melhor and melhor[3] > inicio
-                    else ""
-                )
+                foto = self._foto(g, melhor[1], melhor[2]) if melhor and melhor[3] > inicio else ""
                 eventos.append(
                     self._evento(
                         "visita",
