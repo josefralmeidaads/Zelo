@@ -15,10 +15,11 @@ import {
   type ClientMsg,
   encodeFrameBin,
   type HelloMsg,
-  MAX_DETECCOES,
   type AgendaItem,
   type AvisosMsg,
   type GruposAviso,
+  PERFIL_PADRAO,
+  type PerfilAvisos,
   type Ponto,
   type TipoZona,
   type ZonaEventoMsg,
@@ -118,6 +119,8 @@ interface EstadoSalvo {
   avisos: Record<number, GruposAviso>; // o que cada câmera avisa no celular (alarme armado)
   zonas: Record<number, ZonasCamera>; // zonas de invasão/campainha desenhadas por câmera
   zonasDesligadas: Record<number, TipoZona[]>; // desenhadas mas desligadas (não alertam)
+  perfil: PerfilAvisos; // quantidade de avisos de pessoa/veículo
+  ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
 }
 
 function validaGrupos(g: unknown): Record<number, GruposCanal> {
@@ -136,7 +139,7 @@ function validaDetectar(lista: unknown[]): number[] {
   );
   // Ordem = ordem em que a detecção foi ligada (a mais antiga primeiro): é ela que
   // sai quando o cliente liga uma câmera além do teto.
-  return [...new Set(ok)].slice(0, MAX_DETECCOES);
+  return [...new Set(ok)].slice(0, config.maxDeteccoes);
 }
 
 function validaAvisos(v: unknown): Record<number, GruposAviso> {
@@ -192,6 +195,36 @@ function validaZonas(v: unknown): Record<number, ZonasCamera> {
   return out;
 }
 
+function validaPerfil(v: unknown): PerfilAvisos {
+  const p = (v && typeof v === "object" ? v : {}) as Partial<PerfilAvisos>;
+  const intervalo = Number(p.intervalo);
+  return {
+    intervalo: intervalo >= 0 && intervalo <= 600 ? Math.round(intervalo) : PERFIL_PADRAO.intervalo,
+    saida: p.saida === "som" || p.saida === "nenhuma" ? p.saida : "silenciosa",
+  };
+}
+
+const MAX_IGNORADAS = 12; // por câmera; cada uma custa uma comparação por caixa detectada
+
+function validaCaixa(c: unknown): number[] | null {
+  if (!Array.isArray(c) || c.length !== 4) return null;
+  const [x, y, w, h] = c.map(Number);
+  if (!(x >= 0 && y >= 0 && w > 0.005 && h > 0.005 && x + w <= 1.001 && y + h <= 1.001)) return null;
+  return [x, y, w, h].map((n) => Math.round(n * 1e4) / 1e4);
+}
+
+function validaIgnorar(v: unknown): Record<number, number[][]> {
+  const out: Record<number, number[][]> = {};
+  if (typeof v !== "object" || v === null) return out;
+  for (const [k, lista] of Object.entries(v)) {
+    const ch = Number(k);
+    if (!Number.isInteger(ch) || ch < 1 || ch > config.channels || !Array.isArray(lista)) continue;
+    const caixas = lista.map(validaCaixa).filter((c): c is number[] => c !== null).slice(0, MAX_IGNORADAS);
+    if (caixas.length) out[ch] = caixas;
+  }
+  return out;
+}
+
 const TIPOS_ZONA = ["invasao", "campainha"] as const;
 
 /** Só vale desligar zona que existe: apagar a zona apaga a marca junto. */
@@ -221,6 +254,8 @@ function carregaEstado(): EstadoSalvo {
     avisos: {},
     zonas: {},
     zonasDesligadas: {},
+    perfil: { ...PERFIL_PADRAO },
+    ignorar: {},
   };
   try {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
@@ -232,6 +267,8 @@ function carregaEstado(): EstadoSalvo {
       avisos: validaAvisos(s.avisos),
       zonas: validaZonas(s.zonas),
       zonasDesligadas: validaDesligadas(s.zonasDesligadas, validaZonas(s.zonas)),
+      perfil: validaPerfil(s.perfil),
+      ignorar: validaIgnorar(s.ignorar),
     };
   } catch {
     return padrao;
@@ -294,7 +331,7 @@ const hello = (): HelloMsg => ({
   modo: estado.modo,
   hibridoDisponivel: Boolean(config.modelNoite),
   detectar: estado.detectar,
-  maxDeteccoes: MAX_DETECCOES,
+  maxDeteccoes: config.maxDeteccoes,
   grupos: estado.grupos,
   alarme: alarme !== undefined,
   nomes: config.nomes,
@@ -369,6 +406,7 @@ const avisos = new Avisos(
   (ch) => estado.avisos[ch]?.sempre === true,
   logHora,
   (ch) => estado.avisos[ch]?.zonas !== false,
+  () => estado.perfil.saida,
 );
 // Zonas: o detector só recebe as ligadas (zona desligada não custa nem um teste de ponto);
 // os painéis recebem todas, com as desligadas marcadas, para desenhar e religar.
@@ -428,7 +466,21 @@ const msgAvisos = (): AvisosMsg => ({
   cameras: estado.avisos,
   chave: push.chavePublica,
   aparelhos: push.aparelhos,
+  perfil: estado.perfil,
 });
+const mandaAvisar = () =>
+  detector.send({ type: "avisar", canais: estado.avisos, intervalo: estado.perfil.intervalo });
+const msgIgnorar = () => ({ type: "ignorar" as const, cameras: estado.ignorar });
+
+// Dica do detector: apareceu alguém numa câmera que pode avisar. Abre a conexão com o serviço
+// de push (e relê a central, se o aviso depender do alarme) enquanto a trilha se confirma:
+// quando o aviso chega, o caminho já está pronto. Só roda com aparelho inscrito.
+function aquece(ch: number): void {
+  if (!push.aparelhos) return;
+  push.aquece();
+  const g = estado.avisos[ch];
+  if (alarme && (g?.pessoas || g?.veiculos) && !g.sempre) void alarme.atualizar(60_000);
+}
 
 // Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
 // ele abre/fecha os streams de vídeo de acordo.
@@ -475,6 +527,10 @@ detector.on("message", (msg: ServerMsg) => {
     alertaZona(msg);
     return;
   }
+  if (msg.type === "aquece") {
+    aquece(msg.channel);
+    return;
+  }
   if (msg.type === "visita") {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
     return;
@@ -494,7 +550,8 @@ detector.on("message", (msg: ServerMsg) => {
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "detectar", channels: estado.detectar });
-  detector.send({ type: "avisar", canais: estado.avisos });
+  mandaAvisar();
+  detector.send({ type: "ignorar", canais: estado.ignorar });
   detector.send({ type: "zonas", canais: zonasAtivas() });
   for (const [ch, g] of Object.entries(estado.grupos)) {
     detector.send({ type: "toggle", group: "pessoas", enabled: g.pessoas, channel: Number(ch) });
@@ -513,6 +570,7 @@ wss.on("connection", (ws) => {
   if (agenda) ws.send(JSON.stringify(agenda.msg()));
   ws.send(JSON.stringify(msgAvisos()));
   ws.send(JSON.stringify(msgZonas()));
+  ws.send(JSON.stringify(msgIgnorar()));
 
   ws.on("message", (raw) => {
     let msg: ClientMsg;
@@ -547,7 +605,7 @@ wss.on("connection", (ws) => {
         const sem = estado.detectar.filter((c) => c !== msg.channel);
         // Ligar além do teto desliga a detecção ligada há mais tempo: continua no
         // máximo MAX_DETECCOES (orçamento da GPU) sem o cliente ter de desligar outra antes.
-        const nova = validaDetectar(msg.enabled ? [...sem, msg.channel].slice(-MAX_DETECCOES) : sem);
+        const nova = validaDetectar(msg.enabled ? [...sem, msg.channel].slice(-config.maxDeteccoes) : sem);
         if (nova.join() === estado.detectar.join()) {
           ws.send(JSON.stringify(msgEstado()));
           break;
@@ -573,9 +631,32 @@ wss.on("connection", (ws) => {
       case "avisosCameras":
         estado.avisos = validaAvisos(msg.cameras);
         salvaEstado();
-        detector.send({ type: "avisar", canais: estado.avisos });
+        mandaAvisar();
         broadcast(msgAvisos());
         break;
+      case "avisosPerfil":
+        estado.perfil = validaPerfil(msg.perfil);
+        salvaEstado();
+        mandaAvisar();
+        broadcast(msgAvisos());
+        logHora(`[painel] avisos: 1 a cada ${estado.perfil.intervalo} s, saída ${estado.perfil.saida}`);
+        break;
+      case "ignorarCaixa": {
+        const ch = msg.channel;
+        if (!Number.isInteger(ch) || ch < 1 || ch > config.channels) break;
+        const lista = [...(estado.ignorar[ch] ?? [])];
+        const nova = msg.caixa === undefined ? null : validaCaixa(msg.caixa);
+        if (nova && lista.length < MAX_IGNORADAS) lista.push(nova);
+        else if (Number.isInteger(msg.indice)) lista.splice(msg.indice as number, 1);
+        else break;
+        if (lista.length) estado.ignorar[ch] = lista;
+        else delete estado.ignorar[ch];
+        salvaEstado();
+        detector.send({ type: "ignorar", canais: estado.ignorar });
+        broadcast(msgIgnorar());
+        logHora(`[painel] câmera ${ch}: ${lista.length} caixa(s) ignorada(s) pela tela`);
+        break;
+      }
       case "zonaSalvar": {
         const ch = msg.channel;
         if (!Number.isInteger(ch) || ch < 1 || ch > config.channels) break;

@@ -1,3 +1,4 @@
+import { MAX_DETECCOES } from "@zelo/protocol";
 import { config as loadEnv } from "dotenv";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -50,6 +51,9 @@ export const config = {
   modelNoite: process.env.ZELO_MODEL_NOITE?.trim() || undefined,
   device: process.env.ZELO_DEVICE ?? "AUTO",
   detectFps: num(process.env.ZELO_DETECT_FPS, 5),
+  // Câmeras com detecção ao mesmo tempo. Padrão 4 (orçamento medido da GPU). Subir só com
+  // medida: ZELO_MAX_DETECCOES=8 foi medido em 11/10 (ver docs/relatorio-2026-10-11.md).
+  maxDeteccoes: Math.min(16, Math.max(1, Math.round(num(process.env.ZELO_MAX_DETECCOES, MAX_DETECCOES)))),
   fonte: process.env.ZELO_VIDEO_FONTE ?? "principal",
   // Central de alarme (Intelbras pelo Cloud). Sem os dois, o Zelo segue sem alarme.
   alarme: { mac: process.env.ALARME_MAC, senha: process.env.ALARME_SENHA },

@@ -94,6 +94,34 @@ test("zonas desligadas nos avisos da câmera: painel alerta, celular não; o tes
   assert.match(String(enviados[1].titulo), /TESTE DE INVASÃO — Canal 3/);
 });
 
+test("perfil: saída silenciosa, com som ou nenhuma", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const enviados: Record<string, unknown>[] = [];
+  const push = { aparelhos: 1, envia: async (p: Record<string, unknown>) => void enviados.push(p) };
+  let saida: "silenciosa" | "som" | "nenhuma" = "silenciosa";
+  const av = new Avisos(
+    push as never, mkdtempSync(join(tmpdir(), "zelo-ev-")), (ch) => `Canal ${ch}`,
+    async () => true, () => false, () => {}, () => true, () => saida,
+  );
+  const visita = (n: number, fase: "entrou" | "saiu") => ({
+    type: "visita" as const, channel: 1, grupo: "pessoas" as const, fase,
+    visita: `1-p-179166000000${n}`, ts: 1791660000000 + n, contagem: { PESSOA: 1 }, duracaoS: 42,
+  });
+  for (const [n, modo] of [[1, "silenciosa"], [2, "som"], [3, "nenhuma"]] as const) {
+    saida = modo;
+    await av.recebe(visita(n, "entrou"));
+    await av.recebe(visita(n, "saiu"));
+  }
+  const saidas = enviados.filter((p) => String(p.corpo).includes("ficou"));
+  assert.equal(enviados.length, 5); // 3 entradas + 2 saídas (a "nenhuma" não manda)
+  assert.deepEqual(saidas.map((p) => p.silencioso), [true, false]);
+  assert.match(String(saidas[0].corpo), /ficou 42 s/);
+  assert.deepEqual(saidas.map((p) => p.titulo), ["Pessoa em Canal 1", "Pessoa saiu de Canal 1"]);
+});
+
 test("zona de teste: mesmo push (som e vibração do tipo), texto e alerta marcados como teste", async () => {
   const { Avisos } = await import("../src/avisos.ts");
   const { mkdtempSync } = await import("node:fs");

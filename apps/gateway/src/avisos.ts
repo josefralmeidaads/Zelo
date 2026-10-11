@@ -42,7 +42,7 @@ function duracao(s: number): string {
 
 export class Avisos {
   // visita -> título/corpo já avisados (para a saída trocar a mesma notificação)
-  #avisadas = new Map<string, { titulo: string; corpo: string }>();
+  #avisadas = new Map<string, { titulo: string; corpo: string; saiu: string }>();
   // Fotos guardadas, da mais velha à mais nova. Lida do disco uma vez; depois só a lista em
   // memória (listar a pasta a cada foto custava ~3 ms por aviso, medido).
   #fotos: string[] | null = null;
@@ -58,6 +58,8 @@ export class Avisos {
     private readonly log: (m: string) => void,
     // Zonas desta câmera avisam no celular (escolha do painel). O teste do botão avisa sempre.
     private readonly zonaAvisa: (ch: number) => boolean = () => true,
+    // Perfil: o que fazer quando a visita acaba (troca silenciosa, aviso com som ou nada).
+    private readonly saida: () => "silenciosa" | "som" | "nenhuma" = () => "silenciosa",
   ) {}
 
   async recebe(m: VisitaMsg): Promise<void> {
@@ -68,7 +70,9 @@ export class Avisos {
       if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
       const titulo = `${m.grupo === "pessoas" ? "Pessoa" : "Veículo"} em ${this.nome(m.channel)}`;
       const corpo = `${resumo(m.contagem, m.grupo)} · ${hora(m.ts)}`;
-      this.#avisadas.set(m.visita, { titulo, corpo });
+      // título do aviso de saída quando ele vem com som ("Pessoa saiu de Canal 1")
+      const saiu = `${m.grupo === "pessoas" ? "Pessoa saiu" : "Veículo saiu"} de ${this.nome(m.channel)}`;
+      this.#avisadas.set(m.visita, { titulo, corpo, saiu });
       if (this.#avisadas.size > 100) this.#avisadas.delete(this.#avisadas.keys().next().value as string);
       // A caixa no log: se o aviso for falso num ponto fixo, é ela que vai no ZELO_IGNORAR.
       const onde = (m.caixas ?? []).map((c) => c.join(",")).join(";");
@@ -83,14 +87,17 @@ export class Avisos {
     } else {
       const antes = this.#avisadas.get(m.visita);
       if (!antes) return; // a entrada não foi avisada (alarme desarmado): saída também não
+      this.#avisadas.delete(m.visita);
+      const modo = this.saida();
+      if (modo === "nenhuma") return;
       // Melhor foto da visita (objeto maior/mais perto) substitui a do instante do aviso;
       // o ?v=2 fura o cache do aparelho, que já tinha baixado a primeira.
       if (m.jpeg) this.#guardaFoto(m.visita, m.jpeg);
       await this.push.envia({
-        titulo: antes.titulo,
+        titulo: modo === "som" ? antes.saiu : antes.titulo,
         corpo: `${antes.corpo} · ficou ${duracao(m.duracaoS ?? 0)}`,
         tag: m.visita,
-        silencioso: true, // troca a notificação sem apitar de novo
+        silencioso: modo !== "som", // troca a notificação sem apitar de novo (padrão)
         imagem: `/eventos/${m.visita}.jpg${m.jpeg ? "?v=2" : ""}`,
         url: `/?vista=camera&cam=${m.channel}&evento=${m.visita}`,
       });

@@ -206,6 +206,22 @@ export interface GruposAviso {
 }
 
 /**
+ * Quantos avisos de pessoa/veículo chegam (vale para todas as câmeras; as zonas não entram:
+ * campainha e invasão são sempre na hora).
+ * intervalo: segundos mínimos entre dois avisos da mesma câmera e grupo. 0 = todos (cada
+ *   pessoa ou veículo novo avisa). Quem chega dentro do intervalo entra no aviso que está
+ *   aberto; se ficar na câmera, avisa quando o intervalo acabar.
+ * saida: o que acontece quando a visita acaba — a notificação é trocada em silêncio por
+ *   "ficou X" com a melhor foto ("silenciosa"), avisa de novo com som ("som") ou nada.
+ */
+export interface PerfilAvisos {
+  intervalo: number;
+  saida: "silenciosa" | "som" | "nenhuma";
+}
+
+export const PERFIL_PADRAO: PerfilAvisos = { intervalo: 0, saida: "silenciosa" };
+
+/**
  * Avisos no celular (Web Push): por câmera, de pessoas e/ou veículos, **só com o alarme
  * ARMADO**. Gateway → painéis; o painel inscreve o aparelho com `chave` (VAPID).
  */
@@ -214,6 +230,39 @@ export interface AvisosMsg {
   cameras: Record<number, GruposAviso>; // só câmeras com algum grupo ligado
   chave: string; // applicationServerKey (VAPID, base64url)
   aparelhos: number; // aparelhos inscritos
+  perfil?: PerfilAvisos; // ausente (gateway antigo) = PERFIL_PADRAO
+}
+
+/** Painel → gateway: troca o perfil de quantidade de avisos. */
+export interface AvisosPerfilMsg {
+  type: "avisosPerfil";
+  perfil: PerfilAvisos;
+}
+
+/**
+ * Detector → gateway: apareceu alguém numa câmera que pode avisar. Não vai aos painéis:
+ * serve para o gateway abrir a conexão com o serviço de push antes de o aviso ficar pronto.
+ */
+export interface AqueceMsg {
+  type: "aquece";
+  channel: number;
+}
+
+/**
+ * "Isto não é pessoa": caixas [x, y, w, h] (0–1) que cada câmera ignora, marcadas pela
+ * tela. Somam-se às do `.env` (ZELO_IGNORAR_<canal>). Gateway → painéis.
+ */
+export interface IgnorarMsg {
+  type: "ignorar";
+  cameras: Record<number, number[][]>;
+}
+
+/** Painel → gateway: passa a ignorar esta caixa (caixa) ou tira uma da lista (indice). */
+export interface IgnorarCaixaMsg {
+  type: "ignorarCaixa";
+  channel: number;
+  caixa?: number[];
+  indice?: number;
 }
 
 /** Painel → gateway: o que cada câmera avisa (lista inteira). */
@@ -317,6 +366,8 @@ export type ServerMsg =
   | AgendaMsg
   | AvisosMsg
   | VisitaMsg
+  | AqueceMsg
+  | IgnorarMsg
   | ZonasMsg
   | ZonaEventoMsg
   | AlertaMsg;
@@ -367,6 +418,8 @@ export type ClientMsg =
   | AgendaMsg
   | AvisosCamerasMsg
   | AvisoAparelhoMsg
+  | AvisosPerfilMsg
+  | IgnorarCaixaMsg
   | ZonaSalvarMsg
   | ZonaLigarMsg
   | ZonaTestarMsg;
