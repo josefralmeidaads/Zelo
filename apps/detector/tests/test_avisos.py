@@ -18,15 +18,17 @@ ZONA = [(0.0, 0.6), (0.35, 0.6), (0.35, 1.0), (0.0, 1.0)]
 P_ZONA = P | {"x": 0.1}
 
 
-def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0, ligado_ha=2.0):
+def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0, ligado_ha=2.0, intervalo=None, dicas=False):
     """seq: [(caixas ou função do quadro, segundos)]. Devolve os eventos.
-    ligado_ha: há quanto tempo a câmera está ligada (0 = a cena começa na partida)."""
+    ligado_ha: há quanto tempo a câmera está ligada (0 = a cena começa na partida).
+    dicas: inclui os eventos "aquece" (dica para o gateway abrir a conexão do push)."""
     a, t, evs = AvisosCamera(1), t0, []
-    a.define(set(grupos), zonas or {}, t0 - ligado_ha)
+    a.define(set(grupos), zonas or {}, t0 - ligado_ha, intervalo)
     for caixas, dur in seq:
         for k in range(round(dur / 0.2)):
             t += 0.2
-            evs += a.atualiza(caixas(k) if callable(caixas) else caixas, t, IMG)
+            novos = a.atualiza(caixas(k) if callable(caixas) else caixas, t, IMG)
+            evs += [e for e in novos if dicas or e["type"] != "aquece"]
     return evs
 
 
@@ -249,6 +251,56 @@ def test_zona_falso_parado_que_pisca_alerta_uma_vez_so():
 def test_zona_continua_imediata_mesmo_parado_e_fraco():
     evs = roda([([P_ZONA | {"conf": 0.36}], 5)], grupos=(), zonas={"invasao": ZONA})
     assert fases(evs) == ["invasao"] and evs[0]["ts"] / 1000 - 1000 <= 0.41
+
+
+def test_dica_aquece_sai_antes_do_aviso_e_no_maximo_uma_a_cada_20s():
+    evs = roda([([], 1), (andando(P), 4), ([], 10), (andando(P2), 4)], dicas=True)
+    tipos = [e["type"] for e in evs if e.get("fase") != "saiu"]
+    assert tipos == ["aquece", "visita", "visita"]  # 2ª pessoa 14 s depois: sem dica nova
+    # câmera que não avisa nem tem zona não manda dica (nem acompanha nada)
+    assert roda([(andando(P), 4)], grupos=(), dicas=True) == []
+    # zona sozinha também aquece: o alerta dela é o mais urgente
+    z = roda([(andando(P_ZONA), 2)], grupos=(), zonas={"invasao": ZONA}, dicas=True)
+    assert [e["type"] for e in z] == ["aquece", "zona"]
+
+
+def _fila(espaco, n):
+    """n pessoas, uma a cada `espaco` s, atravessando o quadro em 8 s (cada uma numa altura)."""
+
+    def f(k):
+        t = k * 0.2
+        return [
+            P | {"x": 0.05 + 0.1 * (t - espaco * i), "y": 0.05 + 0.3 * (i % 3), "w": 0.05, "h": 0.25}
+            for i in range(n)
+            if 0 <= t - espaco * i <= 8
+        ]
+
+    return f
+
+
+def test_intervalo_do_perfil_limita_os_avisos_da_camera():
+    # 12 pessoas, uma a cada 10 s (2 min): "todos" avisa as 12; 30 s, 4; 2 min, só a 1ª
+    todos = fases(roda([(_fila(10, 12), 130)])).count("entrou")
+    trinta = fases(roda([(_fila(10, 12), 130)], intervalo=30)).count("entrou")
+    dois_min = fases(roda([(_fila(10, 12), 130)], intervalo=120)).count("entrou")
+    assert (todos, trinta, dois_min) == (12, 4, 1)
+
+
+def test_intervalo_quem_fica_avisa_quando_o_intervalo_acaba():
+    # A passa e sai; B chega 40 s depois (dentro dos 120 s) e FICA: avisa aos 120 s de A
+    seq = [(andando(P), 5), ([], 35), ([P2], 120)]
+    evs = [e for e in roda(seq, intervalo=120) if e.get("fase") == "entrou"]
+    assert len(evs) == 2 and 119_000 <= evs[1]["ts"] - evs[0]["ts"] <= 121_000
+    # e quem chega e vai embora dentro do intervalo não avisa
+    curto = [(andando(P), 5), ([], 35), (andando(P2), 5), ([], 100)]
+    assert fases(roda(curto, intervalo=120)).count("entrou") == 1
+
+
+def test_intervalo_nao_atrasa_a_zona():
+    seq = [(andando(P), 5), ([], 5), ([P_ZONA], 3)]
+    evs = roda(seq, zonas={"invasao": ZONA}, intervalo=120)
+    zona = [e for e in evs if e["type"] == "zona"]
+    assert len(zona) == 1 and zona[0]["ts"] / 1000 - 1010 <= 0.41
 
 
 def test_zona_e_aviso_juntos():

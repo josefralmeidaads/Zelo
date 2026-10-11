@@ -57,6 +57,10 @@ PARADO_S = 60.0
 RAJADA_S = {"pessoas": 3.0, "veiculos": 5.0}
 NA_ZONA = 2  # inferências seguidas com os pés na zona (~0,4 s)
 REARMA_S = 60.0
+# Dica "aquece": apareceu alguém numa câmera que pode avisar. O gateway abre a conexão com o
+# serviço de push enquanto a trilha se confirma (abrir custa ~380 ms na Apple, medido). No
+# máximo uma dica por câmera a cada AQUECE_PUSH_S.
+AQUECE_PUSH_S = 20.0
 # Pessoa que não anda. Falso positivo fixo (telha do canal 4 de dia: o 26n dá 0,35–0,75 no
 # mesmo lugar, piscando) virava trilha nova a cada volta e avisava de novo: 15 avisos em 20 min
 # em 11/10. Nas gravações, quem anda sai 2% do quadro da origem em 0,2–0,4 s (rua) e o tremor
@@ -177,6 +181,7 @@ class Rastreio:
         self.grupo = grupo
         self.inicio = agora
         self.trilhas: list[_Trilha] = []
+        self.criou = False  # nasceu trilha nesta chamada (quem lê zera)
 
     def atualiza(self, caixas: list[dict], agora: float) -> list[_Trilha]:
         """Associa as caixas às trilhas (única, pela melhor nota); devolve as vistas.
@@ -210,6 +215,7 @@ class Rastreio:
             if t is None:
                 t = _Trilha(c, agora, aquecendo, _PERDE_S[self.grupo])
                 self.trilhas.append(t)
+                self.criou = True
             else:
                 if t.fantasma(agora):
                     # parada que piscou: continua a mesma, medindo o andar a partir daqui
@@ -335,14 +341,24 @@ class AvisosCamera:
         # referência do quadro (o decodificador entrega um novo a cada inferência).
         self._melhor: dict[str, tuple[float, np.ndarray, list[dict], float]] = {}
         self._zona_ultima: dict[str, float] = {}  # zona -> último alerta
+        # Intervalo mínimo entre avisos da mesma câmera e grupo (perfil escolhido no painel);
+        # 0 = só a rajada de sempre (RAJADA_S).
+        self.intervalo = 0.0
+        self._aqueceu = -1e9
 
     @property
     def ativo(self) -> bool:
         return bool(self.grupos or self.zonas)
 
     def define(
-        self, grupos: set[str], zonas: dict[str, list[tuple[float, float]]], agora: float
+        self,
+        grupos: set[str],
+        zonas: dict[str, list[tuple[float, float]]],
+        agora: float,
+        intervalo: float | None = None,
     ) -> None:
+        if intervalo is not None:
+            self.intervalo = max(0.0, float(intervalo))
         self.grupos = set(grupos)
         self.zonas = {k: v for k, v in zonas.items() if len(v) >= 3}
         precisa = self.grupos | ({"pessoas"} if self.zonas else set())
@@ -355,6 +371,11 @@ class AvisosCamera:
         eventos: list[dict] = []
         for g, r in self._rastreio.items():
             vistas = r.atualiza([d for d in lista if d["cls"] in GRUPOS[g]], agora)
+            if r.criou:
+                r.criou = False
+                if agora - self._aqueceu >= AQUECE_PUSH_S:
+                    self._aqueceu = agora
+                    eventos.append({"type": "aquece", "channel": self._canal})
             if g == "pessoas" and self.zonas:
                 eventos.extend(self._zonas(vistas, agora, img))
             if g in self.grupos:
@@ -391,6 +412,16 @@ class AvisosCamera:
             for t in novas:
                 t.aviso = ultimo or "rajada"
             if ultimo:
+                self._abertos[ultimo][2].extend(novas)
+            return None
+        if fila and agora - fila[-1] < self.intervalo:
+            # Perfil com intervalo mínimo: quem chega enquanto a visita anterior ainda está
+            # na câmera entra nela (a saída espera por todos). Sem visita aberta, fica para
+            # depois: se ainda estiver na câmera quando o intervalo acabar, avisa então.
+            ultimo = next((v for v, (gg, _, _) in reversed(self._abertos.items()) if gg == g), None)
+            if ultimo:
+                for t in novas:
+                    t.aviso = ultimo
                 self._abertos[ultimo][2].extend(novas)
             return None
         visita = f"{self._canal}-{_LETRA[g]}-{int(agora * 1000)}"

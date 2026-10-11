@@ -114,9 +114,10 @@ class Config:
     # ZELO_ANDANDO="4,…": câmeras onde pessoa fraca (0,15–0,35) que persiste e anda vira caixa
     # (estabiliza.Andando). Precisa da histerese.
     andando: frozenset[int]
-    # ZELO_ARQUIVO_<câmera>=<gravação>: só para teste de carga. A câmera lê o arquivo em
-    # laço, no ritmo do vídeo, no lugar do DVR (detecção e ao vivo). Vazio em produção.
-    arquivos: dict[int, str]
+    # ZELO_ARQUIVO_<câmera>=<gravação>[|<gravação pequena>]: só para teste de carga. A câmera
+    # lê o arquivo em laço, no ritmo do vídeo, no lugar do DVR. O segundo arquivo faz as vezes
+    # do substream (ao vivo); sem ele o ao vivo usa o mesmo 720p, bem mais caro que o real.
+    arquivos: dict[int, tuple[str, str]]
 
     @property
     def display_sub(self) -> int:
@@ -190,7 +191,7 @@ def load_config() -> Config:
         zoom_ir=_canais("ZELO_ZOOM_IR"),
         andando=_canais("ZELO_ANDANDO"),
         arquivos={
-            ch: v
+            ch: (v.split("|")[0].strip(), v.split("|")[-1].strip())
             for ch in range(1, channels + 1)
             if (v := os.environ.get(f"ZELO_ARQUIVO_{ch}", "").strip())
         },

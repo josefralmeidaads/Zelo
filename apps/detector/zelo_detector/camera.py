@@ -166,7 +166,9 @@ class Canal:
         self.channel = channel
         self.model = model
         self.state = state
-        self._ignorar = cfg.ignorar.get(channel, ())
+        # Falsos fixos a ignorar: os do .env (ZELO_IGNORAR_<canal>) mais os marcados pela tela.
+        self._ignorar_env = cfg.ignorar.get(channel, ())
+        self._ignorar = self._ignorar_env
         self._lock = threading.Lock()
         self._streams: dict[int, _Stream] = {}
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
@@ -305,9 +307,13 @@ class Canal:
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
 
-    def define_avisar(self, grupos: set[str]) -> None:
+    def define_avisar(self, grupos: set[str], intervalo: float | None = None) -> None:
         self._grupos_aviso = grupos
-        self._avisos.define(grupos, self._zonas, time.time())
+        self._avisos.define(grupos, self._zonas, time.time(), intervalo)
+
+    def define_ignorar(self, caixas: list[Caixa]) -> None:
+        """Caixas marcadas no painel ("isto não é pessoa"); a troca da tupla é atômica."""
+        self._ignorar = self._ignorar_env + tuple(caixas)
 
     def define_zonas(self, zonas: dict[str, list[tuple[float, float]]]) -> None:
         self._zonas = zonas
@@ -515,7 +521,7 @@ class _Stream(threading.Thread):
         cfg = self.canal.cfg
         arquivo = cfg.arquivos.get(self.canal.channel)
         if arquivo:
-            self._ler_arquivo(arquivo)
+            self._ler_arquivo(arquivo[0] if self.sub == cfg.detect_sub else arquivo[1])
             return
         self.canal.phase(self.sub, "conectando")
         container = self._abrir(cfg.rtsp_url(self.canal.channel, self.sub))

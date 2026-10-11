@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 
@@ -13,7 +14,11 @@ from .model import MODELS_DIR
 
 # Espelha MAX_DETECCOES do @zelo/protocol: orçamento da GPU = 4 câmeras × 5 det/s.
 # O gateway já limita; aqui é a segunda trava, para nunca passar do teto.
-MAX_DETECCOES = 4
+# ZELO_MAX_DETECCOES muda o teto nos dois (ex.: 8 câmeras; só com medida).
+try:
+    MAX_DETECCOES = min(16, max(1, int(os.environ.get("ZELO_MAX_DETECCOES", "") or 4)))
+except ValueError:
+    MAX_DETECCOES = 4
 
 
 def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
@@ -37,9 +42,24 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
             # quem decide se notifica (alarme armado) é o gateway.
             # {"canais": {"1": {"pessoas": true, "veiculos": false}, ...}}
             marcadas = msg.get("canais", {})
+            intervalo = msg.get("intervalo")  # s entre avisos da mesma câmera e grupo (perfil)
             for ch, canal in canais.items():
                 g = marcadas.get(str(ch), {})
-                canal.define_avisar({k for k in ("pessoas", "veiculos") if g.get(k)})
+                canal.define_avisar(
+                    {k for k in ("pessoas", "veiculos") if g.get(k)},
+                    float(intervalo) if isinstance(intervalo, (int, float)) else None,
+                )
+        elif tipo == "ignorar":
+            # Falsos fixos marcados pela tela: {"canais": {"4": [[x, y, w, h], ...]}}
+            todas = msg.get("canais", {})
+            for ch, canal in canais.items():
+                canal.define_ignorar(
+                    [
+                        (float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+                        for c in todas.get(str(ch), [])
+                        if isinstance(c, list) and len(c) == 4
+                    ]
+                )
         elif tipo == "zonas":
             # {"canais": {"4": {"invasao": [[x, y], ...], "campainha": [...]}}}
             todas = msg.get("canais", {})
