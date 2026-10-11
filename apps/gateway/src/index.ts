@@ -19,6 +19,11 @@ import {
   type AgendaItem,
   type AvisosMsg,
   type GruposAviso,
+  type Ponto,
+  type TipoZona,
+  type ZonaEventoMsg,
+  type ZonasCamera,
+  type ZonasMsg,
   type GruposCanal,
   type ModoModelo,
   type ServerMsg,
@@ -68,7 +73,8 @@ const http = createServer((req, res) => {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" });
+    // no-cache: a foto do aviso é trocada pela melhor da visita quando o objeto sai
+    res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-cache" });
     createReadStream(arq).pipe(res);
     return;
   }
@@ -107,6 +113,8 @@ interface EstadoSalvo {
   grupos: Record<number, GruposCanal>;
   agenda: AgendaItem[];
   avisos: Record<number, GruposAviso>; // o que cada câmera avisa no celular (alarme armado)
+  zonas: Record<number, ZonasCamera>; // zonas de invasão/campainha desenhadas por câmera
+  zonasDesligadas: Record<number, TipoZona[]>; // desenhadas mas desligadas (não alertam)
 }
 
 function validaGrupos(g: unknown): Record<number, GruposCanal> {
@@ -147,6 +155,49 @@ function validaAvisos(v: unknown): Record<number, GruposAviso> {
   return out;
 }
 
+function validaPontos(v: unknown): Ponto[] | null {
+  if (!Array.isArray(v) || v.length < 3 || v.length > 24) return null;
+  const pts: Ponto[] = [];
+  for (const p of v) {
+    if (!Array.isArray(p) || p.length !== 2) return null;
+    const [x, y] = p.map(Number);
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return null;
+    pts.push([Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]);
+  }
+  return pts;
+}
+
+function validaZonas(v: unknown): Record<number, ZonasCamera> {
+  const out: Record<number, ZonasCamera> = {};
+  if (typeof v !== "object" || v === null) return out;
+  for (const [k, z] of Object.entries(v)) {
+    const ch = Number(k);
+    if (!Number.isInteger(ch) || ch < 1 || ch > config.channels || typeof z !== "object" || !z) continue;
+    const zc: ZonasCamera = {};
+    for (const tipo of ["invasao", "campainha"] as const) {
+      const pts = validaPontos((z as ZonasCamera)[tipo]);
+      if (pts) zc[tipo] = pts;
+    }
+    if (zc.invasao || zc.campainha) out[ch] = zc;
+  }
+  return out;
+}
+
+const TIPOS_ZONA = ["invasao", "campainha"] as const;
+
+/** Só vale desligar zona que existe: apagar a zona apaga a marca junto. */
+function validaDesligadas(v: unknown, zonas: Record<number, ZonasCamera>): Record<number, TipoZona[]> {
+  const out: Record<number, TipoZona[]> = {};
+  if (typeof v !== "object" || v === null) return out;
+  for (const [k, lista] of Object.entries(v)) {
+    const ch = Number(k);
+    if (!zonas[ch] || !Array.isArray(lista)) continue;
+    const tipos = TIPOS_ZONA.filter((t) => lista.includes(t) && zonas[ch][t]);
+    if (tipos.length) out[ch] = tipos;
+  }
+  return out;
+}
+
 // Sem modelo da noite no .env só existe o 26n.
 function modoValido(m: unknown): m is ModoModelo {
   return m === "n" || ((m === "hibrido" || m === "s" || m === "auto") && Boolean(config.modelNoite));
@@ -159,6 +210,8 @@ function carregaEstado(): EstadoSalvo {
     grupos: validaGrupos({}),
     agenda: [],
     avisos: {},
+    zonas: {},
+    zonasDesligadas: {},
   };
   try {
     const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
@@ -168,6 +221,8 @@ function carregaEstado(): EstadoSalvo {
       grupos: validaGrupos(s.grupos),
       agenda: validaItens(s.agenda),
       avisos: validaAvisos(s.avisos),
+      zonas: validaZonas(s.zonas),
+      zonasDesligadas: validaDesligadas(s.zonasDesligadas, validaZonas(s.zonas)),
     };
   } catch {
     return padrao;
@@ -305,6 +360,59 @@ const avisos = new Avisos(
   (ch) => estado.avisos[ch]?.sempre === true,
   logHora,
 );
+// Zonas: o detector só recebe as ligadas (zona desligada não custa nem um teste de ponto);
+// os painéis recebem todas, com as desligadas marcadas, para desenhar e religar.
+function zonasAtivas(): Record<number, ZonasCamera> {
+  const out: Record<number, ZonasCamera> = {};
+  for (const [ch, z] of Object.entries(estado.zonas)) {
+    const fora = estado.zonasDesligadas[Number(ch)] ?? [];
+    const zc: ZonasCamera = {};
+    for (const t of TIPOS_ZONA) if (z[t] && !fora.includes(t)) zc[t] = z[t];
+    if (zc.invasao || zc.campainha) out[Number(ch)] = zc;
+  }
+  return out;
+}
+const msgZonas = (): ZonasMsg => ({
+  type: "zonas",
+  cameras: estado.zonas,
+  desligadas: estado.zonasDesligadas,
+});
+function aplicaZonas(): void {
+  estado.zonasDesligadas = validaDesligadas(estado.zonasDesligadas, estado.zonas);
+  salvaEstado();
+  detector.send({ type: "zonas", canais: zonasAtivas() });
+  broadcast(msgZonas());
+}
+
+// Alerta de zona: push + painéis abertos tocam sirene/campainha na hora.
+const alertaZona = (m: ZonaEventoMsg) => void avisos.zona(m).then((a) => a && broadcast(a));
+
+// Teste de alerta (botão do painel): pede ao detector a foto de agora, recortada na zona.
+// Sem stream aberto nessa câmera (DVR fora do ar, câmera fechada) o detector não responde:
+// em 4 s o teste sai com a última foto guardada. Só existe timer enquanto há teste pendente.
+const testeEm = new Map<string, number>();
+const testeEspera = new Map<string, ReturnType<typeof setTimeout>>();
+function testaZona(ch: number, zona: TipoZona): void {
+  const chave = `${ch}-${zona}`;
+  if (Date.now() - (testeEm.get(chave) ?? 0) < 3000) return; // toque duplo não vira dois avisos
+  testeEm.set(chave, Date.now());
+  detector.send({ type: "zonaTeste", channel: ch, zona, pontos: estado.zonas[ch]?.[zona] ?? null });
+  testeEspera.set(
+    chave,
+    setTimeout(() => {
+      testeEspera.delete(chave);
+      let jpeg: string | undefined;
+      try {
+        jpeg = (JSON.parse(fotos.get(ch) ?? "{}") as Partial<SnapshotMsg>).jpeg;
+      } catch {
+        /* sem foto guardada: o teste sai sem imagem */
+      }
+      const ts = Date.now();
+      alertaZona({ type: "zona", channel: ch, zona, visita: `${ch}-${zona[0]}-${ts}`, ts, jpeg, teste: true });
+    }, 4000),
+  );
+}
+
 const msgAvisos = (): AvisosMsg => ({
   type: "avisos",
   cameras: estado.avisos,
@@ -345,6 +453,18 @@ detector.on("message", (msg: ServerMsg) => {
     }
     return;
   }
+  if (msg.type === "zona") {
+    if (msg.teste) {
+      // Resposta ao botão de teste; atrasada (o teste já saiu com a foto guardada) = descarta.
+      const chave = `${msg.channel}-${msg.zona}`;
+      const espera = testeEspera.get(chave);
+      if (!espera) return;
+      clearTimeout(espera);
+      testeEspera.delete(chave);
+    }
+    alertaZona(msg);
+    return;
+  }
   if (msg.type === "visita") {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
     return;
@@ -365,6 +485,7 @@ detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "detectar", channels: estado.detectar });
   detector.send({ type: "avisar", canais: estado.avisos });
+  detector.send({ type: "zonas", canais: zonasAtivas() });
   for (const [ch, g] of Object.entries(estado.grupos)) {
     detector.send({ type: "toggle", group: "pessoas", enabled: g.pessoas, channel: Number(ch) });
     detector.send({ type: "toggle", group: "veiculos", enabled: g.veiculos, channel: Number(ch) });
@@ -381,6 +502,7 @@ wss.on("connection", (ws) => {
   if (alarme) ws.send(JSON.stringify({ type: "alarme", ...alarme.estado }));
   if (agenda) ws.send(JSON.stringify(agenda.msg()));
   ws.send(JSON.stringify(msgAvisos()));
+  ws.send(JSON.stringify(msgZonas()));
 
   ws.on("message", (raw) => {
     let msg: ClientMsg;
@@ -443,6 +565,32 @@ wss.on("connection", (ws) => {
         salvaEstado();
         detector.send({ type: "avisar", canais: estado.avisos });
         broadcast(msgAvisos());
+        break;
+      case "zonaSalvar": {
+        const ch = msg.channel;
+        if (!Number.isInteger(ch) || ch < 1 || ch > config.channels) break;
+        if (msg.zona !== "invasao" && msg.zona !== "campainha") break;
+        const atual: ZonasCamera = { ...(estado.zonas[ch] ?? {}) };
+        const pts = msg.pontos === null ? null : validaPontos(msg.pontos);
+        if (pts) atual[msg.zona] = pts;
+        else delete atual[msg.zona];
+        if (atual.invasao || atual.campainha) estado.zonas[ch] = atual;
+        else delete estado.zonas[ch];
+        aplicaZonas();
+        break;
+      }
+      case "zonaLigar": {
+        const ch = msg.channel;
+        if (!TIPOS_ZONA.includes(msg.zona) || !estado.zonas[ch]?.[msg.zona]) break;
+        const fora = (estado.zonasDesligadas[ch] ?? []).filter((t) => t !== msg.zona);
+        estado.zonasDesligadas[ch] = msg.ligada ? fora : [...fora, msg.zona];
+        aplicaZonas();
+        logHora(`[painel] zona ${msg.zona} da câmera ${ch} -> ${msg.ligada ? "ligada" : "desligada"}`);
+        break;
+      }
+      case "zonaTestar":
+        if (!Number.isInteger(msg.channel) || msg.channel < 1 || msg.channel > config.channels) break;
+        if (TIPOS_ZONA.includes(msg.zona)) testaZona(msg.channel, msg.zona);
         break;
       case "avisoAparelho": {
         const i = msg.inscricao;

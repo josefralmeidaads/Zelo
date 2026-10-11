@@ -1,114 +1,197 @@
-"""Máquina de estados dos avisos (sem modelo, tempo simulado).
+"""Avisos por objeto e zonas (sem modelo, tempo simulado, 5 inferências por segundo).
 
 Rodar (dentro de apps/detector): PYTHONPATH=. .venv/Scripts/python tests/test_avisos.py
 """
 
 import numpy as np
 
-from zelo_detector.avisos import Presenca
+from zelo_detector.avisos import MAX_AVISOS, AvisosCamera, dentro
 
 IMG = np.full((720, 1280, 3), 128, np.uint8)
 IMG[200:600, 500:700] = 30
-P = {"cls": "PESSOA", "x": 0.4, "y": 0.3, "w": 0.15, "h": 0.5, "conf": 0.8}
+P = {"cls": "PESSOA", "x": 0.4, "y": 0.3, "w": 0.1, "h": 0.4, "conf": 0.8}
+P2 = P | {"x": 0.7}
 PARADO = {"cls": "CARRO", "x": 0.05, "y": 0.6, "w": 0.3, "h": 0.3, "conf": 0.8}
 NOVO = {"cls": "CARRO", "x": 0.6, "y": 0.5, "w": 0.3, "h": 0.3, "conf": 0.8}
+# Zona no chão à esquerda: pés de P (0,45; 0,70) ficam fora; de P_ZONA, dentro.
+ZONA = [(0.0, 0.6), (0.35, 0.6), (0.35, 1.0), (0.0, 1.0)]
+P_ZONA = P | {"x": 0.1}
 
 
-def roda(seq, grupo="pessoas", t0=1000.0):
-    """seq: [(caixas, segundos)], 5 inferências por segundo. caixas pode ser função do
-    índice do quadro dentro do trecho (para veículo andando)."""
-    p, t, evs = Presenca(1, grupo, t0), t0, []
+def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0):
+    """seq: [(caixas ou função do quadro, segundos)]. Devolve os eventos."""
+    a, t, evs = AvisosCamera(1), t0, []
+    a.define(set(grupos), zonas or {}, t0)
     for caixas, dur in seq:
         for k in range(round(dur / 0.2)):
             t += 0.2
-            e = p.atualiza(caixas(k) if callable(caixas) else caixas, t, IMG)
-            if e:
-                evs.append(e)
+            evs += a.atualiza(caixas(k) if callable(caixas) else caixas, t, IMG)
     return evs
 
 
+def fases(evs):
+    return [e.get("fase") or e.get("zona") for e in evs]
+
+
 def andando(base, extra=(), passo=0.02):
-    """Veículo que anda `passo` do quadro por inferência (e para depois de 15 passos)."""
     return lambda k: [base | {"x": base["x"] - passo * min(k, 15)}, *extra]
 
 
-def test_visita_simples():
-    evs = roda([([P], 20), ([], 60)])
-    assert [e["fase"] for e in evs] == ["entrou", "saiu"]
-    assert evs[0]["jpeg"] and evs[0]["contagem"] == {"PESSOA": 1} and evs[0]["grupo"] == "pessoas"
-    assert evs[1]["duracaoS"] == 20 and evs[1]["visita"] == evs[0]["visita"]
-    assert evs[0]["visita"].startswith("1-p-")
+def test_pessoa_avisa_na_hora_e_sai():
+    evs = roda([([], 2), ([P], 20), ([], 30)])
+    assert fases(evs) == ["entrou", "saiu"]
+    assert evs[0]["contagem"] == {"PESSOA": 1} and evs[0]["jpeg"]
+    assert evs[0]["ts"] - 1000 * 1000 <= 2500  # ~0,4 s depois de aparecer (aos 2 s)
+    assert evs[1]["duracaoS"] == 20 and evs[0]["visita"] == evs[1]["visita"]
 
 
-def test_sai_e_volta_e_mesma_visita():
-    evs = roda([([P], 10), ([], 20), ([P], 10), ([], 60)])
-    assert [e["fase"] for e in evs] == ["entrou", "saiu"]
-    assert evs[1]["duracaoS"] == 40
+def test_pessoa_parada_nao_repete():
+    assert fases(roda([([P], 300), ([], 30)])) == ["entrou", "saiu"]
+
+
+def test_duas_juntas_um_aviso_com_as_duas():
+    evs = roda([([P, P2], 10)])
+    assert evs[0]["contagem"] == {"PESSOA": 2}
+
+
+def test_segunda_pessoa_depois_e_aviso_novo():
+    evs = roda([([P], 10), ([P, P2], 10)])
+    assert fases(evs).count("entrou") == 2
 
 
 def test_quadro_falso_nao_avisa():
     assert roda([([P], 0.2), ([], 30)]) == []
 
 
-def test_teto_de_avisos():
-    seq = []
-    for _ in range(8):
-        seq += [([P], 5), ([], 50)]
-    assert [e["fase"] for e in roda(seq)].count("entrou") == 6
+def test_grupo_desligado_nao_avisa():
+    assert roda([([P], 20)], grupos=("veiculos",)) == []
 
 
-def test_pessoa_nao_dispara_aviso_de_veiculo():
-    assert roda([([P], 20), ([], 60)], "veiculos") == []
-
-
-def test_veiculo_estacionado_desde_o_inicio_nao_avisa():
-    assert roda([([PARADO], 300)], "veiculos") == []
-
-
-def test_carro_chegando_avisa_mesmo_com_outro_estacionado():
-    evs = roda([([PARADO], 30), (andando(NOVO, [PARADO]), 20), ([PARADO], 60)], "veiculos")
-    assert [e["fase"] for e in evs] == ["entrou", "saiu"]
-    assert evs[0]["contagem"] == {"CARRO": 1} and evs[0]["visita"].startswith("1-v-")
-
-
-def test_carro_parado_que_nao_andou_nao_avisa_mesmo_aparecendo_depois():
-    # o parado só é visto depois (estava tapado): não andou, não é chegada
-    assert roda([([], 30), ([PARADO], 120)], "veiculos") == []
+def test_veiculo_estacionado_nao_avisa():
+    assert roda([([PARADO], 300)], grupos=("veiculos",)) == []
 
 
 def test_estacionado_tapado_e_reaparecendo_nao_avisa():
-    tapado = [([PARADO], 30), ([], 12), ([PARADO], 60)]
-    assert roda(tapado, "veiculos") == []
+    assert roda([([PARADO], 30), ([], 12), ([PARADO], 60)], grupos=("veiculos",)) == []
 
 
 def test_estacionado_tapado_por_quem_passa_nao_avisa():
-    # pessoa/carro passa na frente: a caixa do parado encolhe pela metade (centro muda) e volta
     tapado = PARADO | {"w": PARADO["w"] / 2}
-    assert roda([([PARADO], 30), ([tapado], 3), ([PARADO], 60)], "veiculos") == []
+    assert roda([([PARADO], 30), ([tapado], 3), ([PARADO], 60)], grupos=("veiculos",)) == []
 
 
-def test_carro_que_estaciona_para_de_contar():
-    # chega andando (avisa), fica 5 min parado (deixa de contar), uma moto chega (avisa)
-    moto = NOVO | {"cls": "MOTO", "y": 0.1, "w": 0.1}
-    seq = [
-        ([], 15),
-        (andando(NOVO), 300),
-        (
-            lambda k: [NOVO | {"x": NOVO["x"] - 0.3}, moto | {"x": moto["x"] - 0.02 * min(k, 15)}],
-            10,
-        ),
-        ([NOVO | {"x": NOVO["x"] - 0.3}], 60),
-    ]
-    evs = roda(seq, "veiculos")
-    assert [e["fase"] for e in evs] == ["entrou", "saiu", "entrou", "saiu"]
-    assert evs[2]["contagem"] == {"MOTO": 1}
+def test_carro_chegando_avisa_com_outro_estacionado():
+    seq = [([PARADO], 30), (andando(NOVO, [PARADO]), 20), ([PARADO], 60)]
+    evs = roda(seq, grupos=("veiculos",))
+    assert fases(evs) == ["entrou", "saiu"] and evs[0]["contagem"] == {"CARRO": 1}
 
 
 def test_carro_passando_na_frente_do_estacionado_avisa():
-    na_frente = PARADO | {"x": 0.4}
-    evs = roda([([PARADO], 30), (andando(na_frente, [PARADO]), 10), ([PARADO], 60)], "veiculos")
-    assert [e["fase"] for e in evs] == ["entrou", "saiu"]
-    assert evs[0]["contagem"] == {"CARRO": 1}
+    seq = [([PARADO], 30), (andando(PARADO | {"x": 0.4}, [PARADO]), 10), ([PARADO], 60)]
+    assert fases(roda(seq, grupos=("veiculos",))) == ["entrou", "saiu"]
+
+
+def test_carro_rapido_e_um_aviso_so():
+    # anda 0,15 do quadro por inferência (quase sem sobreposição entre inferências)
+    rapido = lambda k: [NOVO | {"x": 0.95 - 0.15 * k, "w": 0.2}] if k < 7 else []  # noqa: E731
+    assert fases(roda([([], 15), (rapido, 2), ([], 30)], grupos=("veiculos",))).count("entrou") == 1
+
+
+def test_carro_passando_atras_da_placa_e_um_aviso_so():
+    # vem andando, some 1,2 s atrás da placa e reaparece adiante no mesmo ritmo
+    def passa(k):
+        x = 0.9 - 0.04 * k
+        return [] if 8 <= k < 14 else [NOVO | {"x": x, "w": 0.2}]
+    assert fases(roda([([], 15), (passa, 4), ([], 30)], grupos=("veiculos",))).count("entrou") == 1
+
+
+def test_duas_pessoas_se_cruzando_dois_avisos():
+    a = lambda k: [P | {"x": 0.1 + 0.03 * k}, P | {"x": 0.8 - 0.03 * k}]  # noqa: E731
+    assert fases(roda([(a, 4)])).count("entrou") == 1  # entram juntas: um aviso com as duas
+    evs = roda([(a, 4)])
+    assert evs[0]["contagem"] == {"PESSOA": 2}
+
+
+def test_rajada_de_carros_e_um_aviso():
+    # dois carros, um logo atrás do outro (2 s): um aviso; outro 10 s depois: aviso novo
+    c1 = andando(NOVO)
+    c2 = andando(NOVO | {"y": 0.1})
+    seq = [([], 15), (c1, 2), (lambda k: c1(10 + k) + c2(k), 3), ([], 10), (andando(NOVO | {"y": 0.3}), 3)]
+    assert fases(roda(seq, grupos=("veiculos",))).count("entrou") == 2
+
+
+def test_saida_traz_a_melhor_foto_da_visita():
+    # chega pequeno (longe) e cresce: o aviso sai na hora; a saída traz a foto maior
+    cresce = lambda k: [P | {"w": 0.03 + 0.01 * min(k, 10), "h": 0.1 + 0.03 * min(k, 10)}]  # noqa: E731
+    evs = roda([(cresce, 5), ([], 30)])
+    assert fases(evs) == ["entrou", "saiu"] and evs[1]["jpeg"]
+
+
+def test_teto():
+    # pessoas novas (posições diferentes) a cada 4 s (fora da rajada), dentro da janela de 10 min
+    seq = []
+    for k in range(MAX_AVISOS + 10):
+        seq += [([P | {"x": (k % 3) * 0.3, "w": 0.04, "h": 0.1}], 1), ([], 3)]
+    assert fases(roda(seq)).count("entrou") == MAX_AVISOS
+
+
+def test_ponto_no_poligono():
+    assert dentro((0.1, 0.8), ZONA) and not dentro((0.5, 0.8), ZONA)
+
+
+def test_zona_alerta_na_entrada_uma_vez():
+    evs = roda([([P], 5), ([P_ZONA], 30), ([], 5)], grupos=(), zonas={"invasao": ZONA})
+    assert fases(evs) == ["invasao"] and evs[0]["jpeg"] and evs[0]["visita"].startswith("1-i-")
+
+
+def test_zona_pes_fora_nao_alerta():
+    assert roda([([P], 30)], grupos=(), zonas={"invasao": ZONA}) == []
+
+
+def test_zona_volta_logo_nao_repete_volta_depois_repete():
+    seq = [([P_ZONA], 3), ([P], 20), ([P_ZONA], 3), ([P], 50), ([P_ZONA], 3)]
+    evs = roda(seq, grupos=(), zonas={"campainha": ZONA})
+    assert fases(evs) == ["campainha", "campainha"]  # 20 s depois não; 73 s depois sim
+
+
+def test_zona_parado_dentro_nao_repete():
+    assert fases(roda([([P_ZONA], 200)], grupos=(), zonas={"invasao": ZONA})) == ["invasao"]
+
+
+def test_zona_segunda_pessoa_no_descanso_alerta_quando_ele_acaba():
+    # A entra e alerta; B entra 20 s depois (zona descansando) e FICA: alerta aos 60 s de A.
+    b_zona = P_ZONA | {"x": 0.2, "y": 0.45}
+    seq = [([P_ZONA], 20), ([P_ZONA, b_zona], 50)]
+    evs = roda(seq, grupos=(), zonas={"invasao": ZONA})
+    assert fases(evs) == ["invasao", "invasao"]
+    assert 59_000 <= evs[1]["ts"] - evs[0]["ts"] <= 61_000
+
+
+def test_zona_segunda_pessoa_no_descanso_que_sai_nao_alerta():
+    b_zona = P_ZONA | {"x": 0.2, "y": 0.45}
+    seq = [([P_ZONA], 20), ([P_ZONA, b_zona], 20), ([P_ZONA], 60)]
+    assert fases(roda(seq, grupos=(), zonas={"invasao": ZONA})) == ["invasao"]
+
+
+def test_fila_pelo_mesmo_caminho_cada_pessoa_e_nova():
+    # Uma pessoa a cada 4 s pelo mesmo caminho, andando rápido (caixa fina: sobrepõe pouco
+    # entre duas inferências). Quem vem atrás não pode herdar a trilha parada de quem já
+    # passou: com a sobreposição medida na última caixa vista, só 17 das 30 eram avisadas.
+    def fila(k):
+        t = k * 0.2
+        return [
+            P | {"x": 0.05 + 0.1 * (t - 4 * n), "y": 0.3, "w": 0.05, "h": 0.3}
+            for n in range(30)
+            if 0 <= t - 4 * n <= 8
+        ]
+
+    evs = roda([(fila, 130)])
+    assert fases(evs).count("entrou") == 30
+
+
+def test_zona_e_aviso_juntos():
+    evs = roda([([P_ZONA], 10)], grupos=("pessoas",), zonas={"invasao": ZONA})
+    assert sorted(fases(evs)) == ["entrou", "invasao"]
 
 
 if __name__ == "__main__":

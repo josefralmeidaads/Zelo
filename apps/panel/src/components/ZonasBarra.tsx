@@ -1,0 +1,94 @@
+import type { ClientMsg, TipoZona, ZonasCamera } from "@zelo/protocol";
+import { useEffect, useState } from "react";
+import { Switch } from "@/components/ui/switch";
+import { COR_ZONA } from "@/lib/desenho";
+
+export const NOME_ZONA: Record<TipoZona, string> = { invasao: "Invasão", campainha: "Campainha" };
+const TIPOS = ["invasao", "campainha"] as const;
+
+interface Props {
+  channel: number;
+  zonas: ZonasCamera | undefined;
+  desligadas: TipoZona[];
+  editando: TipoZona | null; // zona aberta no desenho, se houver
+  conectado: boolean;
+  onEditar: (tipo: TipoZona) => void;
+  send: (msg: ClientMsg) => void;
+}
+
+/**
+ * Zonas de uma câmera: cada zona salva tem a sua chave (ligar/desligar sem apagar — de dia
+ * só a campainha, de noite a invasão também) e o toque no nome abre o desenho. Os dois
+ * botões de teste disparam o alerta de verdade (aviso no celular com a foto de agora + som
+ * neste painel), marcado como teste. Nada roda parado: só reage a toque.
+ */
+export function ZonasBarra({ channel, zonas, desligadas, editando, conectado, onEditar, send }: Props) {
+  const [testado, setTestado] = useState<TipoZona | null>(null);
+  useEffect(() => {
+    if (!testado) return;
+    const t = setTimeout(() => setTestado(null), 4000);
+    return () => clearTimeout(t);
+  }, [testado]);
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="text-muted-foreground">Zonas</span>
+      {TIPOS.map((tipo) => {
+        const salva = Boolean(zonas?.[tipo]);
+        const ligada = salva && !desligadas.includes(tipo);
+        return (
+          <span key={tipo} className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={editando === tipo}
+              onClick={() => onEditar(tipo)}
+              title={salva ? `Redesenhar a zona de ${NOME_ZONA[tipo].toLowerCase()}` : "Desenhar esta zona"}
+              className={`min-h-8 rounded-full border px-3 ${salva ? "" : "border-dashed"} ${
+                salva && !ligada && editando !== tipo ? "opacity-60" : ""
+              }`}
+              style={
+                editando === tipo
+                  ? { background: COR_ZONA[tipo], color: "#000", borderColor: "transparent", fontWeight: 600 }
+                  : { borderColor: COR_ZONA[tipo] }
+              }
+            >
+              {salva ? NOME_ZONA[tipo] : `+ ${NOME_ZONA[tipo]}`}
+            </button>
+            {salva && (
+              <>
+                <Switch
+                  checked={ligada}
+                  disabled={!conectado}
+                  onCheckedChange={(v) => send({ type: "zonaLigar", channel, zona: tipo, ligada: v })}
+                  aria-label={`${NOME_ZONA[tipo]} ${ligada ? "ligada" : "desligada"}`}
+                />
+                <span className={ligada ? "" : "text-muted-foreground"}>{ligada ? "ligada" : "desligada"}</span>
+              </>
+            )}
+          </span>
+        );
+      })}
+      <span
+        className="flex items-center gap-1.5 sm:ml-auto"
+        title="Manda o alerta de teste aos celulares inscritos, com a foto de agora, e toca o som neste painel"
+      >
+        <span className="text-muted-foreground">testar</span>
+        {(["campainha", "invasao"] as const).map((tipo) => (
+          <button
+            key={tipo}
+            type="button"
+            disabled={!conectado || testado === tipo}
+            onClick={() => {
+              send({ type: "zonaTestar", channel, zona: tipo });
+              setTestado(tipo);
+            }}
+            className="min-h-8 rounded border px-2.5 disabled:opacity-60"
+            style={{ borderColor: COR_ZONA[tipo] }}
+          >
+            {testado === tipo ? "enviado ✓" : `${tipo === "invasao" ? "🚨" : "🔔"} ${NOME_ZONA[tipo].toLowerCase()}`}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}

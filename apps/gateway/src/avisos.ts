@@ -1,4 +1,4 @@
-import type { VisitaMsg } from "@zelo/protocol";
+import type { AlertaMsg, VisitaMsg, ZonaEventoMsg } from "@zelo/protocol";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Push } from "./push.js";
@@ -15,7 +15,7 @@ import type { Push } from "./push.js";
 
 const FUSO = "America/Sao_Paulo";
 const MAX_FOTOS = 200; // fotos de eventos guardadas (~40 KB cada); as mais velhas saem
-export const ID_VISITA = /^\d{1,2}-[pv]-\d{10,14}$/;
+export const ID_VISITA = /^\d{1,2}-[pvic]-\d{10,14}$/;
 
 const NOMES: Record<string, [string, string]> = {
   PESSOA: ["pessoa", "pessoas"],
@@ -43,6 +43,9 @@ function duracao(s: number): string {
 export class Avisos {
   // visita -> título/corpo já avisados (para a saída trocar a mesma notificação)
   #avisadas = new Map<string, { titulo: string; corpo: string }>();
+  // Fotos guardadas, da mais velha à mais nova. Lida do disco uma vez; depois só a lista em
+  // memória (listar a pasta a cada foto custava ~3 ms por aviso, medido).
+  #fotos: string[] | null = null;
 
   constructor(
     private readonly push: Push,
@@ -76,15 +79,57 @@ export class Avisos {
     } else {
       const antes = this.#avisadas.get(m.visita);
       if (!antes) return; // a entrada não foi avisada (alarme desarmado): saída também não
+      // Melhor foto da visita (objeto maior/mais perto) substitui a do instante do aviso;
+      // o ?v=2 fura o cache do aparelho, que já tinha baixado a primeira.
+      if (m.jpeg) this.#guardaFoto(m.visita, m.jpeg);
       await this.push.envia({
         titulo: antes.titulo,
         corpo: `${antes.corpo} · ficou ${duracao(m.duracaoS ?? 0)}`,
         tag: m.visita,
         silencioso: true, // troca a notificação sem apitar de novo
-        imagem: `/eventos/${m.visita}.jpg`,
+        imagem: `/eventos/${m.visita}.jpg${m.jpeg ? "?v=2" : ""}`,
         url: `/?vista=camera&cam=${m.channel}&evento=${m.visita}`,
       });
     }
+  }
+
+  /**
+   * Pessoa entrou numa zona desenhada: alerta **sempre** (a zona foi desenhada para isso),
+   * na hora, com a foto de perto. Push para os aparelhos + aviso aos painéis abertos, que
+   * tocam sirene (invasão) ou campainha. Devolve o alerta para o gateway difundir.
+   */
+  async zona(m: ZonaEventoMsg): Promise<AlertaMsg | null> {
+    if (!ID_VISITA.test(m.visita)) return null;
+    const temFoto = Boolean(m.jpeg);
+    if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
+    const foto = temFoto ? `/eventos/${m.visita}.jpg` : null;
+    const invasao = m.zona === "invasao";
+    // Teste (botão do painel): mesmo caminho do alerta de verdade, só o texto muda.
+    const titulo = invasao
+      ? `🚨 ${m.teste ? "TESTE DE INVASÃO" : "INVASÃO"} — ${this.nome(m.channel)}`
+      : `🔔 ${m.teste ? "Teste da campainha" : "Campainha"} — ${this.nome(m.channel)}`;
+    const oQue = m.teste ? "Teste do alerta" : invasao ? "Pessoa na área de invasão" : "Pessoa na entrada";
+    const corpo = `${oQue} · ${hora(m.ts)}`;
+    this.log(`[zona] ${titulo} (${corpo})`);
+    if (this.push.aparelhos) {
+      void this.push.envia({
+        titulo,
+        corpo,
+        tag: m.visita,
+        imagem: foto ?? undefined,
+        url: `/?vista=camera&cam=${m.channel}&evento=${m.visita}`,
+        alerta: m.zona, // o service worker: vibração própria e, na invasão, fica até tocar
+      });
+    }
+    return {
+      type: "alerta",
+      channel: m.channel,
+      zona: m.zona,
+      visita: m.visita,
+      ts: m.ts,
+      foto,
+      ...(m.teste ? { teste: true } : {}),
+    };
   }
 
   async teste(endpoint: string): Promise<void> {
@@ -96,14 +141,19 @@ export class Avisos {
 
   #guardaFoto(visita: string, jpeg: string): void {
     try {
-      mkdirSync(this.dir, { recursive: true });
-      writeFileSync(join(this.dir, `${visita}.jpg`), Buffer.from(jpeg, "base64"));
-      const nomes = readdirSync(this.dir).filter((x) => x.endsWith(".jpg"));
-      if (nomes.length > MAX_FOTOS) {
-        // nome = "<câmera>-<p|v>-<epoch ms>.jpg": ordena pelo instante e apaga as mais velhas
+      if (!this.#fotos) {
+        mkdirSync(this.dir, { recursive: true });
+        // nome = "<câmera>-<p|v|i|c>-<epoch ms>.jpg": ordena pelo instante
         const ms = (x: string) => Number(x.slice(x.lastIndexOf("-") + 1, -4));
-        const porTempo = nomes.sort((a, b) => ms(a) - ms(b));
-        for (const velho of porTempo.slice(0, nomes.length - MAX_FOTOS)) rmSync(join(this.dir, velho), { force: true });
+        this.#fotos = readdirSync(this.dir)
+          .filter((x) => x.endsWith(".jpg"))
+          .sort((a, b) => ms(a) - ms(b));
+      }
+      const nome = `${visita}.jpg`;
+      writeFileSync(join(this.dir, nome), Buffer.from(jpeg, "base64"));
+      if (!this.#fotos.includes(nome)) this.#fotos.push(nome); // a saída regrava a mesma foto
+      while (this.#fotos.length > MAX_FOTOS) {
+        rmSync(join(this.dir, this.#fotos.shift() as string), { force: true });
       }
     } catch (e) {
       this.log(`[avisos] não salvou a foto: ${String(e)}`);

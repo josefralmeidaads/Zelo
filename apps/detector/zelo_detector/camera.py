@@ -29,10 +29,10 @@ import cv2
 import numpy as np
 from av.codec.hwaccel import HWAccel
 
-from .avisos import Presenca
+from .avisos import _LETRA, AvisosCamera, foto_teste
 from .config import Caixa, Config
 from .dianoite import Seletor
-from .estabiliza import FICA, Histerese
+from .estabiliza import ENTRA, FICA, PISO, Andando, Histerese
 from .farol import Farol
 from .model import Detection
 from .movimento import Portao, mini_luma
@@ -166,11 +166,18 @@ class Canal:
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
         self._histerese = Histerese() if cfg.histerese else None
-        # Só nos grupos marcados para avisar nesta câmera (comando "avisar" do gateway).
-        self._presencas: dict[str, Presenca] = {}
+        self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
+        self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
+        # Avisos (grupos marcados) e zonas desenhadas desta câmera (comandos do gateway).
+        self._avisos = AvisosCamera(channel)
+        self._grupos_aviso: set[str] = set()
+        self._zonas: dict[str, list[tuple[float, float]]] = {}
+        # Botão de teste do painel: (zona, pontos, prazo). O próximo quadro vira a foto.
+        self._teste: tuple[str, list[tuple[float, float]], float] | None = None
         regiao = cfg.zoom.get(channel)
         self._zoom = Zoom(regiao) if regiao else None
         self._zoom_ultimas: list[Detection] = []
+        self._zoom_fracas: list[Detection] = []
         self._emit_cad = _Cadencia(cfg.display_fps)
         # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
         # quando a câmera deixa de ser assistida.
@@ -238,6 +245,11 @@ class Canal:
         decode_ms = 0.0
         detectando = self.detectando()
 
+        # Teste de alerta pedido no painel: o quadro de agora, do stream de detecção quando
+        # há (720p), senão do ao vivo. Parado custa uma comparação por quadro.
+        if self._teste is not None and (sub == self.cfg.detect_sub or not detectando):
+            self._emite_teste(frame, now)
+
         # detecção: só no stream de detecção e no ritmo de detect_fps
         if detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now):
             mini = mini_luma(frame) if self._portao or self._farol or self._zoom else None
@@ -250,16 +262,19 @@ class Canal:
                 if self._histerese is None:
                     dets = self.model.infer(img)
                 else:
-                    # Infere até FICA; fixos ignorados saem ANTES (nunca são "segurados").
-                    dets = self._histerese.filtra(
-                        [
-                            d
-                            for d in self.model.infer(img, FICA)
-                            if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
-                        ]
-                    )
+                    # Infere até FICA (PISO com Andando); fixos ignorados saem ANTES (nunca
+                    # são "segurados").
+                    todas = [
+                        d
+                        for d in self.model.infer(img, FICA if self._andando is None else PISO)
+                        if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
+                    ]
+                    dets = self._histerese.filtra([d for d in todas if d.conf >= FICA])
+                    self._fracas = [d for d in todas if d.conf < ENTRA]
                 if self._zoom is not None and mini is not None:
                     dets = self._com_zoom(img, mini, now, dets)
+                if self._andando is not None:
+                    dets = dets + self._andando.filtra(self._fracas + self._zoom_fracas, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000
                 lista = _filtra(dets, st.toggles, self._ignorar)
                 if self._farol is not None and mini is not None:
@@ -270,10 +285,9 @@ class Canal:
                 st.boxes.lista = [
                     d for d in st.boxes.lista if getattr(st.toggles, CLASS_GROUP[d["cls"]])
                 ]
-            for presenca in self._presencas.values():
+            if self._avisos.ativo:
                 # img só existe quando inferiu agora (cena parada não vira foto nova).
-                evento = presenca.atualiza(st.boxes.lista, now, img)
-                if evento:
+                for evento in self._avisos.atualiza(st.boxes.lista, now, img):
                     emit(evento)
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
@@ -285,11 +299,35 @@ class Canal:
             self._emite(img, now, codec, decode_ms, detectando)
 
     def define_avisar(self, grupos: set[str]) -> None:
-        for g in ("pessoas", "veiculos"):
-            if g in grupos and g not in self._presencas:
-                self._presencas[g] = Presenca(self.channel, g, time.time())
-            elif g not in grupos:
-                self._presencas.pop(g, None)
+        self._grupos_aviso = grupos
+        self._avisos.define(grupos, self._zonas, time.time())
+
+    def define_zonas(self, zonas: dict[str, list[tuple[float, float]]]) -> None:
+        self._zonas = zonas
+        self._avisos.define(self._grupos_aviso, zonas, time.time())
+
+    def pede_teste(self, zona: str, pontos: list[tuple[float, float]]) -> None:
+        # Prazo curto: sem stream aberto o gateway responde sozinho em 4 s com a última foto;
+        # um pedido velho não pode disparar quando a câmera abrir minutos depois.
+        self._teste = (zona, pontos, time.time() + 3.0)
+
+    def _emite_teste(self, frame: av.VideoFrame, now: float) -> None:
+        assert self._teste is not None
+        zona, pontos, prazo = self._teste
+        self._teste = None
+        if now > prazo:
+            return
+        emit(
+            {
+                "type": "zona",
+                "channel": self.channel,
+                "zona": zona,
+                "visita": f"{self.channel}-{_LETRA[zona]}-{int(now * 1000)}",
+                "ts": int(now * 1000),
+                "jpeg": foto_teste(frame.to_ndarray(format="bgr24"), zona, pontos),
+                "teste": True,
+            }
+        )
 
     def _com_zoom(
         self, img: np.ndarray, mini: np.ndarray, now: float, dets: list[Detection]
@@ -297,13 +335,20 @@ class Canal:
         """Acrescenta o que o zoom vê (pessoa pequena ao longe); só em câmera colorida."""
         assert self._zoom is not None
         if self.model.em_ir and self.channel not in self.cfg.zoom_ir:
-            self._zoom_ultimas = []  # em IR o zoom só onde foi medido bom (ZELO_ZOOM_IR)
+            # em IR o zoom só onde foi medido bom (ZELO_ZOOM_IR)
+            self._zoom_ultimas = self._zoom_fracas = []
             return dets
         if self._zoom.precisa(mini, now):
             # Sem movimento na região, as caixas do último zoom continuam valendo.
-            self._zoom_ultimas = self._zoom.junta(
-                [], self.model.infer_extra(self._zoom.recorte(img))
-            )
+            # _zoom_ultimas fica em coordenadas do RECORTE: quem leva ao quadro inteiro é o
+            # junta() do fim, uma vez só. (Até 10/10 passava duas vezes pelo junta e a caixa
+            # do zoom saía deslocada e com metade do tamanho no painel, nos avisos e nas zonas.)
+            if self._andando is None:
+                self._zoom_ultimas = self.model.infer_extra(self._zoom.recorte(img))
+            else:
+                todas = self.model.infer_extra(self._zoom.recorte(img), PISO)
+                self._zoom_ultimas = [d for d in todas if d.conf >= ENTRA]
+                self._zoom_fracas = self._zoom.junta([], [d for d in todas if d.conf < ENTRA])
         return self._zoom.junta(dets, self._zoom_ultimas)
 
     def _clarao(self, mini: np.ndarray, lista: list[dict]) -> list[dict]:

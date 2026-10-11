@@ -17,7 +17,7 @@ MAX_DETECCOES = 4
 
 
 def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
-    """Linhas JSON do stdin (do gateway): toggle, modo, detectar e assistir."""
+    """Linhas JSON do stdin (do gateway): toggle, modo, detectar, assistir, avisos e zonas."""
     for line in sys.stdin:
         try:
             msg = json.loads(line)
@@ -40,6 +40,25 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
             for ch, canal in canais.items():
                 g = marcadas.get(str(ch), {})
                 canal.define_avisar({k for k in ("pessoas", "veiculos") if g.get(k)})
+        elif tipo == "zonas":
+            # {"canais": {"4": {"invasao": [[x, y], ...], "campainha": [...]}}}
+            todas = msg.get("canais", {})
+            for ch, canal in canais.items():
+                z = todas.get(str(ch), {})
+                canal.define_zonas(
+                    {
+                        nome: [(float(p[0]), float(p[1])) for p in pts]
+                        for nome, pts in z.items()
+                        if nome in ("invasao", "campainha") and isinstance(pts, list)
+                    }
+                )
+        elif tipo == "zonaTeste":
+            # Botão de teste do painel: {"channel": 3, "zona": "campainha", "pontos": [...]}
+            canal = canais.get(msg.get("channel"))
+            zona = msg.get("zona")
+            if canal and zona in ("invasao", "campainha"):
+                pts = msg.get("pontos") or []
+                canal.pede_teste(zona, [(float(p[0]), float(p[1])) for p in pts])
         elif tipo == "assistir":
             vendo = set(msg.get("channels", []))
             for ch, canal in canais.items():

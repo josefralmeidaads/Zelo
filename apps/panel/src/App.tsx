@@ -1,11 +1,14 @@
-import type { DetectGroup, ModoModelo } from "@zelo/protocol";
+import type { DetectGroup, ModoModelo, Ponto, TipoZona } from "@zelo/protocol";
 import { ArrowLeft, ChevronUp, Shield, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AlarmeControle } from "@/components/AlarmeControle";
+import { AlertaBanner } from "@/components/AlertaBanner";
 import { AvisosControle } from "@/components/AvisosControle";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
 import { Switch } from "@/components/ui/switch";
+import { ZonasBarra } from "@/components/ZonasBarra";
+import { destravaSom } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
 
 /**
@@ -22,7 +25,8 @@ const vistaInicial: Vista =
   params.get("vista") === "todas" ? "todas" : params.get("vista") === "camera" ? "camera" : "inicio";
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
 // Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<epoch ms> mostra a foto dele.
-const eventoInicial = /^\d{1,2}-[pv]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
+const eventoInicial = /^\d{1,2}-[pvic]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
+const NOME_EVENTO: Record<string, string> = { p: "Pessoa", v: "Veículo", i: "Invasão", c: "Campainha" };
 
 // Controles visíveis ou ocultos (só vídeo): escolha guardada por aparelho. Sem escolha,
 // celular começa oculto (tela pequena) e PC visível. localStorage pode faltar (aba privada).
@@ -82,6 +86,23 @@ export function App() {
   const [camSel, setCamSel] = useState(camInicial);
   const [evento, setEvento] = useState(eventoInicial);
   const [controles, setControles] = useState(controlesIniciais);
+  // Desenho de zona em andamento (na tela de uma câmera).
+  const [editor, setEditor] = useState<{ ch: number; tipo: TipoZona; pontos: Ponto[] } | null>(null);
+  const zonaSalva = (ch: number, tipo: TipoZona) => state.zonas[ch]?.[tipo] ?? [];
+  const editaZona = (ch: number, tipo: TipoZona) =>
+    setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
+
+  // O navegador só libera som depois de um toque: o primeiro em qualquer lugar destrava
+  // a sirene/campainha dos alertas (sem isso, o alerta mostra "tocar som").
+  useEffect(() => {
+    const libera = () => destravaSom();
+    window.addEventListener("pointerdown", libera, { once: true });
+    window.addEventListener("keydown", libera, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", libera);
+      window.removeEventListener("keydown", libera);
+    };
+  }, []);
   const alternaControles = () => {
     setControles((v) => {
       try {
@@ -166,12 +187,26 @@ export function App() {
       compacto={!controles}
       assinar={assinarQuadros}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+      camadas={{
+        zonas: state.zonas[ch],
+        desligadas: state.zonasDesligadas[ch],
+        edicao: editor?.ch === ch ? { tipo: editor.tipo, pontos: editor.pontos } : null,
+      }}
+      onPontos={editor?.ch === ch ? (pontos) => setEditor((e) => (e ? { ...e, pontos } : e)) : undefined}
     />
   );
 
   return (
     // Áreas seguras do iPhone (PWA em tela cheia): entalhe na horizontal e barra de baixo.
     <div className="min-h-screen pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <AlertaBanner
+        alerta={state.alerta}
+        nome={nome}
+        onVer={(ch) => {
+          setCamSel(ch);
+          setVista("camera");
+        }}
+      />
       <header
         className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] ${
           controles ? "pb-3" : "pb-2"
@@ -359,6 +394,67 @@ export function App() {
               }))}
             />
           </div>
+          <div className="flex flex-col gap-2 rounded-md border p-2 text-xs">
+            <ZonasBarra
+              channel={camSel}
+              zonas={state.zonas[camSel]}
+              desligadas={state.zonasDesligadas[camSel] ?? []}
+              editando={editor?.ch === camSel ? editor.tipo : null}
+              conectado={state.connected}
+              onEditar={(tipo) => editaZona(camSel, tipo)}
+              send={send}
+            />
+            {editor?.ch === camSel && (
+              <>
+                <p className="text-muted-foreground">
+                  Toque na imagem para marcar os cantos (ligados por retas; mín. 3) · toque perto de uma
+                  reta para criar um canto nela · <strong>arraste</strong> um ponto para ajustar ·{" "}
+                  <strong>toque</strong> num ponto para tirá-lo.
+                  {" "}({editor.pontos.length} ponto{editor.pontos.length === 1 ? "" : "s"}) Vale quando os{" "}
+                  <strong>pés</strong> da pessoa entram na área.
+                  {!detectar.has(camSel) && (
+                    <span className="text-[color:var(--color-warn)]"> Esta câmera está sem detecção: ligue-a para a zona funcionar.</span>
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={!editor.pontos.length}
+                    onClick={() => setEditor({ ...editor, pontos: editor.pontos.slice(0, -1) })}
+                    className="min-h-8 rounded border px-3 disabled:opacity-40"
+                  >
+                    desfazer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={editor.pontos.length < 3 || !state.connected}
+                    onClick={() => {
+                      send({ type: "zonaSalvar", channel: camSel, zona: editor.tipo, pontos: editor.pontos });
+                      setEditor(null);
+                    }}
+                    className="min-h-8 rounded bg-[color:var(--color-ok)] px-4 font-semibold text-black disabled:opacity-40"
+                  >
+                    Salvar
+                  </button>
+                  {zonaSalva(camSel, editor.tipo).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        send({ type: "zonaSalvar", channel: camSel, zona: editor.tipo, pontos: null });
+                        setEditor(null);
+                      }}
+                      className="min-h-8 rounded border border-[color:var(--color-danger)] px-3 text-[color:var(--color-danger)]"
+                    >
+                      apagar zona
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setEditor(null)} className="min-h-8 px-2 text-muted-foreground">
+                    cancelar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           {evento && (
             <figure className="flex items-start gap-3 rounded-md border p-2">
               <img
@@ -372,7 +468,7 @@ export function App() {
               />
               <figcaption className="flex flex-col gap-2 text-xs">
                 <span>
-                  {evento.split("-")[1] === "v" ? "Veículo" : "Pessoa"} em {nome(Number(evento.split("-")[0]))} às{" "}
+                  {NOME_EVENTO[evento.split("-")[1]]} em {nome(Number(evento.split("-")[0]))} às{" "}
                   {new Date(Number(evento.split("-")[2])).toLocaleTimeString("pt-BR", {
                     timeZone: "America/Sao_Paulo",
                     hour: "2-digit",

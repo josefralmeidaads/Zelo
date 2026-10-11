@@ -1,4 +1,46 @@
-import { type Box, CLASS_COLOR } from "@zelo/protocol";
+import { type Box, CLASS_COLOR, type Ponto, type TipoZona, type ZonasCamera } from "@zelo/protocol";
+
+export const COR_ZONA: Record<TipoZona, string> = { invasao: "#ef4444", campainha: "#f59e0b" };
+
+/** Zonas salvas + a que está sendo desenhada (pontos ainda soltos). */
+export interface Camadas {
+  zonas?: ZonasCamera;
+  desligadas?: TipoZona[]; // salvas mas desligadas: só o contorno tracejado
+  edicao?: { tipo: TipoZona; pontos: Ponto[] } | null;
+}
+
+function poligono(
+  ctx: CanvasRenderingContext2D,
+  pts: Ponto[],
+  w: number,
+  h: number,
+  cor: string,
+  fecha: boolean,
+  desligada = false,
+) {
+  if (!pts.length) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0] * w, pts[0][1] * h);
+  for (const [x, y] of pts.slice(1)) ctx.lineTo(x * w, y * h);
+  if (fecha) ctx.closePath();
+  ctx.strokeStyle = cor;
+  if (desligada) {
+    // Desligada: contorno tracejado e apagado, sem preenchimento ("está aqui, mas não vale").
+    ctx.setLineDash([ctx.lineWidth * 4, ctx.lineWidth * 3]);
+    ctx.globalAlpha = 0.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  ctx.stroke();
+  if (fecha) {
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = cor;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
 import { type RefObject, useEffect, useRef } from "react";
 
 /**
@@ -30,6 +72,7 @@ export function desenha(
   canvas: HTMLCanvasElement,
   img: HTMLImageElement | ImageBitmap,
   boxes: Box[],
+  camadas?: Camadas,
 ) {
   const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
   const h = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
@@ -47,6 +90,38 @@ export function desenha(
   ctx.lineWidth = Math.max(2, Math.round(h * 0.004));
   ctx.font = `700 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textBaseline = "top";
+
+  // Zonas por baixo das caixas: um polígono por zona (custo desprezível por quadro).
+  if (camadas?.zonas) {
+    for (const tipo of ["invasao", "campainha"] as const) {
+      const pts = camadas.zonas[tipo];
+      if (pts && camadas.edicao?.tipo !== tipo) {
+        poligono(ctx, pts, w, h, COR_ZONA[tipo], true, camadas.desligadas?.includes(tipo));
+      }
+    }
+  }
+  if (camadas?.edicao) {
+    const { tipo, pontos } = camadas.edicao;
+    poligono(ctx, pontos, w, h, COR_ZONA[tipo], pontos.length >= 3);
+    ctx.save(); // a fonte/alinhamento das alças não pode vazar para os rótulos das caixas
+    // Alças grandes e numeradas (ordem dos cantos), fáceis de pegar com o dedo.
+    const r = Math.max(7, Math.round(h * 0.035));
+    ctx.font = `700 ${Math.round(r * 1.1)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    pontos.forEach(([x, y], i) => {
+      ctx.beginPath();
+      ctx.arc(x * w, y * h, r, 0, Math.PI * 2);
+      ctx.fillStyle = COR_ZONA[tipo];
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, r * 0.2);
+      ctx.strokeStyle = "#fff";
+      ctx.stroke();
+      ctx.fillStyle = "#000";
+      ctx.fillText(String(i + 1), x * w, y * h + 1);
+    });
+    ctx.restore();
+  }
 
   for (const b of boxes) {
     const color = CLASS_COLOR[b.cls];

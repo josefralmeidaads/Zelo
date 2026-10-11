@@ -1,8 +1,8 @@
-import { MAX_DETECCOES } from "@zelo/protocol";
+import { type Box, MAX_DETECCOES, type Ponto } from "@zelo/protocol";
 import { Loader2, Lock, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { desenha } from "@/lib/desenho";
+import { type Camadas, desenha } from "@/lib/desenho";
 import type { ChannelView, QuadroAoVivo } from "@/lib/useZeloSocket";
 
 const PHASE_LABEL: Record<string, string> = {
@@ -23,6 +23,39 @@ interface Props {
   compacto?: boolean; // controles ocultos: só o vídeo (sem métricas nem chaves)
   assinar: (channel: number, cb: (q: QuadroAoVivo) => void) => () => void;
   onToggle: (group: "pessoas" | "veiculos", enabled: boolean) => void;
+  camadas?: Camadas; // zonas desenhadas e, na edição, os pontos marcados
+  // Edição de zona: tocar no vazio acrescenta ponto; arrastar um ponto o move; tocar num
+  // ponto (sem arrastar) o tira. Devolve a lista inteira de pontos.
+  onPontos?: (pontos: Ponto[]) => void;
+}
+
+/** Toque na tela -> ponto normalizado da imagem (o canvas usa object-contain). */
+/** Posição em que o ponto entra: no lado (inclusive o que fecha a forma) que menos cresce. */
+function ondeEntra(pontos: Ponto[], p: Ponto, aspecto: number): number {
+  if (pontos.length < 3) return pontos.length;
+  const d = (a: Ponto, b: Ponto) => Math.hypot((a[0] - b[0]) * aspecto, a[1] - b[1]);
+  let melhor = pontos.length;
+  let custo = Infinity;
+  pontos.forEach((a, i) => {
+    const b = pontos[(i + 1) % pontos.length]!;
+    const c = d(a, p) + d(p, b) - d(a, b);
+    if (c < custo) {
+      custo = c;
+      melhor = i + 1;
+    }
+  });
+  return melhor;
+}
+
+function pontoDaImagem(canvas: HTMLCanvasElement, x: number, y: number): Ponto | null {
+  const r = canvas.getBoundingClientRect();
+  const escala = Math.min(r.width / canvas.width, r.height / canvas.height);
+  const dw = canvas.width * escala;
+  const dh = canvas.height * escala;
+  const px = (x - r.left - (r.width - dw) / 2) / dw;
+  const py = (y - r.top - (r.height - dh) / 2) / dh;
+  if (px < 0 || px > 1 || py < 0 || py > 1) return null;
+  return [px, py];
 }
 
 /** Vídeo ao vivo de uma câmera (só existe enquanto alguém a está vendo). */
@@ -36,9 +69,45 @@ export function CameraTile({
   compacto = false,
   assinar,
   onToggle,
+  camadas,
+  onPontos,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [temQuadro, setTemQuadro] = useState(false);
+  // Zonas lidas no laço de pintura sem refazer a assinatura dos quadros.
+  const camadasRef = useRef(camadas);
+  camadasRef.current = camadas;
+  // Último quadro (para redesenhar na hora ao marcar um ponto, sem esperar o próximo).
+  const ultimo = useRef<{ bmp: ImageBitmap; boxes: Box[] } | null>(null);
+
+  // Arraste de ponto em andamento: índice, se andou, onde começou e se o ponto acabou de nascer
+  // (ponto novo não some ao soltar sem arrastar).
+  const arraste = useRef<{ i: number; andou: boolean; x: number; y: number; novo: boolean } | null>(null);
+  const pontos = camadas?.edicao?.pontos ?? [];
+
+  const pontoPerto = (canvas: HTMLCanvasElement, x: number, y: number): number => {
+    const r = canvas.getBoundingClientRect();
+    const escala = Math.min(r.width / canvas.width, r.height / canvas.height);
+    const dw = canvas.width * escala;
+    const dh = canvas.height * escala;
+    const ox = r.left + (r.width - dw) / 2;
+    const oy = r.top + (r.height - dh) / 2;
+    let melhor = -1;
+    let dist = 24; // px na tela: alvo de dedo
+    pontos.forEach(([px, py], i) => {
+      const d = Math.hypot(ox + px * dw - x, oy + py * dh - y);
+      if (d < dist) {
+        dist = d;
+        melhor = i;
+      }
+    });
+    return melhor;
+  };
+
+  useEffect(() => {
+    const u = ultimo.current;
+    if (u && canvasRef.current) desenha(canvasRef.current, u.bmp, u.boxes, camadas);
+  }, [camadas]);
 
   // Quadros chegam fora do React: decodifica o JPEG fora da thread principal
   // (createImageBitmap) e pinta direto no canvas. Se chegar quadro com o anterior
@@ -55,8 +124,9 @@ export function CameraTile({
       try {
         const blob = new Blob([q.jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" });
         const bmp = await createImageBitmap(blob);
-        if (vivo && canvasRef.current) desenha(canvasRef.current, bmp, q.header.boxes);
-        bmp.close();
+        if (vivo && canvasRef.current) desenha(canvasRef.current, bmp, q.header.boxes, camadasRef.current);
+        ultimo.current?.bmp.close();
+        ultimo.current = { bmp, boxes: q.header.boxes };
         if (vivo && primeiro) {
           primeiro = false;
           setTemQuadro(true);
@@ -78,6 +148,8 @@ export function CameraTile({
     return () => {
       vivo = false;
       cancela();
+      ultimo.current?.bmp.close();
+      ultimo.current = null;
     };
   }, [channel, assinar]);
 
@@ -88,7 +160,55 @@ export function CameraTile({
     <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
       {/* área de vídeo */}
       <div className="relative aspect-video bg-black">
-        <canvas ref={canvasRef} className="h-full w-full object-contain" />
+        <canvas
+          ref={canvasRef}
+          className={`h-full w-full object-contain ${onPontos ? "cursor-crosshair touch-none" : ""}`}
+          onPointerDown={
+            onPontos
+              ? (e) => {
+                  const c = canvasRef.current;
+                  if (!c) return;
+                  const i = pontoPerto(c, e.clientX, e.clientY);
+                  if (i >= 0) {
+                    arraste.current = { i, andou: false, x: e.clientX, y: e.clientY, novo: false };
+                    c.setPointerCapture(e.pointerId);
+                    return;
+                  }
+                  const p = pontoDaImagem(c, e.clientX, e.clientY);
+                  if (!p || pontos.length >= 24) return;
+                  // Entra na reta mais próxima: marcar em volta fecha a forma em ordem, e um
+                  // ponto no meio de um lado vira um canto novo daquele lado (sem cruzar retas).
+                  const k = ondeEntra(pontos, p, c.width / c.height);
+                  onPontos([...pontos.slice(0, k), p, ...pontos.slice(k)]);
+                  // Segurar e arrastar ajusta o ponto recém-criado.
+                  arraste.current = { i: k, andou: false, x: e.clientX, y: e.clientY, novo: true };
+                  c.setPointerCapture(e.pointerId);
+                }
+              : undefined
+          }
+          onPointerMove={
+            onPontos
+              ? (e) => {
+                  const a = arraste.current;
+                  const c = canvasRef.current;
+                  if (!a || !c) return;
+                  if (!a.andou && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) return;
+                  a.andou = true;
+                  const p = pontoDaImagem(c, e.clientX, e.clientY);
+                  if (p) onPontos(pontos.map((q, k) => (k === a.i ? p : q)));
+                }
+              : undefined
+          }
+          onPointerUp={
+            onPontos
+              ? () => {
+                  const a = arraste.current;
+                  arraste.current = null;
+                  if (a && !a.andou && !a.novo) onPontos(pontos.filter((_, k) => k !== a.i)); // toque = tira
+                }
+              : undefined
+          }
+        />
         {!streaming && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
             {view?.phase === "erro" ? (

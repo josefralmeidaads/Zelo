@@ -239,6 +239,69 @@ export interface VisitaMsg {
   duracaoS?: number; // saiu: quanto tempo ficou
 }
 
+/** Zonas desenhadas por câmera (pontos normalizados 0–1, polígono fechado, ≥ 3 pontos). */
+export type TipoZona = "invasao" | "campainha";
+export type Ponto = [number, number];
+export type ZonasCamera = Partial<Record<TipoZona, Ponto[]>>;
+
+/**
+ * Gateway → painéis: zonas de todas as câmeras. Zona em `desligadas` continua salva e
+ * desenhada (tracejada), mas não alerta: o detector nem a recebe (custo zero).
+ */
+export interface ZonasMsg {
+  type: "zonas";
+  cameras: Record<number, ZonasCamera>;
+  desligadas?: Record<number, TipoZona[]>;
+}
+
+/** Painel → gateway: salva (pontos) ou apaga (null) uma zona de uma câmera. */
+export interface ZonaSalvarMsg {
+  type: "zonaSalvar";
+  channel: number;
+  zona: TipoZona;
+  pontos: Ponto[] | null;
+}
+
+/** Painel → gateway: liga/desliga uma zona salva sem apagá-la (ex.: invasão só à noite). */
+export interface ZonaLigarMsg {
+  type: "zonaLigar";
+  channel: number;
+  zona: TipoZona;
+  ligada: boolean;
+}
+
+/**
+ * Painel → gateway: alerta de teste desta câmera, igual ao de verdade (push com a foto de
+ * agora + sirene/campainha nos painéis abertos), marcado como teste.
+ */
+export interface ZonaTestarMsg {
+  type: "zonaTestar";
+  channel: number;
+  zona: TipoZona;
+}
+
+/** Detector → gateway: pessoa entrou numa zona (pés dentro), com foto de perto. */
+export interface ZonaEventoMsg {
+  type: "zona";
+  channel: number;
+  zona: TipoZona;
+  visita: string; // "<câmera>-<i|c>-<epoch ms>"
+  ts: number;
+  jpeg?: string;
+  teste?: boolean; // pedido pelo botão de teste (a foto é a área da zona, sem pessoa)
+}
+
+/** Gateway → painéis abertos: toca sirene/campainha e mostra a foto na hora. */
+export interface AlertaMsg {
+  type: "alerta";
+  channel: number;
+  zona: TipoZona;
+  visita: string;
+  ts: number;
+  foto: string | null; // URL da foto de perto
+  teste?: boolean;
+}
+
 export type ServerMsg =
   | FrameMsg
   | PhaseMsg
@@ -249,7 +312,10 @@ export type ServerMsg =
   | AlarmeMsg
   | AgendaMsg
   | AvisosMsg
-  | VisitaMsg;
+  | VisitaMsg
+  | ZonasMsg
+  | ZonaEventoMsg
+  | AlertaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -296,7 +362,10 @@ export type ClientMsg =
   | AlarmePedidoMsg
   | AgendaMsg
   | AvisosCamerasMsg
-  | AvisoAparelhoMsg;
+  | AvisoAparelhoMsg
+  | ZonaSalvarMsg
+  | ZonaLigarMsg
+  | ZonaTestarMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

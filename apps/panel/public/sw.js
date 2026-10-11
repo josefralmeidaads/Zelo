@@ -2,7 +2,7 @@
 // em vídeo/fotos (vêm pelo /ws). Objetivo: abrir rápido no celular e ser instalável.
 //  - /assets/* (nome com hash, nunca muda): cache primeiro, depois rede.
 //  - página e manifest: rede primeiro (versão nova sempre), cache só se offline.
-const CACHE = "zelo-v2";
+const CACHE = "zelo-v3";
 const CASCO = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -60,12 +60,18 @@ self.addEventListener("push", (e) => {
     /* payload inválido: mostra o genérico */
   }
   const silencioso = Boolean(d.silencioso);
+  // Alerta de zona: a web não deixa escolher o som da notificação (é o do aparelho), mas o
+  // Android aceita vibração: longa e repetida na invasão, "dim-dom" na campainha. A invasão
+  // fica na tela até alguém tocar.
+  const vibra = d.alerta === "invasao" ? [600, 200, 600, 200, 600, 200, 600] : d.alerta === "campainha" ? [200, 120, 400] : undefined;
   e.waitUntil(
     self.registration.showNotification(d.titulo || "Zelo", {
       body: d.corpo || "",
       tag: d.tag,
       renotify: Boolean(d.tag) && !silencioso,
       silent: silencioso,
+      requireInteraction: d.alerta === "invasao",
+      vibrate: vibra,
       image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
       icon: "/icons/icon-192.png",
       data: { url: d.url || "/" },

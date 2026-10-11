@@ -48,3 +48,47 @@ test("Sempre: avisa desarmado só na câmera marcada; armado avisa todas", async
   await av.recebe(visita(2, 3));
   assert.deepEqual(enviados, ["Pessoa em Canal 1", "Pessoa em Canal 2"]);
 });
+
+test("zona: alerta sempre (mesmo desarmado), push com tipo e alerta aos painéis", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync, existsSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "zelo-ev-"));
+  const enviados: Record<string, unknown>[] = [];
+  const push = { aparelhos: 1, envia: async (p: Record<string, unknown>) => void enviados.push(p) };
+  const av = new Avisos(push as never, dir, (ch) => `Canal ${ch}`, async () => false, () => false, () => {});
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+  const alerta = await av.zona({
+    type: "zona", channel: 4, zona: "invasao", visita: "4-i-1791660000000", ts: 1791660000000, jpeg,
+  });
+  assert.equal(alerta?.type, "alerta");
+  assert.equal(alerta?.foto, "/eventos/4-i-1791660000000.jpg");
+  assert.ok(existsSync(join(dir, "4-i-1791660000000.jpg")));
+  assert.match(String(enviados[0].titulo), /INVASÃO — Canal 4/);
+  assert.equal(enviados[0].alerta, "invasao");
+  const c = await av.zona({ type: "zona", channel: 1, zona: "campainha", visita: "1-c-1791660000001", ts: 1791660000001 });
+  assert.match(String(enviados[1].titulo), /Campainha — Canal 1/);
+  assert.equal(c?.foto, null);
+  assert.equal(c?.teste, undefined);
+});
+
+test("zona de teste: mesmo push (som e vibração do tipo), texto e alerta marcados como teste", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const enviados: Record<string, unknown>[] = [];
+  const push = { aparelhos: 1, envia: async (p: Record<string, unknown>) => void enviados.push(p) };
+  const av = new Avisos(push as never, mkdtempSync(join(tmpdir(), "zelo-ev-")), (ch) => `Canal ${ch}`, async () => false, () => false, () => {});
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+  const i = await av.zona({ type: "zona", channel: 3, zona: "invasao", visita: "3-i-1791660000002", ts: 1791660000002, jpeg, teste: true });
+  assert.match(String(enviados[0].titulo), /TESTE DE INVASÃO — Canal 3/);
+  assert.equal(enviados[0].alerta, "invasao");
+  assert.equal(enviados[0].imagem, "/eventos/3-i-1791660000002.jpg");
+  assert.equal(i?.teste, true);
+  const c = await av.zona({ type: "zona", channel: 3, zona: "campainha", visita: "3-c-1791660000003", ts: 1791660000003, teste: true });
+  assert.match(String(enviados[1].titulo), /Teste da campainha — Canal 3/);
+  assert.equal(enviados[1].alerta, "campainha");
+  assert.equal(c?.teste, true);
+});

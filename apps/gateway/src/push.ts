@@ -78,6 +78,9 @@ function vapidJwt(aud: string, privado: KeyObject, contato: string): string {
 export class Push {
   #dados: Guardado;
   #privado: KeyObject;
+  // JWT do VAPID por serviço de push. O token vale para toda a origem e pode ser reusado
+  // (RFC 8292, seção 2): assina de novo só a cada hora, não a cada aviso.
+  #jwt = new Map<string, { token: string; ate: number }>();
 
   constructor(
     private readonly caminho: string,
@@ -130,7 +133,7 @@ export class Push {
           Urgency: "high",
           "Content-Encoding": "aes128gcm",
           "Content-Type": "application/octet-stream",
-          Authorization: `vapid t=${vapidJwt(aud, this.#privado, this.contato)}, k=${this.chavePublica}`,
+          Authorization: `vapid t=${this.#vapid(aud)}, k=${this.chavePublica}`,
         },
         body: new Uint8Array(cifra(corpo, i.keys.p256dh, i.keys.auth)),
         signal: AbortSignal.timeout(10_000),
@@ -144,6 +147,14 @@ export class Push {
     } catch (e) {
       this.log(`[push] falhou: ${String(e).slice(0, 120)}`);
     }
+  }
+
+  #vapid(aud: string): string {
+    const guardado = this.#jwt.get(aud);
+    if (guardado && Date.now() < guardado.ate) return guardado.token;
+    const token = vapidJwt(aud, this.#privado, this.contato); // expira em 12 h; trocado em 1 h
+    this.#jwt.set(aud, { token, ate: Date.now() + 3_600_000 });
+    return token;
   }
 
   #carrega(): Guardado {

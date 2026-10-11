@@ -111,6 +111,9 @@ class Config:
     # ZELO_ZOOM_IR="4,…": câmeras onde o zoom roda também em IR. Padrão nenhuma: no canal 1 à
     # noite o zoom via poste como pessoa; no canal 4 (fundo do corredor) acerta 19 de 20.
     zoom_ir: frozenset[int]
+    # ZELO_ANDANDO="4,…": câmeras onde pessoa fraca (0,15–0,35) que persiste e anda vira caixa
+    # (estabiliza.Andando). Precisa da histerese.
+    andando: frozenset[int]
 
     @property
     def display_sub(self) -> int:
@@ -150,6 +153,10 @@ def _hwaccel() -> str:
     return "" if v in ("", "software", "cpu", "off") else v
 
 
+def _canais(nome: str) -> frozenset[int]:
+    return frozenset(int(c) for c in os.environ.get(nome, "").split(",") if c.strip().isdigit())
+
+
 def load_config() -> Config:
     fonte = os.environ.get("ZELO_VIDEO_FONTE", "principal").strip().lower()
     if fonte not in FONTES:
@@ -177,7 +184,6 @@ def load_config() -> Config:
         histerese=_int("ZELO_HISTERESE", 1) == 1,
         ignorar=_caixas_ignoradas(channels),
         zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},
-        zoom_ir=frozenset(
-            int(c) for c in os.environ.get("ZELO_ZOOM_IR", "").split(",") if c.strip().isdigit()
-        ),
+        zoom_ir=_canais("ZELO_ZOOM_IR"),
+        andando=_canais("ZELO_ANDANDO"),
     )
