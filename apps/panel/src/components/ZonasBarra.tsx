@@ -11,6 +11,9 @@ interface Props {
   zonas: ZonasCamera | undefined;
   desligadas: TipoZona[];
   editando: TipoZona | null; // zona aberta no desenho, se houver
+  ignoradas: number; // caixas "não é pessoa" marcadas nesta câmera
+  ignorando: boolean; // modo de marcar/desmarcar ligado
+  onIgnorando: (v: boolean) => void;
   conectado: boolean;
   onEditar: (tipo: TipoZona) => void;
   send: (msg: ClientMsg) => void;
@@ -22,7 +25,18 @@ interface Props {
  * botões de teste disparam o alerta de verdade (aviso no celular com a foto de agora + som
  * neste painel), marcado como teste. Nada roda parado: só reage a toque.
  */
-export function ZonasBarra({ channel, zonas, desligadas, editando, conectado, onEditar, send }: Props) {
+export function ZonasBarra({
+  channel,
+  zonas,
+  desligadas,
+  editando,
+  ignoradas,
+  ignorando,
+  onIgnorando,
+  conectado,
+  onEditar,
+  send,
+}: Props) {
   const [testado, setTestado] = useState<TipoZona | null>(null);
   useEffect(() => {
     if (!testado) return;
@@ -68,6 +82,17 @@ export function ZonasBarra({ channel, zonas, desligadas, editando, conectado, on
           </span>
         );
       })}
+      <button
+        type="button"
+        aria-pressed={ignorando}
+        onClick={() => onIgnorando(!ignorando)}
+        title="Marcar na imagem uma caixa que não é pessoa nem veículo (telha, prateleira, placa): ela deixa de ser detectada ali"
+        className={`min-h-8 rounded border px-2.5 ${
+          ignorando ? "border-transparent bg-foreground font-semibold text-background" : "text-muted-foreground"
+        }`}
+      >
+        não é pessoa{ignoradas ? ` · ${ignoradas}` : ""}
+      </button>
       <span
         className="flex items-center gap-1.5 sm:ml-auto"
         title="Manda o alerta de teste aos celulares inscritos, com a foto de agora, e toca o som neste painel"

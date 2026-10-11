@@ -1,4 +1,11 @@
-import type { AvisosMsg, ClientMsg, GruposAviso, ZonasCamera } from "@zelo/protocol";
+import {
+  type AvisosMsg,
+  type ClientMsg,
+  type GruposAviso,
+  PERFIL_PADRAO,
+  type PerfilAvisos,
+  type ZonasCamera,
+} from "@zelo/protocol";
 import { BellRing, Car, Siren, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -28,6 +35,26 @@ function situacaoInicial(): Situacao {
   if (Notification.permission === "denied") return "negado";
   return "verificando";
 }
+
+// Perfis de quantidade. O intervalo vale por câmera e por tipo (pessoas / veículos).
+const INTERVALOS = [
+  { valor: 0, texto: "todos", dica: "Cada pessoa ou veículo novo avisa (até 60 por câmera a cada 10 min)" },
+  {
+    valor: 30,
+    texto: "1 a cada 30 s",
+    dica: "No máximo um aviso a cada 30 s por câmera; quem chega nesse tempo entra no mesmo aviso",
+  },
+  {
+    valor: 120,
+    texto: "1 a cada 2 min",
+    dica: "No máximo um aviso a cada 2 min por câmera; quem ficar na câmera avisa quando o tempo acabar",
+  },
+] as const;
+const SAIDAS = [
+  { valor: "silenciosa", texto: "troca em silêncio", dica: "O aviso vira \"ficou 3 min\" com a melhor foto, sem tocar de novo" },
+  { valor: "som", texto: "avisa com som", dica: "Um segundo aviso, com som: saiu da câmera, foto e tempo que ficou" },
+  { valor: "nenhuma", texto: "não avisa", dica: "Só o aviso de quando apareceu" },
+] as const;
 
 const AVISO: Partial<Record<Situacao, string>> = {
   "sem-https": "Abra o Zelo pelo endereço https do Tailscale para ativar os avisos.",
@@ -127,6 +154,25 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
     });
   };
   const algumSempre = Object.values(marcadas).some((g) => g.sempre && (g.pessoas || g.veiculos));
+
+  const perfil = avisos?.perfil ?? PERFIL_PADRAO;
+  const trocaPerfil = (p: Partial<PerfilAvisos>) => send({ type: "avisosPerfil", perfil: { ...perfil, ...p } });
+  const opcao = (ativo: boolean, texto: string, dica: string, onClick: () => void) => (
+    <button
+      key={texto}
+      type="button"
+      role="radio"
+      aria-checked={ativo}
+      disabled={!conectado}
+      onClick={onClick}
+      title={dica}
+      className={`min-h-9 rounded-full border px-3 ${
+        ativo ? "border-transparent bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+      }`}
+    >
+      {texto}
+    </button>
+  );
 
   const n = cameras.filter((ch) => {
     const g = marcadas[ch];
@@ -253,6 +299,23 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
               );
             })}
           </ul>
+          <div className="mt-3 flex max-w-md flex-col gap-2 border-t pt-3 text-xs">
+            <p className="text-muted-foreground">
+              Quantos avisos de <strong className="text-foreground">pessoa e veículo</strong> por câmera
+              (zona não entra nessa conta: campainha e invasão avisam sempre na hora):
+            </p>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Quantidade de avisos">
+              {INTERVALOS.map((o) =>
+                opcao(perfil.intervalo === o.valor, o.texto, o.dica, () => trocaPerfil({ intervalo: o.valor })),
+              )}
+            </div>
+            <p className="text-muted-foreground">Quando a pessoa ou o veículo sai da câmera:</p>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Aviso de saída">
+              {SAIDAS.map((o) =>
+                opcao(perfil.saida === o.valor, o.texto, o.dica, () => trocaPerfil({ saida: o.valor })),
+              )}
+            </div>
+          </div>
           {algumSempre && (
             <p className="mt-2 text-xs text-[color:var(--color-warn)]">
               Câmeras com Sempre avisam também com a loja aberta (na rua, ~20–37 por hora).

@@ -43,6 +43,7 @@ export interface ZeloState {
   avisos: AvisosMsg | null; // avisos no celular: câmeras marcadas e chave VAPID
   zonas: Record<number, ZonasCamera>; // zonas de invasão/campainha por câmera
   zonasDesligadas: Record<number, TipoZona[]>; // salvas mas desligadas (não alertam)
+  ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
   alerta: AlertaMsg | null; // último alerta de zona (o painel toca e mostra)
   views: Map<number, ChannelView>;
 }
@@ -82,6 +83,7 @@ export function useZeloSocket() {
     avisos: null,
     zonas: {},
     zonasDesligadas: {},
+    ignorar: {},
     alerta: null,
     views: new Map(),
   });
@@ -159,8 +161,11 @@ export function useZeloSocket() {
               return { ...s, zonas: msg.cameras, zonasDesligadas: msg.desligadas ?? {} };
             case "alerta":
               return { ...s, alerta: msg };
+            case "ignorar":
+              return { ...s, ignorar: msg.cameras };
             case "visita":
             case "zona":
+            case "aquece":
               return s; // só do detector ao gateway
             case "frame":
               return s; // quadros chegam em binário; JSON aqui seria de versão antiga

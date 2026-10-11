@@ -1,4 +1,4 @@
-import { type Box, MAX_DETECCOES, type Ponto } from "@zelo/protocol";
+import type { Box, Ponto } from "@zelo/protocol";
 import { Loader2, Lock, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
@@ -20,6 +20,7 @@ interface Props {
   pessoas: boolean;
   veiculos: boolean;
   detectando: boolean; // câmera escolhida para detecção (máx. 4)
+  maxDeteccoes: number; // teto de câmeras com detecção (do gateway)
   compacto?: boolean; // controles ocultos: só o vídeo (sem métricas nem chaves)
   assinar: (channel: number, cb: (q: QuadroAoVivo) => void) => () => void;
   onToggle: (group: "pessoas" | "veiculos", enabled: boolean) => void;
@@ -27,6 +28,9 @@ interface Props {
   // Edição de zona: tocar no vazio acrescenta ponto; arrastar um ponto o move; tocar num
   // ponto (sem arrastar) o tira. Devolve a lista inteira de pontos.
   onPontos?: (pontos: Ponto[]) => void;
+  // "Isto não é pessoa": tocar numa caixa detectada passa a ignorá-la ali; tocar numa
+  // caixa ignorada (cinza) volta a detectar. Só existe enquanto o modo está ligado.
+  onIgnorar?: (acao: { caixa?: number[]; indice?: number }) => void;
 }
 
 /** Toque na tela -> ponto normalizado da imagem (o canvas usa object-contain). */
@@ -66,11 +70,13 @@ export function CameraTile({
   pessoas,
   veiculos,
   detectando,
+  maxDeteccoes,
   compacto = false,
   assinar,
   onToggle,
   camadas,
   onPontos,
+  onIgnorar,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [temQuadro, setTemQuadro] = useState(false);
@@ -162,7 +168,27 @@ export function CameraTile({
       <div className="relative aspect-video bg-black">
         <canvas
           ref={canvasRef}
-          className={`h-full w-full object-contain ${onPontos ? "cursor-crosshair touch-none" : ""}`}
+          className={`h-full w-full object-contain ${
+            onPontos ? "cursor-crosshair touch-none" : onIgnorar ? "cursor-pointer" : ""
+          }`}
+          onClick={
+            onIgnorar
+              ? (e) => {
+                  const c = canvasRef.current;
+                  const p = c && pontoDaImagem(c, e.clientX, e.clientY);
+                  if (!p) return;
+                  const dentro = ([x, y, w, h]: number[]) =>
+                    p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
+                  // primeiro as já ignoradas (desmarcar); senão, a menor caixa detectada no toque
+                  const i = (camadas?.ignoradas ?? []).findIndex(dentro);
+                  if (i >= 0) return onIgnorar({ indice: i });
+                  const alvo = (ultimo.current?.boxes ?? [])
+                    .filter((b) => dentro([b.x, b.y, b.w, b.h]))
+                    .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+                  if (alvo) onIgnorar({ caixa: [alvo.x, alvo.y, alvo.w, alvo.h] });
+                }
+              : undefined
+          }
           onPointerDown={
             onPontos
               ? (e) => {
@@ -270,14 +296,14 @@ export function CameraTile({
           </label>
         </div>
       ) : (
-        <Travada />
+        <Travada max={maxDeteccoes} />
       )}
     </div>
   );
 }
 
 /** Chaves cinza com cadeado; o toque só explica o porquê (sem timer quando parado). */
-function Travada() {
+function Travada({ max }: { max: number }) {
   const [aviso, setAviso] = useState(false);
   useEffect(() => {
     if (!aviso) return;
@@ -295,7 +321,7 @@ function Travada() {
         type="button"
         onClick={() => setAviso(true)}
         aria-disabled
-        title={`Sem detecção nesta câmera (máximo de ${MAX_DETECCOES} ao mesmo tempo)`}
+        title={`Sem detecção nesta câmera (máximo de ${max} ao mesmo tempo)`}
         className="ml-auto flex cursor-not-allowed items-center gap-3 text-muted-foreground"
       >
         <Lock className="h-3.5 w-3.5" aria-hidden />
@@ -304,7 +330,7 @@ function Travada() {
       </button>
       {aviso && (
         <p role="status" className="mt-1 text-right text-[color:var(--color-warn)]">
-          Só {MAX_DETECCOES} câmeras podem detectar ao mesmo tempo.
+          Só {max} câmeras podem detectar ao mesmo tempo.
         </p>
       )}
     </div>

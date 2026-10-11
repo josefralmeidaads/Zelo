@@ -88,6 +88,8 @@ export function App() {
   const [controles, setControles] = useState(controlesIniciais);
   // Desenho de zona em andamento (na tela de uma câmera).
   const [editor, setEditor] = useState<{ ch: number; tipo: TipoZona; pontos: Ponto[] } | null>(null);
+  // Modo "isto não é pessoa" (na tela de uma câmera): tocar numa caixa passa a ignorá-la.
+  const [ignorando, setIgnorando] = useState(false);
   const zonaSalva = (ch: number, tipo: TipoZona) => state.zonas[ch]?.[tipo] ?? [];
   const editaZona = (ch: number, tipo: TipoZona) =>
     setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
@@ -185,15 +187,22 @@ export function App() {
       pessoas={get(ch).pessoas}
       veiculos={get(ch).veiculos}
       detectando={detectar.has(ch)}
+      maxDeteccoes={state.maxDeteccoes}
       compacto={!controles}
       assinar={assinarQuadros}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
       camadas={{
         zonas: state.zonas[ch],
         desligadas: state.zonasDesligadas[ch],
+        ignoradas: ignorando && vista === "camera" ? state.ignorar[ch] : undefined,
         edicao: editor?.ch === ch ? { tipo: editor.tipo, pontos: editor.pontos } : null,
       }}
       onPontos={editor?.ch === ch ? (pontos) => setEditor((e) => (e ? { ...e, pontos } : e)) : undefined}
+      onIgnorar={
+        ignorando && vista === "camera" && !editor
+          ? (acao) => send({ type: "ignorarCaixa", channel: ch, ...acao })
+          : undefined
+      }
     />
   );
 
@@ -402,10 +411,29 @@ export function App() {
               zonas={state.zonas[camSel]}
               desligadas={state.zonasDesligadas[camSel] ?? []}
               editando={editor?.ch === camSel ? editor.tipo : null}
+              ignoradas={state.ignorar[camSel]?.length ?? 0}
+              ignorando={ignorando}
+              onIgnorando={(v) => {
+                setIgnorando(v);
+                if (v) setEditor(null);
+              }}
               conectado={state.connected}
-              onEditar={(tipo) => editaZona(camSel, tipo)}
+              onEditar={(tipo) => {
+                setIgnorando(false);
+                editaZona(camSel, tipo);
+              }}
               send={send}
             />
+            {ignorando && (
+              <p className="text-muted-foreground">
+                <strong className="text-foreground">Toque na caixa</strong> que não é pessoa nem veículo
+                (telha, prateleira, placa): ela deixa de ser detectada naquele lugar, sem custo.{" "}
+                Toque numa caixa <strong className="text-foreground">cinza</strong> para voltar a detectar ali.
+                {!detectar.has(camSel) && (
+                  <span className="text-[color:var(--color-warn)]"> Esta câmera está sem detecção.</span>
+                )}
+              </p>
+            )}
             {editor?.ch === camSel && (
               <>
                 <p className="text-muted-foreground">

@@ -6,6 +6,7 @@ export const COR_ZONA: Record<TipoZona, string> = { invasao: "#ef4444", campainh
 export interface Camadas {
   zonas?: ZonasCamera;
   desligadas?: TipoZona[]; // salvas mas desligadas: só o contorno tracejado
+  ignoradas?: number[][]; // "isto não é pessoa": mostradas só enquanto se marca/desmarca
   edicao?: { tipo: TipoZona; pontos: Ponto[] } | null;
 }
 
@@ -82,7 +83,10 @@ export function desenha(
   }
   // alpha:false: o quadro cobre o canvas inteiro, então o navegador o compõe como opaco
   // (sem mistura com o fundo a cada quadro ao vivo).
-  const ctx = canvas.getContext("2d", { alpha: false });
+  // willReadFrequently: canvas em software. O quadro é pequeno (352×240) e a 12 por segundo
+  // por câmera o canvas acelerado enchia o processo de GPU do Edge de texturas: com 4 ao vivo,
+  // 620–790 MB de RAM oscilando → 260 MB estáveis, CPU igual ou menor (medido em 11/10).
+  const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!ctx) return;
   ctx.drawImage(img, 0, 0, w, h);
 
@@ -120,6 +124,21 @@ export function desenha(
       ctx.fillStyle = "#000";
       ctx.fillText(String(i + 1), x * w, y * h + 1);
     });
+    ctx.restore();
+  }
+
+  if (camadas?.ignoradas?.length) {
+    ctx.save();
+    ctx.strokeStyle = "#9ca3af";
+    ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
+    ctx.font = `600 ${Math.round(fontSize * 0.7)}px ui-sans-serif, system-ui, sans-serif`;
+    for (const [x, y, bw, bh] of camadas.ignoradas) {
+      ctx.strokeRect(x * w, y * h, bw * w, bh * h);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(x * w, y * h, bw * w, bh * h);
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillText("ignorada", x * w + 4, y * h + 4);
+    }
     ctx.restore();
   }
 
