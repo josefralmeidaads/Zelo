@@ -28,7 +28,7 @@ A CPU da máquina inteira (20–31%) inclui a sessão do Claude e não serve de 
 | detecção | **4 câmeras × 5 det/s** (teto; 5ª câmera entra em rodízio) |
 | detector parado | CPU ≤ 8%, RAM ≤ 320 MB (modo 26s, de dia) |
 | detector, cada câmera ao vivo a mais | ≤ +0,3 pt de CPU, ≤ +15 MB |
-| gateway | CPU ≤ 0,5%, RAM ≤ 70 MB; **nenhum timer de varredura** (só eventos/timers até o próximo compromisso) |
+| gateway | CPU ≤ 0,5%, RAM ≤ 70 MB; **nenhum timer de varredura** (só eventos/timers até o próximo compromisso). Exceções pedidas pelo usuário em 11/10, com limite: vigia do alarme (1 leitura a cada 10 s com painel visível, 30 s só para o push, **parada sem interessado**, desligável com `ZELO_ALARME_VIGIA_S=0`/`_FUNDO_S=0`) e pulso do WebSocket (1 ping por painel a cada 30 s) |
 | painel (Edge enxuto) | sem animação contínua, sem blur; JS inicial ≤ 100 KB (brotli) |
 | rede do site (relay) | só o que alguém usa: 1 stream por câmera detectando + substream de quem está ao vivo |
 | recurso novo parado | custo ~0 (sem polling, sem conexão aberta, sem thread acordando) |
@@ -45,6 +45,13 @@ mudam), mediana da confiança da trilha como limiar de aviso (perde gente andand
 reinício quem já está parado na cena (cala pessoa de verdade), push por HTTP/2 (a Apple
 responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 
+- **Pessoa de confiança média só entra com movimento na caixa** (11/10, contra falso fixo
+  como o telhado do canal 4): em 14 gravações esconderia 16 pessoas de verdade paradas
+  (limiar 10%) ou 5 (limiar 2%, que já deixa o telhado passar). Fica `ZELO_IGNORAR_<canal>`.
+- **Confirmar em 66 ms também o aviso comum** e **acordar no movimento a cada pausa**
+  (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
+  canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
+
 ## Adotado em 11/10 (medido; detalhes em `docs/relatorio-2026-10-11.md`)
 
 | mudança | antes | depois |
@@ -55,6 +62,10 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 
 | painel: canvas em software | Edge, 4 ao vivo: 620–790 MB | 255–261 MB, CPU igual ou menor |
 | push por HTTP/1.1 com conexão mantida e aquecida | Apple: 589 ms por aviso espaçado | 195 ms (213 ms no primeiro, com a dica) |
+
+| `ZELO_RAPIDO` (câmera que avisa) | alerta de zona espera até 400 ms | 100–133 ms antes; +0,21% de um núcleo por câmera parada, +1,5% de inferências |
+| vigia do alarme (`vigia.ts`) | estado só ao abrir o painel ou clicar | sozinho em até 10 s (painel) / 30 s (push); 244 ms e ≤ 10 ms de CPU por leitura; gateway 0,0–0,2% |
+| atalho sem turbo (`build-se-mudou.mjs`) | turbo ~1 s para conferir o cache (e bloqueado pelo Windows desde 15h04) | 0,09 s quando nada mudou |
 
 Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não
 infere); valem quando há movimento. Teste de carga com vídeo de verdade:

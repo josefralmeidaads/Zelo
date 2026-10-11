@@ -1,5 +1,35 @@
 # TODO
 
+## Branch feat/painel-celular (11/10/2026, tarde) — spec em docs/specs/painel-celular.md
+
+- [x] **Painel para o celular**: seções embaixo (Câmeras · Alarme · Avisos · Ajustes), vídeo de
+  borda a borda sem faixas pretas, toque de 44 px, áreas seguras; PC com as seções no
+  cabeçalho. JS 85,5 → 87,7 KB.
+- [x] Legenda de cada câmera ao vivo (fps, inferência, det/s, modelo, GPU) também no celular.
+- [x] "Carregando" legível sobre foto/vídeo.
+- [x] **Aviso quando o alarme arma ou desarma** (liga/desliga em Avisos).
+- [x] **Estado do alarme sozinho** (vigia: 10 s com painel visível, 30 s só para o push,
+  parada sem interessado). 244 ms e ≤ 10 ms de CPU por leitura.
+- [x] **Latência do alerta de zona** (`ZELO_RAPIDO`): 100–133 ms antes na simulação, +1,5% de
+  inferências; pega quem atravessa a zona rápido (11 a mais, todos reais).
+- [x] **Conexão**: pulso do WebSocket (painel morto sai em ~90 s), reconexão na hora.
+- [x] **Canal 4, cumeeira/cano como pessoa** (26s, tarde): caixa no `ZELO_IGNORAR_4`.
+  Regra geral por movimento na caixa: rejeitada (esconderia gente parada).
+- [x] **Atalho sem turbo** (`scripts/build-se-mudou.mjs`): o Smart App Control bloqueou o
+  `turbo.exe` às 15h04.
+- [ ] Usuário: conferir o painel novo no iPhone e no Android (áreas seguras, toque, legenda).
+- [ ] Aviso e estado do alarme: conferir numa armação/desarmação **de verdade** pelo teclado
+  (testado só com a central de mentira; na de verdade, só leitura).
+- [ ] Vigia do alarme: olhar o resumo de hora em hora no log por uns dias (falhas, central
+  ocupada). Se a Intelbras limitar as leituras, subir `ZELO_ALARME_VIGIA_FUNDO_S`.
+- [ ] `ZELO_RAPIDO` ao vivo com zona ligada: medir CPU/GPU à noite (hoje as zonas estavam
+  desligadas no painel; o custo veio de simulação e da pilha isolada).
+- [ ] Falsos fixos que mudam com o sol (3 no canal 4 até agora): ideia a medir com gravações
+  longas — caixa de pessoa fraca (< 0,5) que não sai do lugar por muitos minutos entra
+  sozinha na lista de ignorar. Não feito: precisa de gravações de 30+ min para provar que
+  não esconde gente sentada.
+- [ ] `pnpm dev`/`pnpm start` (turbo) bloqueados nesta máquina pelo Smart App Control.
+
 ## Branch feat/precisao-desempenho (11/10/2026) — pedido do usuário às 7h23
 
 Regra de sempre: nada piora; cada item entra com medida antes/depois e amostras a olho.

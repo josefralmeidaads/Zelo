@@ -38,8 +38,8 @@ Pesquise na web (docs oficiais, papers recentes) antes de técnica nova e cite a
 ```bash
 pnpm install            # instala tudo (Node); o detector usa uv sync à parte
 pnpm dev                # turbo: sobe painel + gateway + detector em modo dev
-pnpm build              # painel estático + gateway empacotado + modelo exportado
-pnpm start              # turbo run start (dev/manual). O atalho usa scripts/start.cmd: turbo run build + node dist (-145 MB)
+pnpm build              # scripts/build-se-mudou.mjs: reconstrói painel e gateway se mudaram (sem turbo)
+pnpm start              # turbo run start (dev/manual). O atalho usa scripts/start.cmd: build-se-mudou + node dist
 pnpm --filter detector  ...   # tarefas do detector
 ```
 
@@ -118,8 +118,9 @@ uv run zelo-detector    # roda o detector standalone
   ganho para o celular. Gateway escuta só em `127.0.0.1` (`ZELO_HOST`).
 - **Alarme (09/10):** armar/desarmar a central Intelbras ANM 24 Net G2 pelo Cloud
   (ISECNet v1, `amt.intelbras.com.br:9015`), portado do ZELO_SECURITY_IA
-  (`apps/gateway/src/alarme.ts`). Custo zero parado: sem timer; lê ao abrir/voltar ao
-  painel (cache 20 s), no "atualizar" e após comando (~300 ms por leitura). ARMAR com a
+  (`apps/gateway/src/alarme.ts`). Lê ao abrir/voltar ao
+  painel (cache 20 s), no "atualizar", após comando (~300 ms por leitura) e, desde 11/10,
+  pela vigia (ver abaixo). ARMAR com a
   central desarmada faz DESARMAR → ARMAR (bug do projeto anterior: armar direto era
   recusado por "setores abertos"); com setor aberto, anula e arma (desfaz se não armar).
   Estado vem da central e é igual em todos os painéis. `ALARME_MAC`/`ALARME_SENHA` no `.env`.
@@ -192,6 +193,26 @@ uv run zelo-detector    # roda o detector standalone
   gateway, somado ao `ZELO_IGNORAR_<canal>`). `ZELO_MAX_DETECCOES` (padrão 4; 8 medido com
   gravações). Painel: canvas em software (`willReadFrequently`), Edge com 4 ao vivo 620–790 →
   260 MB. "Recanto das Flores" saiu do `.env`. Teste de carga: `ZELO_ARQUIVO_<n>=720p|sub`.
+- **Branch `feat/painel-celular` (11/10, tarde):** painel redesenhado para o celular (skill
+  ui-ux-pro-max; spec `docs/specs/painel-celular.md`): abas Câmeras · Alarme · Avisos ·
+  Ajustes (barra embaixo no celular, cabeçalho no PC), vídeo na proporção do quadro, toque de
+  44 px, áreas seguras, sem emoji como ícone; fora da aba Câmeras não corre vídeo.
+  `AlarmeControle` tem variante `barra` (PC) e `pagina`. **`ZELO_RAPIDO`** (padrão 1, só em
+  câmera que avisa): acorda no movimento com a cena parada e confirma em 66 ms quem pôs os pés
+  numa zona (alerta 100–133 ms antes; +1,5% de inferências). Push quando o **alarme** arma ou
+  desarma (`PerfilAvisos.alarme`). O service worker repassa o alerta de zona à página aberta.
+  Rollback: `backup/2026-10-11-antes-painel-celular`.
+- **Vigia do alarme (11/10, `apps/gateway/src/vigia.ts`):** o estado chega sozinho, sem
+  "atualizar". O gateway lê a central a cada 10 s com painel visível (`ZELO_ALARME_VIGIA_S`),
+  a cada 30 s sem painel mas com aparelho que quer o aviso do alarme
+  (`ZELO_ALARME_VIGIA_FUNDO_S`), e **não lê sem interessado** (0 = desliga). Leitura calada
+  (`Alarme.espiar`): 244 ms, ≤ 10 ms de CPU; recuo até 5 min quando falha. Painel manda
+  `alarme: ver/sai` conforme a visibilidade. Pulso do WebSocket a cada 30 s (painel morto sai
+  em ~90 s). **Testar alarme sem tocar na central de verdade:**
+  `apps/gateway/test/central-falsa.ts` + `ZELO_ALARME_NUVEM=127.0.0.1:<porta>`.
+- **Smart App Control bloqueou o `turbo.exe` (11/10, 15h04):** o atalho (`scripts/start.cmd`)
+  e o `pnpm build` usam `scripts/build-se-mudou.mjs` (só node; reconstrói o que mudou, 0,09 s
+  quando nada mudou). `pnpm dev`/`pnpm start` (turbo) não rodam nesta máquina.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
