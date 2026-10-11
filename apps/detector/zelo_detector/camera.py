@@ -74,6 +74,13 @@ def emit_quadro(cabecalho: dict, jpeg: bytes) -> None:
     _escreve(b"F", struct.pack("<I", len(cab)) + cab + jpeg)
 
 
+def _bgr(frame: av.VideoFrame) -> np.ndarray:
+    """Quadro em BGR. threads=1: o padrão do swscale espalha a conversão em várias threads e
+    gasta 4,2 ms de CPU para ganhar nada (0,9 ms de relógio nos dois casos); com uma thread
+    são 0,8 ms de CPU e os mesmos pixels (medido em 11/10, 720p)."""
+    return frame.to_ndarray(format="bgr24", threads=1)
+
+
 class _Cadencia:
     """Limita um evento a `hz` por segundo descartando frames, sem enfileirar.
 
@@ -256,7 +263,7 @@ class Canal:
             # Cena parada: mantém as caixas da última inferência e nem converte o quadro.
             if self._portao is None or mini is None or self._portao.precisa_inferir(mini, now):
                 t = time.time()
-                img = frame.to_ndarray(format="bgr24")
+                img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
                 t = time.time()
                 if self._histerese is None:
@@ -294,7 +301,7 @@ class Canal:
         if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):
             if img is None:
                 t = time.time()
-                img = frame.to_ndarray(format="bgr24")
+                img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
 
@@ -324,7 +331,7 @@ class Canal:
                 "zona": zona,
                 "visita": f"{self.channel}-{_LETRA[zona]}-{int(now * 1000)}",
                 "ts": int(now * 1000),
-                "jpeg": foto_teste(frame.to_ndarray(format="bgr24"), zona, pontos),
+                "jpeg": foto_teste(_bgr(frame), zona, pontos),
                 "teste": True,
             }
         )
@@ -478,8 +485,38 @@ class _Stream(threading.Thread):
                 )
         return av.open(url, options=_RTSP_OPTS, timeout=8)
 
+    def _ler_arquivo(self, caminho: str) -> None:
+        """Teste de carga: a gravação no lugar do DVR, em laço e no ritmo do vídeo."""
+        self.canal.phase(self.sub, "streaming")
+        while not self._parar.is_set():
+            container = av.open(caminho)
+            try:
+                vstream = container.streams.video[0]
+                vstream.thread_type = "SLICE"
+                vstream.codec_context.thread_count = 1
+                codec = vstream.codec_context.name
+                inicio, t0 = time.time(), None
+                for frame in container.decode(vstream):
+                    if self._parar.is_set():
+                        break
+                    t = float(frame.time or 0.0)
+                    t0 = t if t0 is None else t0
+                    # buraco na gravação não vira espera longa: retoma o relógio
+                    espera = (t - t0) - (time.time() - inicio)
+                    if espera > 1.0:
+                        inicio, t0, espera = time.time(), t, 0.0
+                    if espera > 0:
+                        time.sleep(espera)
+                    self.canal.on_frame(self.sub, frame, codec)
+            finally:
+                container.close()
+
     def _ler(self) -> None:
         cfg = self.canal.cfg
+        arquivo = cfg.arquivos.get(self.canal.channel)
+        if arquivo:
+            self._ler_arquivo(arquivo)
+            return
         self.canal.phase(self.sub, "conectando")
         container = self._abrir(cfg.rtsp_url(self.canal.channel, self.sub))
         try:

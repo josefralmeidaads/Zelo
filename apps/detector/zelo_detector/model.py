@@ -73,9 +73,12 @@ def _ov_config(core: ov.Core, device: str) -> dict[str, str]:
     """ZELO_OV_CONFIG="CHAVE=valor;..." (ex.: GPU_QUEUE_THROTTLE=LOW) para A/B de
     propriedades do OpenVINO sem mexer no código. Chave que o device não suporta é
     ignorada (a mesma linha serve para GPU e CPU)."""
-    texto = os.environ.get("ZELO_OV_CONFIG", "").strip()
-    if not texto:
-        return {}
+    # Padrão GPU_QUEUE_THROTTLE=LOW: com MEDIUM (o padrão do OpenVINO) a thread que chama
+    # fica girando enquanto a GPU trabalha — a inferência gastava de CPU o mesmo que de
+    # relógio. Com LOW ela dorme: 26s 15,6 -> 6,2 ms de CPU por inferência, 26n 11,1 -> 6,6,
+    # +0,5 a +0,9 ms de latência e as mesmas caixas (medido em 11/10, 20 inferências/s).
+    padrao = "GPU_QUEUE_THROTTLE=LOW"
+    texto = f"{padrao};{os.environ.get('ZELO_OV_CONFIG', '').strip()}"
     suportadas = set(core.get_property(device, "SUPPORTED_PROPERTIES"))
     pares = (p.split("=", 1) for p in texto.split(";") if "=" in p)
     return {k.strip(): v.strip() for k, v in pares if k.strip() in suportadas}
