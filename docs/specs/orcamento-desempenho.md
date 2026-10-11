@@ -52,6 +52,9 @@ reinício quem já está parado na cena (cala pessoa de verdade).
 | `GPU_QUEUE_THROTTLE=LOW` (`model._ov_config`) | 26s: 15,6 ms de CPU por inferência | 6,2 ms, +0,9 ms de latência, mesmas caixas |
 | Auto sobe para o 26s com 850 MB livres (era 1200) | de dia ficava no 26n | 26s; CPU igual, GPU parada 0 → 6% |
 
+| painel: canvas em software | Edge, 4 ao vivo: 620–790 MB | 255–261 MB, CPU igual ou menor |
+| push por HTTP/2 com conexão mantida e aquecida | 401–451 ms por aviso espaçado | 3–4 ms (185 ms no primeiro) |
+
 Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não
 infere); valem quando há movimento. Teste de carga com vídeo de verdade:
 `ZELO_ARQUIVO_<n>` + `ZELO_DADOS` sobem uma segunda pilha sem tocar na de produção.

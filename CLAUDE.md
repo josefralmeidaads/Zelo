@@ -182,6 +182,14 @@ uv run zelo-detector    # roda o detector standalone
   (pasta de dados do gateway) + outra porta = segunda pilha isolada. Medido: 38 avisos/min
   custam +4 pontos de um núcleo; alerta de zona em 26–34 ms. Relatório:
   `docs/relatorio-2026-10-11.md`.
+- **Branch `feat/avisos-perfil` (11/10, tarde):** push por **HTTP/2 com conexão mantida e
+  aquecida** (`push.ts`; o detector manda `aquece` quando alguém aparece): abrir conexão com a
+  Apple custa 379 ms e era pago em quase todo aviso. **Perfil de avisos** global
+  (`PerfilAvisos`: intervalo 0/30/120 s por câmera e grupo; saída silenciosa, com som ou
+  nenhuma); zonas sempre imediatas. **"Não é pessoa" pela tela** (`ignorar` no estado do
+  gateway, somado ao `ZELO_IGNORAR_<canal>`). `ZELO_MAX_DETECCOES` (padrão 4; 8 medido com
+  gravações). Painel: canvas em software (`willReadFrequently`), Edge com 4 ao vivo 620–790 →
+  260 MB. "Recanto das Flores" saiu do `.env`. Teste de carga: `ZELO_ARQUIVO_<n>=720p|sub`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

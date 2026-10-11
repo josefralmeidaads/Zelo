@@ -22,8 +22,18 @@ Regra de sempre: nada piora; cada item entra com medida antes/depois e amostras 
 - [ ] **Som do alerta no celular** (pedido das 8h: só tocava no PC): corrigido no código
   (categoria de mídia no iPhone, todo toque religa o áudio, Android vibra). **Falta o usuário
   conferir no iPhone e no Android**: aqui só deu para testar no navegador do PC.
-- [ ] Marcar "isto não é pessoa" **pela tela** (tocar na caixa → ignorar ali), sem editar o
-  `.env` nem reiniciar. Não feito.
+- [x] Marcar "isto não é pessoa" **pela tela**: botão na tela da câmera; tocar na caixa
+  ignora ali, tocar na cinza volta. Sem `.env`, sem reiniciar.
+- [x] **Latência do aviso**: conexão HTTP/2 mantida e aquecida quando alguém aparece. Aviso
+  espaçado: 401–451 ms → 3–4 ms com a conexão aberta, ~185 ms no primeiro depois de parado.
+- [x] **Perfil de avisos**: todos · 1 a cada 30 s · 1 a cada 2 min; saída em silêncio, com
+  som ou sem. Medido: 44 → 20 → 10,5 avisos/min, zonas iguais e imediatas.
+- [x] **8 câmeras**: `ZELO_MAX_DETECCOES`; medido com gravações (8 detectando + 8 ao vivo:
+  114% de um núcleo, 12 quadros/s, inferência 17–37 ms). Padrão segue 4.
+- [x] **Painel no Edge**: canvas em software, 620–790 MB → 260 MB com 4 ao vivo.
+- [ ] 8 câmeras **no local**: medir a rede do site e a GPU com 8 streams de verdade antes de
+  ligar `ZELO_MAX_DETECCOES=8`.
+- [ ] Painel com canvas em software: medir no celular (aqui só no Edge do PC).
 - [ ] Canal 3: falso no canto de baixo (prateleira), 2 vezes em 10/10. Quando voltar, a caixa
   sai no log do gateway.
 

@@ -108,11 +108,98 @@ push para um serviço falso local. A produção ficou no ar. Fases intercaladas 
   a cada 10 min; 1 alerta por zona por minuto = 104/min no máximo), abaixo do limite do FCM
   (240/min por aparelho). Subir o teto não custa CPU, só enche o celular.
 
-## 6. O que falta
+## 6. Tarde: avisos sob medida, latência do push, 8 câmeras e painel no Edge (branch `feat/avisos-perfil`)
+
+### 6.1 Latência do aviso: a conexão com o serviço de push
+- **Achado:** o aviso pronto levava 26–50 ms dentro do Zelo, mas abrir a conexão com a Apple
+  custa **379 ms** e era pago em quase todo aviso (o `fetch` do Node fecha a conexão depois de
+  4 s parada). Medido de verdade, com endereço inválido (não chega a aparelho nenhum):
+  primeiro pedido 483 ms, com a conexão aberta **143 ms**. FCM: 84 ms só para conectar.
+- **Feito** (`push.ts`): HTTP/2 com uma sessão por serviço, mantida enquanto houver uso (fecha
+  sozinha depois de 10 min parada; nenhum timer nosso). E o detector manda uma dica quando
+  alguém **aparece** numa câmera que pode avisar (`aquece`, no máximo uma a cada 20 s por
+  câmera): o gateway abre a conexão enquanto a trilha se confirma, e relê a central se o
+  aviso depender do alarme. Serviço que não fala HTTP/2 cai no `fetch`.
+- **Medido** com o serviço falso demorando 380 ms para aceitar conexão nova, avisos a cada 8 s:
+
+| | atraso por aviso |
+|---|---|
+| como era (`fetch`) | 401–451 ms em todos |
+| HTTP/2, sessão mantida | 402 ms no primeiro, depois **3–4 ms** |
+| primeiro aviso depois de muito tempo parado | ~395 ms |
+| idem, com a dica 200 ms antes | **~185 ms** |
+
+### 6.2 Quantos avisos: perfil escolhido no painel
+Em **avisos**, duas escolhas que valem para todas as câmeras (zonas não entram: campainha e
+invasão são sempre na hora):
+- **Quantos avisos de pessoa e veículo:** todos · 1 a cada 30 s · 1 a cada 2 min (por câmera e
+  por tipo). Quem chega dentro do intervalo entra no aviso que está aberto; se continuar na
+  câmera quando o intervalo acabar, avisa então. Ninguém que fica é pulado.
+- **Quando sai da câmera:** troca em silêncio (como era: "ficou 3 min" + melhor foto) · avisa
+  com som ("Pessoa saiu de Canal 1", foto, horário e tempo que ficou) · não avisa.
+
+Medido na pilha isolada (4 câmeras de rua cheia, 8 zonas, fases de 90 s):
+
+| perfil | avisos/min | entradas | saídas | zonas | alerta de zona |
+|---|---|---|---|---|---|
+| todos | 44 | 31 | 30 silenciosas | 6 | 34 ms |
+| 1 a cada 30 s | 20 | 12 | 14 | 5 | 24 ms |
+| 1 a cada 2 min | 10,5 | 3 | 5 | 8 | 32 ms |
+| todos, saída com som | 41 | 29 | 27 com som | 6 | 33 ms |
+
+O perfil não muda o custo do detector de forma mensurável (38–46% de um núcleo em todas as
+fases, é a rua cheia inferindo); o gateway cai de 0,31% para 0,10% de um núcleo. Todos os
+avisos saíram por HTTP/2 numa única conexão.
+
+**Sugestão de uso:** zonas sempre ligadas onde há porta/área proibida (é o aviso que importa
+e sai em ~0,25 s); pessoas e veículos em **1 a cada 30 s** com saída **em silêncio** nas
+câmeras de rua; **todos** só em câmera interna, onde qualquer pessoa é notícia.
+
+### 6.3 "Isto não é pessoa" pela tela
+Na tela da câmera, botão **não é pessoa**: tocar numa caixa detectada passa a ignorá-la
+naquele lugar; tocar na caixa cinza volta a detectar. Guardado no gateway (`ignorar`), somado
+ao `ZELO_IGNORAR_<canal>` do `.env`, vale na hora e sem reiniciar. Custo: uma comparação por
+caixa detectada. Testado na pilha isolada (caixa presente em 15/15 amostras antes, 0/15
+depois de ignorar, 25/25 depois de desmarcar) e na produção pelo navegador.
+
+### 6.4 Oito câmeras
+`ZELO_MAX_DETECCOES` (padrão 4) deixa subir o teto de câmeras com detecção. Medido com 8
+câmeras lendo gravações de rua cheia (pior caso: todas inferindo sem parar), substream de
+verdade no ao vivo, 26s, com a produção rodando ao lado:
+
+| | detector (um núcleo) | RAM | gateway | ao vivo | inferência |
+|---|---|---|---|---|---|
+| 4 detectando, ninguém assistindo | 36% | 323 MB | 0,3% | — | — |
+| 4 detectando, 8 ao vivo | 46% | 339 MB | 2,9% | 12 quadros/s nas 8 | 14–30 ms |
+| 8 detectando, ninguém assistindo | 91% | 369 MB | 0,2% | — | — |
+| 8 detectando, 8 ao vivo | 114% | 388 MB | 3,9% | 11,9 nas 8 | 17–37 ms |
+
+Alerta de zona em 21–36 ms em todos (pior 69 ms). Cabe: 8 detectando no pior caso é ~9,5% da
+máquina e a inferência fica bem abaixo do orçamento de 200 ms. O padrão continua 4 até medir
+no local com as câmeras de verdade (rede do site e GPU não foram medidas aqui com 8 streams).
+A câmera de teste "Recanto das Flores" saiu do `.env`.
+
+### 6.5 Painel buildado no Edge
+Atalhos conferidos: TERMINAL → `scripts\start.cmd` (build com cache + `node dist`); PAINEL →
+Edge em modo app. Medido com os mesmos argumentos do atalho, perfil de teste, 4 câmeras ao vivo:
+
+| | RAM (privada, todos os processos do Edge) | CPU (um núcleo) |
+|---|---|---|
+| antes | 620–790 MB, oscilando (processo de GPU 300–640 MB) | 43–48% |
+| canvas em software (`willReadFrequently`) | **255–261 MB**, estável (GPU 107–116 MB) | 26–48% |
+
+O quadro ao vivo é pequeno; desenhá-lo na GPU só enchia o processo de GPU de texturas. A
+mudança é no código do painel, então vale também sem o atalho. No celular não foi medido.
+
+## 7. O que falta
 - Conferir **no celular**: som da sirene/campainha com o painel aberto (iPhone no silencioso
-  e fora dele; Android) e a chegada do aviso de teste.
-- Marcar "isto não é pessoa" pela tela (hoje é pelo `ZELO_IGNORAR_<canal>` no `.env`).
-- Canal 3: falso no canto de baixo (prateleira), 2 vezes em 10/10; sem caixa no log ainda.
+  e fora dele; Android), a chegada do aviso de teste e o painel com o canvas em software.
+- A latência nova do push foi medida com o serviço falso e com pedidos inválidos à Apple;
+  um aviso de verdade no iPhone ainda não foi cronometrado.
+- 8 câmeras no local: rede do site e GPU com 8 streams de verdade, antes de
+  `ZELO_MAX_DETECCOES=8`.
+- Canal 3: falso no canto de baixo (prateleira), 2 vezes em 10/10; quando voltar, marcar pela
+  tela com **não é pessoa**.
 - `ruff` segue bloqueado pelo App Control nesta máquina.
 
 Fontes: [Frigate: filtros de objeto](https://docs.frigate.video/configuration/object_filters),
@@ -120,9 +207,12 @@ Fontes: [Frigate: filtros de objeto](https://docs.frigate.video/configuration/ob
 [MDN: AudioSession.type](https://developer.mozilla.org/docs/Web/API/AudioSession/type),
 [WebKit: áudio no modo silencioso](https://bugs.webkit.org/show_bug.cgi?id=251532),
 [Apple: web push no iOS](https://developer.apple.com/forums/thread/732594),
-[WebKit: cota de push silencioso](https://webkit.googlesource.com/WebKit/+/108ccb442e40e9705d212e74c1f213e3b5a0ea05).
+[WebKit: cota de push silencioso](https://webkit.googlesource.com/WebKit/+/108ccb442e40e9705d212e74c1f213e3b5a0ea05),
+[RFC 8030, Web Push sobre HTTP/2](https://datatracker.ietf.org/doc/html/rfc8030),
+[MDN: willReadFrequently](https://developer.mozilla.org/docs/Web/API/HTMLCanvasElement/getContext).
 
 ## Como desfazer
-`git checkout feat/zonas` (ou a tag `backup/2026-10-10-zonas-teste-teto`). No `.env`, a caixa
+Só a tarde: `git checkout feat/precisao-desempenho` (tag `backup/2026-10-11-precisao-desempenho`).
+O dia todo: `git checkout feat/zonas` (ou a tag `backup/2026-10-10-zonas-teste-teto`). No `.env`, a caixa
 da telha está em `ZELO_IGNORAR_4`; para voltar a fila da GPU ao padrão antigo sem mexer no
 código: `ZELO_OV_CONFIG=GPU_QUEUE_THROTTLE=MEDIUM`.
