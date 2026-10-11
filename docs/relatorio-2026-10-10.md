@@ -559,6 +559,30 @@ Média: desligado 4,5% / GPU 6%; ligado 5,05% / GPU 7,5%. A diferença entre dua
 Decisão: **fica desligado** — não pelo custo, pelo ganho pequeno; reavaliar depois de ver o
 canal 4 ao vivo com o zoom corrigido. Medições em `medicoes/2026-10-10_2157_ab-andando`.
 
+## 33. Avisos falsos no canal 4 entre 22h05 e 22h26 (e o que foi feito)
+- **O que aconteceu:** 30 avisos "Pessoa em Canal 4" sem ninguém (fotos: beira do telhado,
+  quina do muro, cano) e 2 "Pessoa em Canal 3" (canto de baixo, prateleira, 21h40 e 22h25).
+  Foram ao celular do usuário, menos o das 21h40: nessa hora o push estava apontado para o
+  serviço falso do teste (21h13–21h57) — erro meu, ficou tempo demais.
+- **Causa 1, medida:** o zoom do canal 4 em IR vê a beira do telhado como "PESSOA" do tamanho
+  do recorte inteiro (0,35–0,80, piscando). Já acontecia (avisos das 19h18 e 19h28, com a
+  foto no lugar errado por causa do item 28). A área (22% do recorte) passava por pouco no
+  limite de 25%. **Novo limite: caixa do zoom com mais de 80% da altura do recorte sai**
+  (`zoom._MAX_ALTURA`). Em 7 gravações tira 24 caixas, todas no telhado do canal 4 à noite
+  (conferidas), e mantém as outras 1.549 caixas de pessoa do zoom.
+- **Causa 2, provável:** cada reinício da pilha (5 no A/B do item 32, mais os meus) avisa de
+  novo o que já está na tela. Sem reinício e sem carga, 150 s de observação do canal 4 com o
+  pipeline do runtime: nenhuma caixa de pessoa.
+- **Não fechado:** os avisos das 22h24–22h26 têm a foto mais à direita (telhado + cano), fora
+  do recorte do zoom, e não se repetiram na observação. Pode ser bicho no telhado ou inseto
+  perto do infravermelho. Para pegar na próxima: o log do gateway agora traz a **caixa** de
+  cada aviso (`caixa=x,y,w,h`), pronta para o `ZELO_IGNORAR_<canal>`.
+- `ZELO_IGNORAR_4` estava em coordenadas do erro do zoom (0,56;0;0,048;0,207); passou para as
+  certas (0,52;0;0,096;0,414) no `.env`.
+- O rastreio novo (item 30) **não** é a causa: nas 3 gravações do canal 4 à noite dá os
+  mesmos 4 avisos de pessoa que o antigo, e um falso parado que pisca dá o mesmo número de
+  avisos nos dois (simulado, 3 sementes).
+
 ## Como desfazer
 - Tudo desta noite: `git checkout backup/2026-10-10-antes-zonas`.
 - Só este bloco (21h–22h30): `git revert` do commit "Adiciona liga/desliga de zona…" ou

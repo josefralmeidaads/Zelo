@@ -164,7 +164,9 @@ uv run zelo-detector    # roda o detector standalone
   de teste (push com a foto de agora). **Teto medido: 104 avisos/min** com 4 câmeras e 8 zonas
   (detector 1,5% de um núcleo, gateway 2,2%); alerta 0,2 s depois de os pés entrarem.
   **Erro corrigido:** a caixa do zoom era convertida duas vezes e saía deslocada ao vivo
-  (`camera._com_zoom`; no canal 4 à noite 62% das caixas de pessoa vêm do zoom).
+  (`camera._com_zoom`; no canal 4 à noite 62% das caixas de pessoa vêm do zoom); o zoom
+  descarta caixa com mais de 80% da altura do recorte (telhado virava "PESSOA"). O log do
+  gateway traz a caixa de cada aviso (`caixa=x,y,w,h`) para o `ZELO_IGNORAR_<canal>`.
   `ZELO_ANDANDO=4` (pessoa fraca que anda) existe, desligado: ganho pequeno. Testar push sem
   tocar o celular do usuário: serviço de push falso local. Spec: `docs/specs/zonas.md`.
   Rollback: `backup/2026-10-10-antes-zonas`.

@@ -75,6 +75,16 @@ def test_fraca_do_zoom_vai_para_o_andando_no_lugar_certo():
     _confere(d)
 
 
+def test_caixa_da_altura_toda_do_recorte_nao_entra():
+    # beira do telhado do canal 4: "PESSOA" de cima a baixo do recorte (área dentro do limite)
+    from zelo_detector.zoom import Zoom
+
+    z = Zoom((0.3, 0.0, 0.5, 0.5))
+    telhado = Detection("PESSOA", 0.8, 0.6, 0.0, 0.22, 0.98)
+    longe = Detection("PESSOA", 0.5, 0.42, 0.32, 0.07, 0.28)
+    assert [d.conf for d in z.junta([], [telhado, longe])] == [0.5]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):

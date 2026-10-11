@@ -358,8 +358,18 @@ class AvisosCamera:
         for t in novas:
             contagem[t.caixa["cls"]] = contagem.get(t.caixa["cls"], 0) + 1
         foto = _jpeg(_recorte(img, [t.caixa for t in novas], 0.35, 1 / 3))
+        # As caixas vão junto só para o log do gateway: aviso falso num ponto fixo (telhado,
+        # prateleira) vira ZELO_IGNORAR_<canal> copiando daqui, sem caçar a caixa ao vivo.
+        caixas = [[t.caixa[k] for k in ("x", "y", "w", "h")] for t in novas]
         return self._evento(
-            "visita", visita, agora, grupo=g, fase="entrou", contagem=contagem, jpeg=foto
+            "visita",
+            visita,
+            agora,
+            grupo=g,
+            fase="entrou",
+            contagem=contagem,
+            caixas=caixas,
+            jpeg=foto,
         )
 
     def _zonas(self, vistas: list[_Trilha], agora: float, img: np.ndarray | None) -> list[dict]:

@@ -68,7 +68,9 @@ export class Avisos {
       const corpo = `${resumo(m.contagem, m.grupo)} · ${hora(m.ts)}`;
       this.#avisadas.set(m.visita, { titulo, corpo });
       if (this.#avisadas.size > 100) this.#avisadas.delete(this.#avisadas.keys().next().value as string);
-      this.log(`[avisos] ${titulo} (${corpo})`);
+      // A caixa no log: se o aviso for falso num ponto fixo, é ela que vai no ZELO_IGNORAR.
+      const onde = (m.caixas ?? []).map((c) => c.join(",")).join(";");
+      this.log(`[avisos] ${titulo} (${corpo})${onde ? ` caixa=${onde}` : ""}`);
       await this.push.envia({
         titulo,
         corpo,

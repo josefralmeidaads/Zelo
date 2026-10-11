@@ -21,6 +21,11 @@
   de cair em cima da pessoa).
 - [ ] `ZELO_ANDANDO=4`: desligado. Ganho pequeno (+2 a +8 caixas por gravação no canal 4);
   decidir depois de ver o canal 4 ao vivo com o zoom corrigido.
+- [ ] **Avisos falsos no canal 4 à noite** (telhado/cano; 22h05–22h26 de 10/10) e no canto de
+  baixo do canal 3: o zoom deixou de aceitar caixa da altura toda do recorte; se voltar, a
+  caixa do aviso está no log do gateway (`caixa=x,y,w,h`) → `ZELO_IGNORAR_<canal>`.
+- [ ] Reinício da pilha avisa de novo quem já está na tela (pessoa parada/falso fixo): avaliar
+  não avisar nos primeiros segundos depois de subir.
 - [ ] Ideia: ligar/desligar zona por horário (a agenda do alarme já existe).
 - [ ] `ruff` não roda nesta máquina (App Control bloqueia): lint do Python ficou sem passar.
 - [ ] Usuário: desenhar as zonas reais e conferir um alerta no celular e no PC.

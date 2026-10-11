@@ -235,6 +235,7 @@ export interface VisitaMsg {
   visita: string; // "<câmera>-<p|v>-<epoch ms do início>"; vira a tag da notificação
   ts: number; // início da visita (epoch ms)
   contagem?: Record<string, number>; // entrou: por classe na foto ({CARRO: 1, MOTO: 1})
+  caixas?: number[][]; // entrou: [x, y, w, h] de cada objeto (para o log e o ZELO_IGNORAR)
   jpeg?: string; // entrou: foto (base64), melhor quadro dos primeiros ~2 s
   duracaoS?: number; // saiu: quanto tempo ficou
 }

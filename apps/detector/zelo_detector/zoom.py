@@ -29,6 +29,11 @@ _MESMA = 0.5
 # Objeto que ocupa mais que isso do recorte não é "pequeno ao longe": o quadro inteiro já o
 # vê. No canal 4 à noite a única caixa falsa do zoom era um "PESSOA" enorme sobre o telhado.
 _MAX_AREA = 0.25
+# Nem o que vai de cima a baixo do recorte: pessoa desse tamanho o quadro inteiro já vê, e
+# no canal 4 à noite a beira do telhado e a quina do muro viravam "PESSOA" com a altura toda
+# do recorte (0,35–0,80, piscando): 24 avisos falsos em 20 min em 10/10. A área (22% do
+# recorte) passava por pouco no limite acima.
+_MAX_ALTURA = 0.8
 
 
 def _sobrepoe(a: Detection, b: Detection) -> float:
@@ -60,7 +65,7 @@ class Zoom:
         novas = [
             Detection(d.cls, d.conf, x + d.x * w, y + d.y * h, d.w * w, d.h * h)
             for d in dets
-            if d.w * d.h <= _MAX_AREA
+            if d.w * d.h <= _MAX_AREA and d.h <= _MAX_ALTURA
         ]
         return base + [
             n for n in novas if not any(n.cls == b.cls and _sobrepoe(n, b) >= _MESMA for b in base)
