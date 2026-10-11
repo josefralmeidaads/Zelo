@@ -195,11 +195,14 @@ export interface AgendaMsg {
   ultima?: AgendaExecucao | null; // só do gateway
 }
 
-/** O que uma câmera avisa: pessoas, veículos, ambos ou nenhum; e se avisa sempre. */
+/** O que uma câmera avisa no celular: pessoas, veículos, zonas, tudo ou nada. */
 export interface GruposAviso {
   pessoas: boolean;
   veiculos: boolean;
-  sempre?: boolean; // avisa também com o alarme DESARMADO (só nesta câmera)
+  sempre?: boolean; // pessoas/veículos também com o alarme DESARMADO (só nesta câmera)
+  // Alertas das zonas desta câmera (campainha e invasão) vão ao celular. Ausente = sim: a
+  // zona vale sempre e na hora; false = só o painel aberto toca e mostra.
+  zonas?: boolean;
 }
 
 /**

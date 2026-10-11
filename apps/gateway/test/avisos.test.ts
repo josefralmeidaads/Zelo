@@ -73,6 +73,27 @@ test("zona: alerta sempre (mesmo desarmado), push com tipo e alerta aos painéis
   assert.equal(c?.teste, undefined);
 });
 
+test("zonas desligadas nos avisos da câmera: painel alerta, celular não; o teste avisa", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const enviados: Record<string, unknown>[] = [];
+  const push = { aparelhos: 1, envia: async (p: Record<string, unknown>) => void enviados.push(p) };
+  const av = new Avisos(
+    push as never, mkdtempSync(join(tmpdir(), "zelo-ev-")), (ch) => `Canal ${ch}`,
+    async () => false, () => false, () => {}, (ch) => ch !== 3, // câmera 3: zonas não avisam
+  );
+  const zona = (ch: number, n: number, teste?: boolean) =>
+    av.zona({ type: "zona", channel: ch, zona: "invasao", visita: `${ch}-i-179166000000${n}`, ts: 1791660000000 + n, teste });
+  assert.equal((await zona(3, 1))?.type, "alerta"); // o painel aberto continua tocando
+  assert.equal(enviados.length, 0);
+  await zona(4, 2);
+  assert.equal(enviados.length, 1);
+  await zona(3, 3, true);
+  assert.match(String(enviados[1].titulo), /TESTE DE INVASÃO — Canal 3/);
+});
+
 test("zona de teste: mesmo push (som e vibração do tipo), texto e alerta marcados como teste", async () => {
   const { Avisos } = await import("../src/avisos.ts");
   const { mkdtempSync } = await import("node:fs");

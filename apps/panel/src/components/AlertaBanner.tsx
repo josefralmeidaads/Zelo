@@ -27,7 +27,8 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
   useEffect(() => {
     if (!alerta) return;
     setVisivel(alerta);
-    setSemSom(!toca(alerta.zona));
+    setSemSom(false);
+    void toca(alerta.zona).then((ok) => setSemSom(!ok));
     if (alerta.zona === "campainha" || alerta.teste) {
       // Campainha some sozinha em 60 s; teste em 15 s. Invasão de verdade fica até fechar.
       const t = setTimeout(() => setVisivel((v) => (v === alerta ? null : v)), alerta.teste ? 15_000 : 60_000);
@@ -64,7 +65,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
             type="button"
             onClick={() => {
               destravaSom();
-              setSemSom(!toca(visivel.zona));
+              void toca(visivel.zona).then((ok) => setSemSom(!ok));
             }}
             className="self-start rounded bg-white/20 px-2 py-1 text-xs"
           >

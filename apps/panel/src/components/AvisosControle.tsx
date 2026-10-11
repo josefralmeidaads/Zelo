@@ -1,10 +1,11 @@
-import type { AvisosMsg, ClientMsg, GruposAviso } from "@zelo/protocol";
-import { BellRing, Car, User } from "lucide-react";
+import type { AvisosMsg, ClientMsg, GruposAviso, ZonasCamera } from "@zelo/protocol";
+import { BellRing, Car, Siren, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 interface Props {
   avisos: AvisosMsg | null;
   cameras: number[];
+  zonas: Record<number, ZonasCamera>; // câmeras com zona desenhada ganham a opção "Zonas"
   nome: (ch: number) => string;
   conectado: boolean;
   send: (msg: ClientMsg) => void;
@@ -40,7 +41,7 @@ const AVISO: Partial<Record<Situacao, string>> = {
  * Regra fixa: só com o alarme ARMADO; uma visita = um aviso (foto + horário).
  * Custo zero parado: nada roda até abrir; o service worker só acorda com um aviso.
  */
-export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props) {
+export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }: Props) {
   const [aberto, setAberto] = useState(false);
   const [situacao, setSituacao] = useState<Situacao>(situacaoInicial);
   const [ocupado, setOcupado] = useState(false);
@@ -115,13 +116,22 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
   };
 
   // Liga/desliga um grupo numa câmera; manda a lista inteira (o gateway valida e salva).
+  // "zonas" começa ligado (ausente = avisa): a zona foi desenhada para alertar.
+  const ligado = (g: GruposAviso | undefined, grupo: keyof GruposAviso) =>
+    grupo === "zonas" ? g?.zonas !== false : Boolean(g?.[grupo]);
   const alterna = (ch: number, g: keyof GruposAviso) => {
     const atual = marcadas[ch] ?? { pessoas: false, veiculos: false, sempre: false };
-    send({ type: "avisosCameras", cameras: { ...marcadas, [ch]: { ...atual, [g]: !atual[g] } } });
+    send({
+      type: "avisosCameras",
+      cameras: { ...marcadas, [ch]: { ...atual, [g]: !ligado(atual, g) } },
+    });
   };
   const algumSempre = Object.values(marcadas).some((g) => g.sempre && (g.pessoas || g.veiculos));
 
-  const n = Object.values(marcadas).filter((g) => g.pessoas || g.veiculos).length;
+  const n = cameras.filter((ch) => {
+    const g = marcadas[ch];
+    return g?.pessoas || g?.veiculos || (zonas[ch] && g?.zonas !== false);
+  }).length;
   return (
     <>
       <button
@@ -137,10 +147,12 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
       {aberto && (
         <div className="basis-full rounded-md border p-3 text-sm" aria-label="Avisos no celular">
           <p className="mb-3 text-xs text-muted-foreground">
-            Avisa com foto e horário quando aparece pessoa ou veículo no que estiver marcado,{" "}
-            <strong className="text-foreground">só com o alarme ARMADO</strong> — a não ser nas câmeras
-            com <strong className="text-[color:var(--color-warn)]">Sempre</strong>, que avisam também
-            desarmado. Uma visita = um aviso; veículo estacionado não avisa.
+            Escolha por câmera o que chega ao celular. <strong className="text-foreground">Pessoas</strong>{" "}
+            e <strong className="text-foreground">Veículos</strong>: com foto e horário,{" "}
+            <strong className="text-foreground">só com o alarme ARMADO</strong> — a não ser com{" "}
+            <strong className="text-[color:var(--color-warn)]">Sempre</strong>, que avisa também
+            desarmado. <strong className="text-[color:var(--color-danger)]">Zonas</strong>: campainha e
+            invasão, na hora e sempre, com a foto de quem entrou. Tudo desmarcado = nenhum aviso.
           </p>
 
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -199,12 +211,12 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
               ) => (
                 <button
                   type="button"
-                  aria-pressed={Boolean(g[grupo])}
+                  aria-pressed={ligado(g, grupo)}
                   disabled={!conectado}
                   onClick={() => alterna(ch, grupo)}
                   title={dica}
                   className={`flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs ${
-                    g[grupo] ? `border-transparent ${cor} font-semibold text-black` : "text-muted-foreground"
+                    ligado(g, grupo) ? `border-transparent ${cor} font-semibold text-black` : "text-muted-foreground"
                   }`}
                 >
                   {icone}
@@ -214,7 +226,19 @@ export function AvisosControle({ avisos, cameras, nome, conectado, send }: Props
               return (
                 <li key={ch} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
                   <span className="min-w-0 truncate text-xs">{nome(ch)}</span>
-                  <span className="flex shrink-0 gap-1.5" role="group" aria-label={`Avisos de ${nome(ch)}`}>
+                  <span
+                    className="flex basis-full flex-wrap gap-1.5 sm:basis-auto sm:justify-end"
+                    role="group"
+                    aria-label={`Avisos de ${nome(ch)}`}
+                  >
+                    {zonas[ch] &&
+                      chip(
+                        "zonas",
+                        "Zonas",
+                        <Siren className="h-3.5 w-3.5" aria-hidden />,
+                        "bg-[color:var(--color-danger)]",
+                        "Campainha e invasão desta câmera: avisa na hora, com o alarme armado ou não",
+                      )}
                     {chip("pessoas", "Pessoas", <User className="h-3.5 w-3.5" aria-hidden />)}
                     {chip("veiculos", "Veículos", <Car className="h-3.5 w-3.5" aria-hidden />)}
                     {chip(

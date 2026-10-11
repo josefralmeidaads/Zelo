@@ -92,12 +92,13 @@ export function App() {
   const editaZona = (ch: number, tipo: TipoZona) =>
     setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
 
-  // O navegador só libera som depois de um toque: o primeiro em qualquer lugar destrava
-  // a sirene/campainha dos alertas (sem isso, o alerta mostra "tocar som").
+  // O navegador só libera som dentro de um toque, e o celular volta a suspender o áudio
+  // quando o app sai da frente: todo toque religa (uma comparação quando já está ligado).
+  // Sem toque nenhum, o alerta mostra "tocar som".
   useEffect(() => {
     const libera = () => destravaSom();
-    window.addEventListener("pointerdown", libera, { once: true });
-    window.addEventListener("keydown", libera, { once: true });
+    window.addEventListener("pointerdown", libera, { passive: true });
+    window.addEventListener("keydown", libera);
     return () => {
       window.removeEventListener("pointerdown", libera);
       window.removeEventListener("keydown", libera);
@@ -304,6 +305,7 @@ export function App() {
             <AvisosControle
               avisos={state.avisos}
               cameras={channels}
+              zonas={state.zonas}
               nome={nome}
               conectado={state.connected}
               send={send}

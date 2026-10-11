@@ -56,6 +56,8 @@ export class Avisos {
     // Câmera marcada "Sempre": avisa mesmo com o alarme desarmado (nem consulta a central).
     private readonly sempre: (ch: number) => boolean,
     private readonly log: (m: string) => void,
+    // Zonas desta câmera avisam no celular (escolha do painel). O teste do botão avisa sempre.
+    private readonly zonaAvisa: (ch: number) => boolean = () => true,
   ) {}
 
   async recebe(m: VisitaMsg): Promise<void> {
@@ -113,7 +115,7 @@ export class Avisos {
     const oQue = m.teste ? "Teste do alerta" : invasao ? "Pessoa na área de invasão" : "Pessoa na entrada";
     const corpo = `${oQue} · ${hora(m.ts)}`;
     this.log(`[zona] ${titulo} (${corpo})`);
-    if (this.push.aparelhos) {
+    if (this.push.aparelhos && (m.teste || this.zonaAvisa(m.channel))) {
       void this.push.envia({
         titulo,
         corpo,

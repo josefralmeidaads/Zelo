@@ -62,7 +62,10 @@ function cacheControl(urlPath: string): string {
 
 // ── Servidor HTTP: serve o painel buildado (SPA fallback para index.html) ──
 // Fotos dos avisos (abrem ao tocar na notificação). Fora do git: imagens do cliente.
-const eventosDir = resolve(here, "../../../.zelo-eventos");
+// Pasta dos dados (estado, fotos, avisos). ZELO_DADOS aponta outra pasta para uma segunda
+// pilha de teste (ex.: teste de carga em outra porta) não mexer nos dados de produção.
+const dadosDir = process.env.ZELO_DADOS?.trim() ? resolve(process.env.ZELO_DADOS) : resolve(here, "../../..");
+const eventosDir = join(dadosDir, ".zelo-eventos");
 
 const http = createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url ?? "/").split("?")[0]);
@@ -105,7 +108,7 @@ const http = createServer((req, res) => {
 
 // ── Estado salvo: câmeras com detecção, Pessoas/Veículos e modo do modelo ──
 // Na raiz do repo, fora do git. Vale com o painel fechado e sobrevive a reinício.
-const estadoPath = resolve(here, "../../../.zelo-estado.json");
+const estadoPath = join(dadosDir, ".zelo-estado.json");
 
 interface EstadoSalvo {
   detectar: number[];
@@ -147,9 +150,15 @@ function validaAvisos(v: unknown): Record<number, GruposAviso> {
   for (const [k, g] of entradas) {
     const ch = Number(k);
     if (!Number.isInteger(ch) || ch < 1 || ch > config.channels || typeof g !== "object" || !g) continue;
-    const { pessoas, veiculos, sempre } = g as Partial<GruposAviso>;
-    if (pessoas || veiculos || sempre) {
-      out[ch] = { pessoas: pessoas === true, veiculos: veiculos === true, sempre: sempre === true };
+    const { pessoas, veiculos, sempre, zonas } = g as Partial<GruposAviso>;
+    // "zonas" só é guardado quando desligado (o padrão é avisar).
+    if (pessoas || veiculos || sempre || zonas === false) {
+      out[ch] = {
+        pessoas: pessoas === true,
+        veiculos: veiculos === true,
+        sempre: sempre === true,
+        ...(zonas === false ? { zonas: false } : {}),
+      };
     }
   }
   return out;
@@ -246,7 +255,7 @@ const clients = new Map<WebSocket, Set<number>>();
 // Último quadro de cada câmera (tirado ao fechar o ao vivo): quem abre o painel vê na
 // hora. Em disco fica a mensagem completa (PNG + JPEG) para sobreviver a reinício sem
 // abrir conexão com o DVR; aos painéis vai só o JPEG (~4× menor; pesa no celular).
-const fotosDir = resolve(here, "../../../.zelo-fotos");
+const fotosDir = join(dadosDir, ".zelo-fotos");
 const fotos = new Map<number, string>();
 
 /** Versão enviada aos painéis: sem o PNG quando há JPEG (fotos antigas só têm PNG). */
@@ -342,7 +351,7 @@ agenda?.definir(estado.agenda);
 // Avisos no celular (Web Push). Chaves VAPID e aparelhos em .zelo-push.json (fora do git).
 const logHora = (m: string) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}] ${m}`);
 const push = new Push(
-  resolve(here, "../../../.zelo-push.json"),
+  join(dadosDir, ".zelo-push.json"),
   process.env.ZELO_PUSH_CONTATO?.trim() || "mailto:zelo@example.com",
   logHora,
 );
@@ -359,6 +368,7 @@ const avisos = new Avisos(
   },
   (ch) => estado.avisos[ch]?.sempre === true,
   logHora,
+  (ch) => estado.avisos[ch]?.zonas !== false,
 );
 // Zonas: o detector só recebe as ligadas (zona desligada não custa nem um teste de ponto);
 // os painéis recebem todas, com as desligadas marcadas, para desenhar e religar.
