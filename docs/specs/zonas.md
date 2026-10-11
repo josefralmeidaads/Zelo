@@ -83,6 +83,17 @@ Corrigido no caminho, com as gravações e a olho:
 - **Foto de perto nítida**: o recorte de uma pessoa ao longe tem ~100×250 pixels; é ampliado
   aqui (cúbica, até 3×), com máscara de nitidez e JPEG 90 (2–4 ms, só no instante do alerta).
 
+## 11/10: zonas nos avisos, pessoa parada e som no celular
+
+- **Avisos → Zonas** (por câmera com zona desenhada): ligada por padrão; desligada, o alerta
+  de zona só toca e aparece nos painéis abertos, sem push. `GruposAviso.zonas`.
+- **Pessoa parada que pisca** dentro da zona (falso fixo) é a mesma trilha por 30 min: um
+  alerta só, em vez de um por minuto. Quem entra andando alerta na hora, como antes.
+- **Custo real** (4 câmeras com vídeo de rua cheia, 8 zonas, 38 avisos/min): +4 pontos de um
+  núcleo no detector, 0,3% no gateway; alerta de zona no serviço de push 26–34 ms depois do
+  quadro (pior 61 ms), mais 0,2 s de confirmação.
+- **Som no celular**: ver `apps/panel/src/lib/som.ts`. Falta conferir no aparelho.
+
 Fontes: [RFC 8292, VAPID](https://datatracker.ietf.org/doc/html/rfc8292),
 [FCM: limites por aparelho](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas),
 [Apple: mesmo token por ~1 h](https://developer.apple.com/forums/thread/86288),

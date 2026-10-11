@@ -39,7 +39,22 @@ Decode na GPU (d3d12va, d3d11va, dxva2; qsv não abre), swscale numa passada,
 `skip_frame` NONREF (DVR só manda quadros-referência), DVR a 15 fps (−0,6 pt só),
 26n INT8 640×384 (perde veículos), limiar 0,25 e CLAHE à noite, 10 det/s,
 zoom em câmera em IR (falsos positivos), tolerar uma inferência perdida na pessoa fraca
-que anda (`estabiliza.FALHAS=1`: sem ganho no canal 4, um episódio a mais no canal 1).
+que anda (`estabiliza.FALHAS=1`: sem ganho no canal 4, um episódio a mais no canal 1),
+pular o filtro de laço do H.265 (`skip_loop_filter=all`: decode −15%, mas 4–6% das caixas
+mudam), mediana da confiança da trilha como limiar de aviso (perde gente andando), calar no
+reinício quem já está parado na cena (cala pessoa de verdade).
+
+## Adotado em 11/10 (medido; detalhes em `docs/relatorio-2026-10-11.md`)
+
+| mudança | antes | depois |
+|---|---|---|
+| YUV → BGR com 1 thread (`camera._bgr`) | 4,2 ms de CPU | 0,8 ms, mesmos pixels |
+| `GPU_QUEUE_THROTTLE=LOW` (`model._ov_config`) | 26s: 15,6 ms de CPU por inferência | 6,2 ms, +0,9 ms de latência, mesmas caixas |
+| Auto sobe para o 26s com 850 MB livres (era 1200) | de dia ficava no 26n | 26s; CPU igual, GPU parada 0 → 6% |
+
+Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não
+infere); valem quando há movimento. Teste de carga com vídeo de verdade:
+`ZELO_ARQUIVO_<n>` + `ZELO_DADOS` sobem uma segunda pilha sem tocar na de produção.
 
 ## Avisos e zonas no teto (10/10, noite)
 

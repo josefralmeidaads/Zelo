@@ -1,5 +1,32 @@
 # TODO
 
+## Branch feat/precisao-desempenho (11/10/2026) — pedido do usuário às 7h23
+
+Regra de sempre: nada piora; cada item entra com medida antes/depois e amostras a olho.
+
+- [x] **Telha do canal 4 vista como pessoa**: caixa no `ZELO_IGNORAR_4`; o Auto voltou a
+  subir para o 26s de dia (que não vê a telha); e falso **parado** avisa no máximo uma vez
+  (pessoa parada que pisca é a mesma por 30 min). Avisos de pessoa nas gravações: 105 → 87,
+  ninguém que anda perdido.
+- [x] **Precisão**: pesquisado (Frigate). Mediana da confiança rejeitada (perderia 19 pessoas
+  andando); adotado "parado é o mesmo" e a máscara por caixa que já existia.
+- [x] **Desempenho e leveza**: conversão de cor 4,2 → 0,8 ms de CPU; inferência do 26s 15,6 →
+  6,2 ms de CPU (fila da GPU sem espera ocupada). Ao vivo, manhã calma: sem diferença (quase
+  não infere); produção 3,3% → 3,2% parado e 5,8% → 3,7% com 4 ao vivo, já com o 26s.
+  Rejeitado: pular o filtro de laço do H.265 (muda 4–6% das caixas).
+- [x] **Custo real e teto de avisos**: segunda pilha com 4 câmeras lendo gravações de rua
+  cheia. 38 avisos/min custam +4 pontos de um núcleo no detector e 0,3% no gateway; alerta de
+  zona chega ao serviço de push em 26–34 ms. O teto das regras (104/min) fica.
+- [x] **Escolher o que avisa por câmera, incluindo só as zonas** (pedido das 7h50): opção
+  **Zonas** em avisos; foto de pessoa fora da zona de perto e realçada.
+- [ ] **Som do alerta no celular** (pedido das 8h: só tocava no PC): corrigido no código
+  (categoria de mídia no iPhone, todo toque religa o áudio, Android vibra). **Falta o usuário
+  conferir no iPhone e no Android**: aqui só deu para testar no navegador do PC.
+- [ ] Marcar "isto não é pessoa" **pela tela** (tocar na caixa → ignorar ali), sem editar o
+  `.env` nem reiniciar. Não feito.
+- [ ] Canal 3: falso no canto de baixo (prateleira), 2 vezes em 10/10. Quando voltar, a caixa
+  sai no log do gateway.
+
 ## Branch feat/zonas (10/10/2026, noite) — spec em docs/specs/zonas.md
 
 - [x] Avisos **por objeto** e na hora (~0,4 s); parado não repete; vários juntos = um aviso.
@@ -24,8 +51,9 @@
 - [ ] **Avisos falsos no canal 4 à noite** (telhado/cano; 22h05–22h26 de 10/10) e no canto de
   baixo do canal 3: o zoom deixou de aceitar caixa da altura toda do recorte; se voltar, a
   caixa do aviso está no log do gateway (`caixa=x,y,w,h`) → `ZELO_IGNORAR_<canal>`.
-- [ ] Reinício da pilha avisa de novo quem já está na tela (pessoa parada/falso fixo): avaliar
-  não avisar nos primeiros segundos depois de subir.
+- [x] Reinício da pilha avisa de novo quem já está na tela: testado calar e **rejeitado**
+  (calava pessoa de verdade parada ao fundo do canal 4 em duas gravações). Fica um aviso por
+  reinício.
 - [ ] Ideia: ligar/desligar zona por horário (a agenda do alarme já existe).
 - [ ] `ruff` não roda nesta máquina (App Control bloqueia): lint do Python ficou sem passar.
 - [ ] Usuário: desenhar as zonas reais e conferir um alerta no celular e no PC.

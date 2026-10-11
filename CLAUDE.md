@@ -170,6 +170,18 @@ uv run zelo-detector    # roda o detector standalone
   `ZELO_ANDANDO=4` (pessoa fraca que anda) existe, desligado: ganho pequeno. Testar push sem
   tocar o celular do usuário: serviço de push falso local. Spec: `docs/specs/zonas.md`.
   Rollback: `backup/2026-10-10-antes-zonas`.
+- **Branch `feat/precisao-desempenho` (11/10, manhã):** falso **parado** avisa no máximo uma vez
+  (`avisos.py`: pessoa nova avisa se andou 2% do quadro, se a confiança ≥ 0,60 ou depois de 8
+  inferências; parada já avisada que pisca é a mesma trilha por 30 min; zona continua
+  imediata). Avisos por câmera ganharam a opção **Zonas** (`GruposAviso.zonas`, ausente = sim).
+  Som do alerta no celular: `som.ts` (categoria de mídia no iPhone, todo toque religa) — falta
+  o usuário conferir no aparelho. Desempenho: conversão de cor com 1 thread e
+  `GPU_QUEUE_THROTTLE=LOW` como padrão (26s: 15,6 → 6,2 ms de CPU por inferência). O **Auto**
+  sobe para o 26s com 850 MB livres (o 26n vê uma telha do canal 4 como pessoa; o 26s não).
+  Teste de carga com vídeo de verdade: `ZELO_ARQUIVO_<n>` (câmera lê gravação) + `ZELO_DADOS`
+  (pasta de dados do gateway) + outra porta = segunda pilha isolada. Medido: 38 avisos/min
+  custam +4 pontos de um núcleo; alerta de zona em 26–34 ms. Relatório:
+  `docs/relatorio-2026-10-11.md`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
