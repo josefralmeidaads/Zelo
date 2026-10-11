@@ -354,7 +354,127 @@ no build" — **a produção ficou ~3 min fora do ar** até eu subir o gateway d
 - `pnpm build` passou a usar o mesmo script. `pnpm dev`/`pnpm start` ainda são do turbo e
   **não rodam nesta máquina** enquanto o bloqueio durar.
 
-## 8. O que falta
+## 8. Noite: ao vivo em rede móvel (4G) e quedas de câmera (branch `feat/video-4g`)
+
+Spec: `docs/specs/video-rede-movel.md`. Pedido: o vídeo está fluido em rede normal e ruim no 4G
+da Vivo; otimizar para 2, 4 e 8 câmeras sem perder nada no PC, e investigar as quedas.
+Teste de velocidade do aparelho (iPhone 11, Vivo LTE): 63,6 Mbps de descida, ping 62 ms parado
+e **604 ms com a rede carregada**.
+
+### 8.1 O que se descobriu
+- **O ao vivo pesava 10 vezes mais do que o DVR manda.** Substream de verdade (12 s do
+  canal 1): H.264 High, 352×240, 15 q/s, **194 kbps**, quadro-chave a cada 2 s. O Zelo o
+  decodificava e mandava em JPEG: 20,6 KB × 12 q/s = **~1.980 kbps** por câmera. Baixar a
+  qualidade do JPEG rende pouco (q40: 13,3 KB; q30: 11,2 KB).
+- **O atraso crescia onde o gateway não via** (depois da fila do Node): numa rede de teste de
+  8 Mbps, 4 câmeras chegavam com 4,3 s de atraso, e o recado de alerta/alarme, que vai na
+  mesma conexão, com 4,4 s; em 3 Mbps, 11,7 s; em 1 Mbps o recado nem chegava em 25 s.
+- A banda do aparelho (63 Mbps) e a subida deste PC (~64 Mbps, medida) sobram. O gargalo
+  provável é o relay do Tailscale: a documentação diz que os relays (DERP) limitam a vazão, e
+  atrás do NAT da operadora o celular costuma não fechar conexão direta.
+
+### 8.2 O que mudou
+1. **Ao vivo econômico no celular:** o H.264 do DVR vai ao painel como veio, e o navegador
+   decodifica (WebCodecs). Mesmas caixas, zonas e legenda; 15 q/s em vez de 12; imagem sem
+   recompressão. Escolha por aparelho em Ajustes (Automático = econômico no celular, normal
+   no PC). Se o aparelho não decodificar, volta sozinho ao JPEG.
+2. **Controle de atraso por painel** (`gateway/src/fluxo.ts`): o painel confirma o que recebeu
+   e o gateway só manda o vídeo que cabe; o resto é descartado, não enfileirado. Vale para o
+   JPEG do PC também (em rede boa não descarta nada).
+3. **Reconexão das câmeras:** a espera antes de religar dobrava a cada queda e nunca voltava
+   ao começo (até 15 s à toa por queda); agora quem vinha funcionando religa em 0,3 s. Prazo
+   de leitura do ao vivo 8 → 5 s (o da detecção fica em 8 s).
+4. **Cão de guarda do detector** (seção 8.8).
+
+### 8.3 Antes × depois (8 câmeras lendo gravações, 4 com detecção, avisos e zonas; 20–25 s por caso)
+Rede de mentira: banda limitada, atraso por sentido (40/70/120 ms) e engasgos (0,4 s a cada
+~6 s no "médio"; 0,8 s a cada ~4 s no "ruim"). Cada célula: quadros/s por câmera · atraso
+mediano de cada quadro.
+
+| rede | câmeras | antes (JPEG) | agora no PC (JPEG) | agora no celular (H.264) | dados antes → celular |
+|---|---|---|---|---|---|
+| sem limite | 2 | 12,2 q/s · 1 ms | 12,7 q/s · 2 ms | 15,8 q/s · 0 ms | 2,81 → 0,48 Mbps |
+| sem limite | 4 | 11,9 q/s · 1 ms | 12,9 q/s · 2 ms | 15,9 q/s · 0 ms | 6,76 → 1,04 Mbps |
+| sem limite | 8 | 11,9 q/s · 2 ms | 12,7 q/s · 1 ms | 15,7 q/s · 0 ms | 12,85 → 2,03 Mbps |
+| 4G bom 8 Mbps | 2 | 11,9 q/s · 50 ms | 12,7 q/s · 49 ms | 15,6 q/s · 45 ms | 2,75 → 0,47 Mbps |
+| 4G bom 8 Mbps | 4 | 9,5 q/s · 4,3 s | 9,6 q/s · 322 ms | 15,6 q/s · 50 ms | 5,34 → 1,02 Mbps |
+| 4G bom 8 Mbps | 8 | 4,8 q/s · 4,7 s | 5,2 q/s · 324 ms | 16 q/s · 48 ms | 5,09 → 2,05 Mbps |
+| 4G médio 3 Mbps | 2 | 7,7 q/s · 6,7 s | 8,2 q/s · 267 ms | 16,3 q/s · 82 ms | 1,78 → 0,5 Mbps |
+| 4G médio 3 Mbps | 4 | 3 q/s · 11,7 s | 3,3 q/s · 254 ms | 16 q/s · 82 ms | 1,7 → 1,05 Mbps |
+| 4G médio 3 Mbps | 8 | 1,7 q/s · 12,9 s | 1,9 q/s · 288 ms | 15,7 q/s · 83 ms | 1,83 → 1,99 Mbps |
+| 4G ruim 1 Mbps | 2 | 2,4 q/s · 16,1 s | 2,2 q/s · 439 ms | 10,5 q/s · 134 ms | 0,55 → 0,34 Mbps |
+| 4G ruim 1 Mbps | 4 | 0,8 q/s · 16,6 s | 0,9 q/s · 412 ms | 5,7 q/s · 1,1 s | 0,46 → 0,46 Mbps |
+| 4G ruim 1 Mbps | 8 | 0,5 q/s · 18,9 s | 0,5 q/s · 429 ms | 3 q/s · 1,1 s | 0,51 → 0,55 Mbps |
+
+Recado de controle (o caminho do alerta de zona e do estado do alarme no painel aberto), com
+o vídeo correndo:
+
+| rede | câmeras | antes | agora (JPEG) | agora (H.264) |
+|---|---|---|---|---|
+| 4G bom 8 Mbps | 4 | 4,4 s | 375 ms | 92 ms |
+| 4G bom 8 Mbps | 8 | 4,9 s | 449 ms | 93 ms |
+| 4G médio 3 Mbps | 2 | 6,2 s | 354 ms | 155 ms |
+| 4G médio 3 Mbps | 4 | 11,3 s | 430 ms | 154 ms |
+| 4G médio 3 Mbps | 8 | 15,2 s | 335 ms | 156 ms |
+| 4G ruim 1 Mbps | 2 | não chegou | 709 ms | 371 ms |
+| 4G ruim 1 Mbps | 4 | não chegou | 507 ms | 784 ms |
+| 4G ruim 1 Mbps | 8 | não chegou | 510 ms | 911 ms |
+
+- **Rede sem limite (o PC): igual a antes** — 12,7–12,9 q/s, 1–2 ms, nenhum buraco.
+- **Push não passa por aqui:** o aviso no celular sai do gateway direto para a Apple/Google
+  e não depende da rede do painel. O que melhorou foi o alerta **dentro do painel aberto**.
+- Detector com 8 ao vivo, só painel econômico: ~55% contra ~72% de um núcleo no JPEG (uma
+  medida de 20 s por caso; o ruído é alto).
+- Em 1 Mbps, 4 câmeras em H.264 já não cabem (~1 Mbps): algumas congelam até o próximo
+  quadro-chave e a pior câmera chega a ficar sem vídeo. O atraso continua preso em ~1 s.
+
+### 8.4 Conferido no painel de verdade
+- Navegador emulando celular, pela rede de 3 Mbps, pilha de teste: 8 câmeras ao vivo em
+  H.264, caixas e zonas desenhadas, legenda "352×240 · 15 fps · H264", sem erro no console.
+- **Produção, DVR de verdade** (18h40): 4 câmeras em H.264 a 14–15,6 q/s, caixa "CARRO 76%"
+  no lugar, alarme ARMADO no cabeçalho. Pacotes do DVR: quadro-chave de 11,6 KB, demais 1–2 KB.
+- **Não testado: iPhone.** O decodificador foi conferido só no Chromium. O Safari tem
+  WebCodecs desde o 16.4; se não decodificar, o painel volta ao JPEG sozinho (com o controle
+  de atraso).
+
+### 8.5 Quedas de câmera
+- 16h30–16h42, produção: 5 trocas do Tailscale de "direto" para "relay" em 12 min; a cada
+  uma o vídeo parou ~8 s e os streams religaram (14–20 s). Às 16h39 a troca derrubou também
+  o stream de **detecção** dos canais 2 e 3 (~20 s sem detectar).
+- **Depois da correção** (19h30–19h42, 2 trocas): numa troca simples o ao vivo voltou em ~15 s (antes 22–28 s); numa troca dupla (relay → direto → relay em 15 s) dois canais ficaram 25 s. O stream de detecção ainda cai em parte das trocas (2 de 4 canais numa, os 4 na outra) e fica ~10–20 s sem detectar; com prazo de leitura de 5 s ele caía em todas, por isso ficou em 8 s na detecção e 5 s só no ao vivo. Amostra pequena: 2 a 5 trocas por rodada.
+- O que resolve de vez é a rede: **abrir a porta UDP 41641 no roteador deste PC** (seção
+  7.4). Serve para o site e para o celular no 4G.
+
+### 8.6 Produção depois de tudo
+Às 18h40 (3 min por fase, anoitecendo, PC em JPEG): detector 4,2% / 293 MB parado e 3,8% / 294 MB com 4 ao vivo; gateway 0,2% / 58 MB nas duas fases; 11–11,8 quadros/s. À tarde (15h17): 2,6% / 275 MB e 3,2% / 287 MB; gateway 0,0–0,2% / 52–56 MB. Horários diferentes, não é A/B: está na faixa do dia (14h40: 3,7% e 3,8%). Medido antes do ajuste de prazo por stream e do cão de guarda (uma conta a cada 5 s).
+
+### 8.7 Peso e testes
+- JS do painel: 87,7 → 90,0 KB (brotli; limite 100). Nenhuma dependência nova.
+- Testes: gateway 18 → 29 (11 novos do controle de atraso, com rede simulada); detector +2
+  (cão de guarda).
+- Ferramentas no repositório: `scripts/rede4g.mjs` (rede de mentira) e `scripts/medir4g.mjs`.
+
+### 8.8 Detector parado na partida: 16 min sem detecção na produção (18h59–19h15)
+- **O que aconteceu:** depois do reinício das 18h59 (para aplicar o prazo de leitura por
+  stream), o detector subiu, carregou o modelo e **parou**: processo vivo, 8,5 s de CPU em
+  15 min, nenhum vídeo, nenhuma detecção. Só percebi às 19h14, quando o monitor de quedas
+  voltou vazio. Reiniciei às 19h15 e voltou. O mesmo tinha acontecido uma vez na pilha de
+  teste (16h52), também logo depois de subir.
+- **Causa: não achei.** Em 19 partidas seguidas da pilha de teste, com despejo das threads
+  ligado, não se repetiu. Só aconteceu com o código novo do detector desta branch (leitura
+  por pacote, prazo em dupla); antes de hoje à noite nunca tinha sido visto.
+- **O que foi feito:** cão de guarda no detector (`__main__._vigia`). Stream aberto sempre
+  dá sinal (chega pacote, ou a leitura estoura o prazo e ele tenta de novo); se algum fica
+  45 s sem sinal — ou o Python inteiro para —, um temporizador que não depende do Python
+  despeja a pilha de todas as threads no registro e encerra o processo; o gateway o religa em
+  segundos. Recuperação em até ~90 s em vez de nunca, e o registro passa a dizer onde travou.
+  Testado com um stream travado de propósito (`tests/test_vigia.py`). `ZELO_VIGIA_DETECTOR=0`
+  desliga.
+- **Risco que fica:** a causa continua desconhecida; o cão de guarda cura o sintoma. Se
+  aparecer `Timeout` seguido de `Thread 0x…` no registro do gateway, é ele agindo: guardar
+  esse trecho.
+
+## 9. O que falta
 - Conferir **no celular**: som da sirene/campainha com o painel aberto (iPhone no silencioso
   e fora dele; Android), a chegada do aviso de teste e o painel com o canvas em software.
 - A latência nova do push foi medida até a Apple aceitar o pedido; o tempo até o aviso
@@ -373,8 +493,14 @@ no build" — **a produção ficou ~3 min fora do ar** até eu subir o gateway d
   de 8 min; o código não resolve o vai e vem do Tailscale.
 - `ZELO_RAPIDO` com zona ligada ao vivo, à noite: custo medido só em simulação e na segunda
   pilha.
+- **Ao vivo econômico no iPhone e no Android de verdade, no 4G:** abrir 2, 4 e as câmeras
+  todas; em Ajustes tem de aparecer "Em uso agora: econômico".
+- **Como o celular chega a este PC pelo Tailscale** ("Direct" ou "Relay" no app): se for
+  relay, a porta UDP 41641 é o que mais ajuda.
 
-Fontes: [Tailscale: portas do firewall](https://tailscale.com/docs/reference/faq/firewall-ports),
+Fontes: [Tailscale: desempenho ruim entre aparelhos (relay limita a vazão)](https://tailscale.com/kb/1638/poor-performance-tailnet),
+[W3C: registro AVC do WebCodecs](https://www.w3.org/TR/2021/WD-webcodecs-avc-codec-registration-20210817/),
+[Tailscale: portas do firewall](https://tailscale.com/docs/reference/faq/firewall-ports),
 [Tailscale: tipos de conexão](https://tailscale.com/kb/1257/connection-types),
 [Intelbras: manual técnico AMT 2018 E Smart](https://backend.intelbras.com/sites/default/files/2026-07/Manual_Tecnico_AMT_2018_E_SMART_2.pdf),
 [Elipse: driver ISECNet](https://docs.elipse.com.br/documents/pt-br/driver/intelbrasisec/latest/intelbrasisec_ptb.pdf),
@@ -388,6 +514,9 @@ Fontes: [Tailscale: portas do firewall](https://tailscale.com/docs/reference/faq
 [MDN: willReadFrequently](https://developer.mozilla.org/docs/Web/API/HTMLCanvasElement/getContext).
 
 ## Como desfazer
+Só o ao vivo em rede móvel: `git checkout feat/painel-celular` (tag
+`backup/2026-10-11-antes-video-4g`). Sem voltar o código: em Ajustes, "Vídeo ao vivo neste
+aparelho" → Normal (o aparelho volta ao JPEG).
 Só o painel para celular, a vigia do alarme e o `ZELO_RAPIDO`: `git checkout feat/avisos-perfil`
 (tag `backup/2026-10-11-antes-painel-celular`). Sem voltar o código: `ZELO_RAPIDO=0`,
 `ZELO_ALARME_VIGIA_S=0` e `ZELO_ALARME_VIGIA_FUNDO_S=0` no `.env`. A caixa da cumeeira é a

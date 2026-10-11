@@ -45,6 +45,11 @@ mudam), mediana da confiança da trilha como limiar de aviso (perde gente andand
 reinício quem já está parado na cena (cala pessoa de verdade), push por HTTP/2 (a Apple
 responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 
+- **Baixar a qualidade do JPEG para a rede móvel** (11/10): q40 só tira 35% dos bytes e
+  q30, 46%; o H.264 que o DVR já manda é 10 vezes menor e sem recompressão.
+- **Segurar o vídeo pelo tempo do quadro mais antigo sem confirmação** e **janela pela
+  velocidade de entrega** (11/10, `fluxo.ts`): a primeira deixava 17 s de fila em 1 Mbps; a
+  segunda deixava câmeras sem vídeo em rede boa. Ficou a janela ajustada pelo atraso.
 - **Pessoa de confiança média só entra com movimento na caixa** (11/10, contra falso fixo
   como o telhado do canal 4): em 14 gravações esconderia 16 pessoas de verdade paradas
   (limiar 10%) ou 5 (limiar 2%, que já deixa o telhado passar). Fica `ZELO_IGNORAR_<canal>`.
@@ -65,6 +70,9 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 
 | `ZELO_RAPIDO` (câmera que avisa) | alerta de zona espera até 400 ms | 100–133 ms antes; +0,21% de um núcleo por câmera parada, +1,5% de inferências |
 | vigia do alarme (`vigia.ts`) | estado só ao abrir o painel ou clicar | sozinho em até 10 s (painel) / 30 s (push); 244 ms e ≤ 10 ms de CPU por leitura; gateway 0,0–0,2% |
+| ao vivo econômico no celular (H.264 do DVR) | ~1.980 kbps por câmera em JPEG | ~194 kbps; 8 câmeras em 3 Mbps: 1,7 q/s e 12,9 s de atraso → 15,7 q/s e 83 ms |
+| controle de atraso por painel (`fluxo.ts`) | atraso de 4–19 s em rede lenta; alerta no painel junto | atraso preso em 0,25–0,45 s (JPEG); rede boa: nada descartado |
+| reconexão de stream | espera crescia a cada queda (até 15 s) | 0,3 s para quem vinha funcionando |
 | atalho sem turbo (`build-se-mudou.mjs`) | turbo ~1 s para conferir o cache (e bloqueado pelo Windows desde 15h04) | 0,09 s quando nada mudou |
 
 Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não

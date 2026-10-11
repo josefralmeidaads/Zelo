@@ -1,5 +1,26 @@
 # TODO
 
+## Branch feat/video-4g (11/10/2026, noite) — spec em docs/specs/video-rede-movel.md
+
+- [x] **Ao vivo econômico no celular**: H.264 do DVR direto (194 kbps por câmera contra 1.980
+  em JPEG), decodificado no navegador. 8 câmeras em 3 Mbps: 1,7 q/s com 12,9 s de atraso →
+  15,7 q/s com 83 ms.
+- [x] **Controle de atraso por painel**: o vídeo que não cabe na rede é descartado, não
+  enfileirado. Alerta no painel aberto em 4G: de 4–15 s para 0,1–0,9 s.
+- [x] **Reconexão das câmeras**: a espera não cresce mais a cada queda; prazo de leitura 5 s.
+- [ ] Usuário: conferir o econômico no **iPhone** e no Android, no 4G (não testado aqui).
+- [ ] Usuário: ver no app do Tailscale se o celular chega a este PC por "Direct" ou "Relay".
+- [ ] **Roteador deste PC: abrir a porta UDP 41641** (acaba o vai e vem direto ↔ relay do
+  site, que derruba as câmeras, e tira o celular do relay). Depois repetir o teste de quedas.
+- [ ] Em 1 Mbps com 4+ câmeras em H.264 algumas congelam: avisar no painel ("rede fraca,
+  abra menos câmeras") ou revezar as câmeras.
+- [x] **Cão de guarda do detector**: stream aberto 45 s sem sinal = despeja as threads no
+  registro e reinicia sozinho (o gateway religa). Feito depois de o detector ficar parado
+  16 min na produção (18h59–19h15).
+- [ ] **Causa do detector parado na partida** (2 vezes em ~35 partidas com o código novo; não
+  reproduzido em 19 seguidas): procurar `Timeout` + `Thread 0x…` no registro do gateway — é o
+  despejo do cão de guarda dizendo onde travou.
+
 ## Branch feat/painel-celular (11/10/2026, tarde) — spec em docs/specs/painel-celular.md
 
 - [x] **Painel para o celular**: seções embaixo (Câmeras · Alarme · Avisos · Ajustes), vídeo de

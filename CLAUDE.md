@@ -213,6 +213,23 @@ uv run zelo-detector    # roda o detector standalone
 - **Smart App Control bloqueou o `turbo.exe` (11/10, 15h04):** o atalho (`scripts/start.cmd`)
   e o `pnpm build` usam `scripts/build-se-mudou.mjs` (só node; reconstrói o que mudou, 0,09 s
   quando nada mudou). `pnpm dev`/`pnpm start` (turbo) não rodam nesta máquina.
+- **Branch `feat/video-4g` (11/10, noite):** ao vivo em rede móvel (spec
+  `docs/specs/video-rede-movel.md`). O substream do DVR é H.264 a ~194 kbps por câmera; em
+  JPEG ia a ~1.980. **Ao vivo econômico:** o detector repassa o pacote H.264 como veio
+  (`camera.on_pacote`, cabeçalho `VideoHeader`), o painel decodifica com WebCodecs
+  (`panel/src/lib/video.ts`, convertendo para avcC). Por aparelho, em Ajustes: Automático
+  (econômico no celular, JPEG no PC) · Econômico · Normal; sem decodificar, volta ao JPEG.
+  **Controle de atraso por painel** (`gateway/src/fluxo.ts`): o painel manda `recebi`, o
+  gateway mantém uma janela de bytes em voo que cresce/encolhe pelo atraso das confirmações e
+  descarta o que não cabe (H.264: a câmera volta no próximo quadro-chave). `ZELO_FLUXO_LOG=1`
+  mostra o estado por painel. **Quedas de câmera:** vêm do Tailscale trocando direto ↔ relay
+  (falta abrir UDP 41641 no roteador); a espera de reconexão não cresce mais a cada queda;
+  prazo de leitura 5 s no ao vivo e 8 s na detecção. **Cão de guarda do detector**
+  (`__main__._vigia`): stream aberto 45 s sem sinal = despejo das threads no registro e saída
+  (o gateway religa); feito porque o detector ficou parado 16 min na produção em 11/10 sem
+  causa achada — `Timeout` + `Thread 0x…` no registro é ele agindo.
+  Teste de rede lenta: `scripts/rede4g.mjs` + `scripts/medir4g.mjs` contra um gateway de
+  teste, nunca a produção. iPhone ainda não testado. Rollback: `backup/2026-10-11-antes-video-4g`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
