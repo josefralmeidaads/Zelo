@@ -38,4 +38,11 @@ A CPU da máquina inteira (20–31%) inclui a sessão do Claude e não serve de 
 Decode na GPU (d3d12va, d3d11va, dxva2; qsv não abre), swscale numa passada,
 `skip_frame` NONREF (DVR só manda quadros-referência), DVR a 15 fps (−0,6 pt só),
 26n INT8 640×384 (perde veículos), limiar 0,25 e CLAHE à noite, 10 det/s,
-zoom em câmera em IR (falsos positivos).
+zoom em câmera em IR (falsos positivos), tolerar uma inferência perdida na pessoa fraca
+que anda (`estabiliza.FALHAS=1`: sem ganho no canal 4, um episódio a mais no canal 1).
+
+## Avisos e zonas no teto (10/10, noite)
+
+104 avisos por minuto é o máximo que as regras deixam passar com 4 câmeras e 8 zonas. Nesse
+ritmo: detector +1,5% de um núcleo, gateway 2,2% de um núcleo. Num dia normal: 0,02–0,11 ms
+por inferência. Detalhes: `docs/specs/zonas.md`.

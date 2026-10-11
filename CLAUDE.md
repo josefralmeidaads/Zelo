@@ -157,6 +157,17 @@ uv run zelo-detector    # roda o detector standalone
   inferência. Spec: `docs/specs/push-notificacoes.md`. Rollback: `backup/2026-10-10-antes-push`.
   Depois: avisos também de **veículos** por câmera (pessoas/veículos/ambos/nenhum); veículo só
   conta se andar (estacionado não avisa). A/B ao vivo sem diferença.
+- **Branch `feat/zonas` (10/10, noite):** avisos **por objeto** (trilhas; teto 60 por câmera e
+  grupo a cada 10 min) e **zonas** de invasão/campainha desenhadas por câmera (pés no polígono
+  2 inferências → alerta com foto de perto, sirene/campainha no painel; valem sempre). Cada
+  zona liga/desliga sem apagar (`zonasDesligadas`; desligada nem vai ao detector) e há botões
+  de teste (push com a foto de agora). **Teto medido: 104 avisos/min** com 4 câmeras e 8 zonas
+  (detector 1,5% de um núcleo, gateway 2,2%); alerta 0,2 s depois de os pés entrarem.
+  **Erro corrigido:** a caixa do zoom era convertida duas vezes e saía deslocada ao vivo
+  (`camera._com_zoom`; no canal 4 à noite 62% das caixas de pessoa vêm do zoom).
+  `ZELO_ANDANDO=4` (pessoa fraca que anda) existe, desligado: ganho pequeno. Testar push sem
+  tocar o celular do usuário: serviço de push falso local. Spec: `docs/specs/zonas.md`.
+  Rollback: `backup/2026-10-10-antes-zonas`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

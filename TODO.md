@@ -1,5 +1,32 @@
 # TODO
 
+## Branch feat/zonas (10/10/2026, noite) — spec em docs/specs/zonas.md
+
+- [x] Avisos **por objeto** e na hora (~0,4 s); parado não repete; vários juntos = um aviso.
+- [x] **Teto maior**: 6 → 60 avisos por câmera e grupo a cada 10 min (pedido: "passa muita
+  coisa sem ser notificado"); continua só como proteção contra rajada de falsos.
+- [x] Zonas de **invasão** e **campainha** desenhadas por pontos (PC e celular), alerta
+  imediato com foto de perto; sirene/campainha no painel aberto (WebAudio).
+- [x] **Ligar/desligar cada zona** sem apagar (barra "Zonas" na tela da câmera) e botões
+  **testar campainha / testar invasão** (push com a foto de agora + som no painel).
+- [x] **Erro do zoom corrigido**: a caixa do zoom saía deslocada e com metade do tamanho ao
+  vivo (convertida duas vezes). No canal 4 à noite, 62% das caixas de pessoa vêm do zoom.
+- [x] **Teto de avisos medido**: 104 por minuto (4 câmeras, 8 zonas); detector 1,5% de um
+  núcleo, gateway 2,2%; alerta de zona 0,2 s depois de os pés entrarem.
+- [x] Rastreio: quem vem atrás pelo mesmo caminho não herda mais a trilha de quem passou
+  (+2 pessoas e +5 veículos avisados em 12 gravações, todos reais).
+- [ ] Usuário: apertar **testar campainha** e **testar invasão** no celular e conferir o
+  aviso (os testes daqui foram com um serviço de push falso, para não tocar o seu iPhone).
+- [ ] Conferir ao vivo o canal 4 com gente no fundo do corredor (a caixa do zoom agora tem
+  de cair em cima da pessoa).
+- [ ] `ZELO_ANDANDO=4`: desligado. Ganho pequeno (+2 a +8 caixas por gravação no canal 4);
+  decidir depois de ver o canal 4 ao vivo com o zoom corrigido.
+- [ ] Ideia: ligar/desligar zona por horário (a agenda do alarme já existe).
+- [ ] `ruff` não roda nesta máquina (App Control bloqueia): lint do Python ficou sem passar.
+- [ ] Usuário: desenhar as zonas reais e conferir um alerta no celular e no PC.
+- [ ] Som personalizado com o app fechado: impossível em web push (limite das plataformas);
+  só com app nativo. Hoje: som padrão + vibração própria no Android.
+
 ## Branch feat/cameras-alarme-push (10/10/2026, tarde) — specs em docs/specs/
 
 - [x] Linha de base de desempenho antes de mexer (`scripts/linha-base.ps1`).

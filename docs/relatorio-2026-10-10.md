@@ -423,3 +423,144 @@ A/B ao vivo intercalado (18h, pessoas + veículos nas 4 câmeras × nenhuma): de
 - A/B do zoom do canal 4 (noite, intercalado): detector 8,5/8,9% × 9,5/8,0% (média igual),
   364–368 MB, GPU 6% nos dois, quadros/s iguais — sem custo mensurável. `.env` anterior em
   `.env.backup-2026-10-10c`.
+
+---
+
+# Noite de 10/10: avisos por objeto e zonas — branch `feat/zonas`
+
+Rollback: `backup/2026-10-10-antes-zonas`. Spec: `docs/specs/zonas.md`.
+Linha de base antes de mexer (19:29, noite, Auto, avisos nas 5 câmeras, zoom no canal 4):
+parado detector 10,9% / 374 MB, gateway 0,2% / 67 MB, GPU 7%; 4 ao vivo 9,8% / 374 MB.
+
+## 25. Avisos por objeto (na hora, sem repetir parado, teto maior)
+- Cada pessoa/veículo é uma trilha; aviso quando se confirma (~0,4 s), com a foto daquele
+  quadro; parado não repete; vários no mesmo instante = um aviso. Teto 6 → **60** por câmera e
+  grupo a cada 10 min (pedido do usuário).
+- Primeira versão **inflava** os avisos (canal 1 de dia: 40–49 de veículo em 8 min). Diagnóstico
+  trilha a trilha: o mesmo carro virava 2–3 trilhas — surge pequeno no fundo e cresce rápido,
+  some atrás da placa, sai cortado pela borda. Correções medidas:
+  1. associação pela posição **prevista** pela velocidade (estilo SORT) + tolerância de tamanho
+     4× para veículo; 2. **rajada**: objeto novo do mesmo grupo até 5 s (veículo) / 3 s (pessoa)
+     depois de um aviso entra nele (sem push novo). Canal 1 dia: 49 → **22** avisos de veículo
+     (os 22 conferidos: veículos diferentes); canal 2: 40 → 29; canal 1 15h: 28 → 16.
+- Foto: o aviso sai na hora (às vezes o carro ainda está atrás da placa); na saída a mesma
+  notificação é trocada em silêncio pela **melhor foto da visita** (objeto maior/mais perto).
+- Testes do detector: 23/23 (inclui carro rápido = 1 aviso, carro atrás da placa = 1 aviso,
+  rajada, estacionado tapado, pessoas entrando juntas, teto, melhor foto na saída).
+
+## 26. Zonas de invasão e campainha
+- Desenho por pontos na tela da câmera (PC e celular, testado nos dois tamanhos): Invasão
+  vermelha, Campainha âmbar, desfazer, Salvar, apagar, cancelar. Desenhadas no próprio canvas.
+- Detector: **pés** dentro do polígono por 2 inferências → alerta (Frigate/Intel fazem igual);
+  parada dentro não repete; saiu e voltou alerta de novo após 60 s; a zona descansa 60 s.
+  Foto de perto. Zonas valem sempre (independem do alarme e dos avisos).
+- Gravações, com zonas de teste: invasão no fundo do corredor do canal 4 à noite alertou
+  1,0–1,4 s após o início (~0,4 s depois de a pessoa aparecer) e de novo a cada nova entrada;
+  campainha na calçada do canal 1 alertou nas passagens pela porta. Custo de avisos + zonas:
+  **0,08–0,29 ms por inferência** (a inferência custa ~14 ms).
+- Alerta: push "🚨 INVASÃO — Canal 4" / "🔔 Campainha — Canal 1" com foto + painel aberto toca
+  **sirene ou campainha** (WebAudio, sem arquivo) e mostra a foto. Som personalizado com o app
+  fechado **não existe em web push** (pesquisado): som padrão do aparelho; no Android, vibração
+  própria e invasão fica na tela até tocar.
+- Testes do gateway: 9/9 (inclui zona alerta mesmo desarmado, push com o tipo, foto salva).
+
+---
+
+# Noite de 10/10, 21h–22h30: zona liga/desliga, testes, teto de avisos e o erro do zoom
+
+Continuação da `feat/zonas` (outra sessão, pelo handoff). Linha de base antes de mexer:
+`medicoes/2026-10-10_2105_antes-zona-ligar`.
+
+## 27. Ligar/desligar cada zona e botões de teste
+- Barra **Zonas** na tela da câmera: cada zona salva tem uma chave (ligada/desligada) — de dia
+  só a campainha, de noite a invasão também, sem apagar o desenho. Desligada aparece
+  **tracejada** e o gateway nem a manda ao detector (custo zero). Vale para todos os painéis.
+- **testar campainha / testar invasão**: alerta de verdade marcado "TESTE" — push aos
+  celulares inscritos com a **foto de agora** recortada na zona (contorno desenhado) + banner
+  e sirene/campainha nos painéis abertos. Do toque ao alerta: **17–62 ms**. Sem stream aberto
+  (DVR fora do ar) usa a última foto guardada, em 4 s. Toque duplo não repete.
+- Testado ponta a ponta com o serviço de push falso local (o aparelho real não recebeu
+  nada): zona desliga/liga mantendo os pontos; os dois testes chegam com título, tipo, foto;
+  no navegador em PC e em 375 px. Testes: gateway 10/10; detector 26 (avisos) + 10 + 4.
+
+## 28. Erro achado: a caixa do zoom saía no lugar errado (desde 10/10 de manhã)
+- `camera._com_zoom` convertia as caixas do zoom para o quadro inteiro **duas vezes** (ao
+  guardar e ao juntar). No painel, nos avisos e nas zonas a caixa do zoom saía deslocada e
+  com metade do tamanho. As avaliações em gravação não mostravam: os scripts convertiam uma
+  vez só. Por isso "nas gravações o zoom acha a pessoa" e ao vivo "a segunda pessoa não
+  aparece".
+- Peso no canal 4 à noite (`dvr-c4duas`, 21 min): **62% das caixas de pessoa vêm só do zoom**
+  (209 de 335); inferências com 2+ pessoas: 0 sem o zoom, 9 com ele no lugar certo.
+- Corrigido (uma conversão só) e coberto por `tests/test_zoom.py` (4 testes, sem modelo).
+  Falta conferir ao vivo com gente no fundo do corredor.
+
+## 29. Canal 4, pessoa fraca que anda (`ZELO_ANDANDO`)
+- Reavaliado com a classe do runtime sobre as detecções guardadas de 12 gravações: canal 4
+  de dia +8 caixas (3 episódios, pessoas reais meio escondidas no portão), `c4duas` +2;
+  **zero** nas outras 10. Ganho pequeno: o que faltava ao vivo era o erro do zoom (item 28).
+- "Tolerar uma inferência perdida" (ideia do handoff): **rejeitado** — canal 4 de dia +3
+  caixas, à noite −1, e um episódio a mais no canal 1 à noite. Fica o parâmetro, em 0.
+- A/B ao vivo ligado × desligado: item 32 (sem diferença mensurável). Fica **desligado**.
+
+## 30. Teto de avisos com 4 câmeras e 8 zonas (pedido das 21h30)
+Pior caso sintético: 4 câmeras, pessoas + veículos marcados, invasão e campainha ligadas em
+todas, 6 pessoas e 2 carros atravessando cada câmera sem parar, 30 min simulados.
+- **Teto das regras: 104 avisos por minuto** = 48 de pessoa/veículo (60 por câmera e grupo a
+  cada 10 min) + 48 trocas silenciosas na saída + 8 alertas de zona (1 por zona por minuto).
+- Detector no teto: 0,75 ms por inferência, fotos incluídas = **1,5% de um núcleo** para as 4
+  câmeras. Num dia normal (gravações): 0,02–0,11 ms.
+- Gateway no teto, ponta a ponta com cifra, VAPID e HTTPS: **2,2% de um núcleo**, entrega em
+  17 ms (pior 21 ms). A 600 por minuto (quase 6× o teto): 8%, 17 ms, nenhuma falha.
+- Só a CPU do gateway por aviso: 4,7 → **3,6 ms** (token VAPID reaproveitado por 1 h, como o
+  RFC 8292 permite; lista de fotos em memória em vez de listar a pasta a cada aviso).
+- Limites de fora: FCM aceita 240 por minuto e 5.000 por hora por aparelho; a Apple não
+  publica o do web push. O teto do Zelo fica abaixo do FCM.
+- Alerta de zona nas gravações: sai **0,2 s** (uma inferência) depois de os pés entrarem.
+
+O teste de carga achou três coisas, corrigidas e medidas:
+1. **Fila pelo mesmo caminho**: quem vinha atrás herdava a trilha parada de quem já tinha
+   passado e não era avisado (com fila contínua, os avisos de pessoa paravam aos 45 s).
+   A associação agora mede a sobreposição com a caixa **prevista** (como o SORT). Nas 12
+   gravações: +2 pessoas e +5 veículos avisados, todos conferidos a olho e reais (motoqueiro
+   atrás de carro, caminhonete, carro rápido à noite, moto passando pelas estacionadas);
+   nenhum aviso a menos nem repetido.
+2. **Segunda pessoa durante o descanso da zona** ficava marcada "já alertada" e nunca
+   alertava. Agora, se ainda estiver dentro quando os 60 s acabarem, alerta.
+3. **Foto de perto**: recorte de pessoa ao longe tem ~100×250 pixels. É ampliado no detector
+   (cúbica, até 3×), com máscara de nitidez e JPEG 90: 2–4 ms, só no instante do alerta.
+   O limite é a câmera (720p): mais que isso, só trocando a câmera ou o stream.
+
+## 31. Desempenho antes × depois (mesma noite, 3 min por fase)
+
+| | parado | 4 ao vivo |
+|---|---|---|
+| detector CPU, antes (21h05) | 5,4% | 9,3% |
+| detector CPU, depois (21h50) | 4,0% | 6,0% |
+| GPU do detector | 3% → 3% | 3% → 3% |
+| quadros/s por câmera | — | 11,3–11,6 → 11,2–11,8 |
+
+RAM: depois 343 MB (detector) e 57 MB (gateway), processo recém-iniciado. O "antes" das
+21h05 marcava 112 e 23 MB porque o processo antigo estava com a memória recolhida pelo
+Windows; a comparação justa é com a medição das 20h14, também recém-iniciada: 376 e 55 MB.
+Horários diferentes: serve para dizer que **não piorou**, não que melhorou.
+
+## 32. A/B intercalado: `ZELO_ANDANDO=4` × desligado (22h, 3 min por fase)
+
+| fase | detector CPU | RAM | GPU | máquina |
+|---|---|---|---|---|
+| 1 desligado | 3,7% | 340 MB | 2% | 16% |
+| 2 ligado no canal 4 | 5,4% | 353 MB | 9% | 19% |
+| 3 desligado | 5,3% | 353 MB | 10% | 19% |
+| 4 ligado no canal 4 | 4,7% | 350 MB | 6% | 17% |
+
+Média: desligado 4,5% / GPU 6%; ligado 5,05% / GPU 7,5%. A diferença entre duas fases
+**iguais** (3,7 × 5,3) é maior que a diferença entre ligado e desligado: sem custo mensurável
+(o movimento na rua pesa mais que a regra). Rede e quadros/s iguais nas quatro fases.
+Decisão: **fica desligado** — não pelo custo, pelo ganho pequeno; reavaliar depois de ver o
+canal 4 ao vivo com o zoom corrigido. Medições em `medicoes/2026-10-10_2157_ab-andando`.
+
+## Como desfazer
+- Tudo desta noite: `git checkout backup/2026-10-10-antes-zonas`.
+- Só este bloco (21h–22h30): `git revert` do commit "Adiciona liga/desliga de zona…" ou
+  voltar para a tag `backup/2026-10-10-zonas-teste-teto`.
+- As zonas desenhadas ficam em `.zelo-estado.json` (fora do git) e não são tocadas.
