@@ -599,11 +599,25 @@ const msgEstado = () => ({ type: "estado" as const, detectar: estado.detectar, g
 // rápido). O navegador responde ao ping sozinho, mesmo com a página oculta.
 const PULSO_MS = 30_000;
 const semResposta = new WeakMap<WebSocket, number>();
+// Que aparelho é cada conexão (pelo navegador), só para o registro dizer quem saiu.
+const quem = new WeakMap<WebSocket, string>();
+const aparelho = (ua = ""): string =>
+  /iPhone|iPad/.test(ua)
+    ? "iPhone"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Edg\//.test(ua)
+        ? "Edge"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : "outro cliente";
 setInterval(() => {
   for (const ws of clients.keys()) {
     const faltas = semResposta.get(ws) ?? 0;
     if (faltas >= 2) {
-      logHora("[painel] conexão sem resposta: encerrada");
+      logHora(`[painel] ${quem.get(ws) ?? "cliente"} sem resposta ao pulso: conexão encerrada`);
       ws.terminate();
       continue;
     }
@@ -612,8 +626,9 @@ setInterval(() => {
   }
 }, PULSO_MS).unref();
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
   clients.set(ws, new Set());
+  quem.set(ws, aparelho(req.headers["user-agent"]));
   ws.on("pong", () => semResposta.set(ws, 0));
   ws.send(JSON.stringify(hello()));
   for (const foto of fotos.values()) ws.send(foto);
