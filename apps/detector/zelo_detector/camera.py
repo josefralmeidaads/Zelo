@@ -126,6 +126,20 @@ class ChannelState:
     assistindo: bool = False  # algum painel com o ao vivo desta câmera aberto
 
 
+# Latência (ZELO_RAPIDO). Medido em 11/10: o aviso esperava até 200 ms pela próxima detecção
+# e mais 200 ms pela inferência de confirmação. Nas câmeras que avisam:
+# - com a cena parada, o movimento é olhado a cada ACORDA_CADA quadros (miniatura de 0,03 ms)
+#   e a inferência sai nesse quadro, sem esperar a vez no ritmo de 5/s;
+# - quem acabou de pôr os pés numa ZONA é confirmado CONFIRMA_S depois (2 quadros), no máximo
+#   uma vez a cada CONFIRMA_FOLGA_S por câmera para o ritmo não disparar com gente na borda.
+ACORDA_CADA = 3
+# Só acorda quem está parado de verdade (PARADA_TICKS detecções seguidas sem movimento, ~1 s):
+# em cena que mexe e para o tempo todo (planta ao vento) acordar a cada vez somava até 23%
+# de inferências (medido no canal 4); assim fica o caso que importa — cena quieta, alguém entra.
+PARADA_TICKS = 5
+CONFIRMA_S = 0.066
+CONFIRMA_FOLGA_S = 0.4
+
 # Sobreposição mínima com uma caixa ignorada para descartar a detecção. Alta o
 # bastante para um veículo real passando na frente da placa (caixa bem menor)
 # continuar sendo detectado.
@@ -177,6 +191,11 @@ class Canal:
         self._histerese = Histerese() if cfg.histerese else None
         self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
         self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
+        self._rapido = cfg.rapido and self._portao is not None
+        self._parada = 0  # detecções seguidas sem inferir (cena parada)
+        self._salto = 0  # quadros desde a última olhada no movimento
+        self._forca = False  # a próxima detecção infere mesmo sem movimento (confirmação)
+        self._confirmou_em = -1e9
         # Avisos (grupos marcados) e zonas desenhadas desta câmera (comandos do gateway).
         self._avisos = AvisosCamera(channel)
         self._grupos_aviso: set[str] = set()
@@ -260,10 +279,38 @@ class Canal:
             self._emite_teste(frame, now)
 
         # detecção: só no stream de detecção e no ritmo de detect_fps
-        if detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now):
-            mini = mini_luma(frame) if self._portao or self._farol or self._zoom else None
+        devido = detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now)
+        mini: np.ndarray | None = None
+        if (
+            not devido
+            and self._rapido
+            and self._parada >= PARADA_TICKS
+            and detectando
+            and sub == self.cfg.detect_sub
+            and self._avisos.ativo
+        ):
+            # Cena parada numa câmera que avisa: não espera a vez. Olha o movimento neste
+            # quadro e, se houver, detecta já (a próxima volta ao ritmo normal).
+            self._salto += 1
+            if self._salto >= ACORDA_CADA:
+                self._salto = 0
+                mini = mini_luma(frame)
+                assert self._portao is not None
+                if self._portao.mexeu(mini):
+                    devido = True
+                    self._det_cad.proximo = now + self._det_cad.intervalo
+        if devido:
+            if mini is None:
+                mini = mini_luma(frame) if self._portao or self._farol or self._zoom else None
+            forca, self._forca = self._forca, False
             # Cena parada: mantém as caixas da última inferência e nem converte o quadro.
-            if self._portao is None or mini is None or self._portao.precisa_inferir(mini, now):
+            if (
+                forca
+                or self._portao is None
+                or mini is None
+                or self._portao.precisa_inferir(mini, now)
+            ):
+                self._parada = 0
                 t = time.time()
                 img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
@@ -281,7 +328,7 @@ class Canal:
                     dets = self._histerese.filtra([d for d in todas if d.conf >= FICA])
                     self._fracas = [d for d in todas if d.conf < ENTRA]
                 if self._zoom is not None and mini is not None:
-                    dets = self._com_zoom(img, mini, now, dets)
+                    dets = self._com_zoom(img, mini, now, dets, forca)
                 if self._andando is not None:
                     dets = dets + self._andando.filtra(self._fracas + self._zoom_fracas, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000
@@ -290,6 +337,8 @@ class Canal:
                     lista += self._clarao(mini, lista)
                 st.boxes.lista = lista
             else:
+                self._parada += 1
+                self._salto = 0
                 # Chave de Pessoas/Veículos desligada vale já, sem esperar a próxima inferência.
                 st.boxes.lista = [
                     d for d in st.boxes.lista if getattr(st.toggles, CLASS_GROUP[d["cls"]])
@@ -298,6 +347,17 @@ class Canal:
                 # img só existe quando inferiu agora (cena parada não vira foto nova).
                 for evento in self._avisos.atualiza(st.boxes.lista, now, img):
                     emit(evento)
+                if (
+                    self._rapido
+                    and CONFIRMA_S > 0
+                    and img is not None
+                    and now - self._confirmou_em >= CONFIRMA_FOLGA_S
+                    and self._avisos.pendente(now)
+                ):
+                    # Pés na zona pela 1ª vez: a inferência que confirma vem em 2 quadros.
+                    self._confirmou_em = now
+                    self._forca = True
+                    self._det_cad.proximo = min(self._det_cad.proximo, now + CONFIRMA_S)
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):
@@ -343,7 +403,12 @@ class Canal:
         )
 
     def _com_zoom(
-        self, img: np.ndarray, mini: np.ndarray, now: float, dets: list[Detection]
+        self,
+        img: np.ndarray,
+        mini: np.ndarray,
+        now: float,
+        dets: list[Detection],
+        forca: bool = False,
     ) -> list[Detection]:
         """Acrescenta o que o zoom vê (pessoa pequena ao longe); só em câmera colorida."""
         assert self._zoom is not None
@@ -351,8 +416,9 @@ class Canal:
             # em IR o zoom só onde foi medido bom (ZELO_ZOOM_IR)
             self._zoom_ultimas = self._zoom_fracas = []
             return dets
-        if self._zoom.precisa(mini, now):
-            # Sem movimento na região, as caixas do último zoom continuam valendo.
+        if self._zoom.precisa(mini, now) or forca:
+            # Sem movimento na região, as caixas do último zoom continuam valendo (menos na
+            # inferência de confirmação, que tem de olhar de novo).
             # _zoom_ultimas fica em coordenadas do RECORTE: quem leva ao quadro inteiro é o
             # junta() do fim, uma vez só. (Até 10/10 passava duas vezes pelo junta e a caixa
             # do zoom saía deslocada e com metade do tamanho no painel, nos avisos e nas zonas.)

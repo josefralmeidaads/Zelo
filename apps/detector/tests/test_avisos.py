@@ -303,6 +303,22 @@ def test_intervalo_nao_atrasa_a_zona():
     assert len(zona) == 1 and zona[0]["ts"] / 1000 - 1010 <= 0.41
 
 
+def test_pendente_so_quando_falta_uma_inferencia_para_o_alerta_de_zona():
+    a = AvisosCamera(1)
+    a.define({"pessoas"}, {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)  # pessoa nova fora da zona: aviso comum não adianta nada
+    assert not a.pendente(1000.2)
+    a.atualiza([P_ZONA | {"x": 0.12}], 1000.4, IMG)  # pés na zona pela 1ª vez
+    assert a.pendente(1000.4)
+    evs = a.atualiza([P_ZONA | {"x": 0.12}], 1000.466, IMG)  # a confirmação adiantada
+    assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
+    assert not a.pendente(1000.466)  # já alertou: nada pendente
+    sem_zona = AvisosCamera(1)
+    sem_zona.define({"pessoas"}, {}, 998.0)
+    sem_zona.atualiza([P_ZONA], 1000.2, IMG)
+    assert not sem_zona.pendente(1000.2)
+
+
 def test_zona_e_aviso_juntos():
     evs = roda([([P_ZONA], 10)], grupos=("pessoas",), zonas={"invasao": ZONA})
     assert sorted(fases(evs)) == ["entrou", "invasao"]

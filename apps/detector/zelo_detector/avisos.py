@@ -387,6 +387,19 @@ class AvisosCamera:
         eventos.extend(self._saidas(agora))
         return eventos
 
+    def pendente(self, agora: float) -> bool:
+        """Alguém acabou de pôr os pés numa zona e só falta a próxima inferência para o alerta
+        sair? Quem chama pode adiantar essa inferência. Só zona: o aviso comum de pessoa ou
+        veículo espera a trilha andar, e adiantar a 2ª inferência o atrasava (medido)."""
+        r = self._rastreio.get("pessoas")
+        if r is None or not self.zonas:
+            return False
+        return any(
+            t.ultimo == agora
+            and any(n == NA_ZONA - 1 and z not in t.zona_alerta for z, n in t.na_zona.items())
+            for t in r.trilhas
+        )
+
     def _guarda_melhor(self, agora: float, img: np.ndarray) -> None:
         for visita, (_, _, trilhas) in self._abertos.items():
             vistas = [t.caixa for t in trilhas if t.ultimo == agora]

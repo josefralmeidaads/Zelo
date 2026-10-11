@@ -103,6 +103,10 @@ class Config:
     movimento: bool  # portão de movimento (movimento.py)
     farol: bool  # heurística do farol nos canais em IR (farol.py)
     histerese: bool  # objeto confirmado não pisca (estabiliza.py)
+    # ZELO_RAPIDO (padrão 1): nas câmeras que avisam, com a cena parada o movimento é olhado
+    # entre as detecções e a inferência sai na hora; e quem acabou de aparecer é confirmado
+    # na inferência seguinte logo depois, sem esperar o ritmo de 5/s. Ver camera.py.
+    rapido: bool
     # Falsos positivos fixos (placa, luminoso...) por canal. Ver camera._filtra.
     ignorar: dict[int, tuple[Caixa, ...]]
     # ZELO_ZOOM_<canal>: região (x,y,w,h normalizados) inferida de novo em resolução
@@ -186,6 +190,7 @@ def load_config() -> Config:
         movimento=_int("ZELO_MOVIMENTO", 1) == 1,
         farol=_int("ZELO_FAROL", 0) == 1,
         histerese=_int("ZELO_HISTERESE", 1) == 1,
+        rapido=_int("ZELO_RAPIDO", 1) == 1,
         ignorar=_caixas_ignoradas(channels),
         zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},
         zoom_ir=_canais("ZELO_ZOOM_IR"),
