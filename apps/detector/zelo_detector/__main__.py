@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import faulthandler
 import json
 import os
 import sys
 import threading
+import time
 
 from .camera import Canal, ChannelState
 from .config import load_config
@@ -19,6 +21,26 @@ try:
     MAX_DETECCOES = min(16, max(1, int(os.environ.get("ZELO_MAX_DETECCOES", "") or 4)))
 except ValueError:
     MAX_DETECCOES = 4
+
+
+# Cão de guarda. Em 11/10 o detector ficou parado duas vezes logo depois de subir (uma na
+# pilha de teste, uma na produção: 16 min sem vídeo nem detecção) e nada o religou, porque o
+# processo continuava vivo. Um stream aberto sempre dá sinal: ou chega pacote, ou a leitura
+# estoura o prazo (5–8 s) e ele tenta de novo. Se algum fica VIGIA_S sem sinal — ou se o
+# Python inteiro parou e esta thread nem roda —, o temporizador do faulthandler (que não
+# depende do Python estar andando) despeja a pilha de todas as threads no registro e encerra
+# o processo; o gateway religa o detector em segundos. Custo: uma conta a cada 5 s.
+# ZELO_VIGIA_DETECTOR=0 desliga.
+VIGIA_S = 45.0
+_VIGIA_CADA_S = 5.0
+
+
+def _vigia(canais: dict[int, Canal], limite: float = VIGIA_S) -> None:
+    while True:
+        if not any(c.travado(time.time(), limite) for c in canais.values()):
+            # tudo andando: rearma (cada chamada troca o prazo anterior)
+            faulthandler.dump_traceback_later(limite, exit=True, file=sys.stderr)
+        time.sleep(_VIGIA_CADA_S)
 
 
 def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
@@ -81,8 +103,10 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
                 canal.pede_teste(zona, [(float(p[0]), float(p[1])) for p in pts])
         elif tipo == "assistir":
             vendo = set(msg.get("channels", []))
+            economico = set(msg.get("h264", []))  # painéis que recebem o H.264 do DVR
             for ch, canal in canais.items():
                 canal.state.assistindo = ch in vendo
+                canal.state.h264 = ch in economico
                 canal.aplicar()
         elif tipo == "toggle":
             group = msg.get("group")
@@ -133,6 +157,8 @@ def main() -> int:
 
     # Roda enquanto o gateway estiver vivo: stdin fechado = gateway saiu, então
     # encerra junto em vez de ficar órfão segurando conexões com o DVR.
+    if os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0":
+        threading.Thread(target=_vigia, args=(canais,), daemon=True).start()
     cmd = threading.Thread(target=_read_commands, args=(canais, noite), daemon=True)
     cmd.start()
     try:

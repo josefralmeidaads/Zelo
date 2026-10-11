@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 import av
 import cv2
 import numpy as np
+from av.bitstream import BitStreamFilterContext
 from av.codec.hwaccel import HWAccel
 
 from .avisos import _LETRA, AvisosCamera, foto_teste
@@ -42,6 +43,16 @@ from .zoom import Zoom
 CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
 
 _RTSP_OPTS = {"rtsp_transport": "tcp", "stimeout": "5000000", "max_delay": "500000"}
+# Prazos do PyAV (abrir, ler), medidos em 11/10 nas trocas de caminho do Tailscale:
+# - ao vivo (substream): parado 5 s não volta sozinho; esperar 8 s só somava câmera parada
+#   (queda de ~25 s com 8 s, ~15 s com 5 s);
+# - detecção (stream principal): com 8 s ele costuma atravessar a troca sem cair (3 de 5
+#   trocas); com 5 s caiu em todas e ficou ~14 s sem detectar. Fica em 8 s.
+_PRAZOS_VIVO = (8.0, 5.0)
+_PRAZOS_DETECCAO = (8.0, 8.0)
+# Religar depois de uma queda: quase na hora se o stream vinha estável; ver _Stream.run.
+_ESPERA_MIN_S = 0.3
+_ESTAVEL_S = 20.0
 
 _stdout_lock = threading.Lock()
 
@@ -69,9 +80,36 @@ def emit(obj: dict) -> None:
 
 
 def emit_quadro(cabecalho: dict, jpeg: bytes) -> None:
-    """Quadro ao vivo: cabeçalho (FrameMsg sem o jpeg) + bytes do JPEG, sem base64."""
+    """Quadro ao vivo: cabeçalho (FrameMsg sem o jpeg) + bytes do JPEG, sem base64.
+    Serve também ao pacote H.264 (cabeçalho "video" + bytes do pacote)."""
     cab = json.dumps(cabecalho, separators=(",", ":")).encode("utf-8")
     _escreve(b"F", struct.pack("<I", len(cab)) + cab + jpeg)
+
+
+# Ao vivo econômico (rede móvel). Medido em 11/10: o substream do DVR chega em H.264 a
+# ~194 kbps por câmera e, redecodificado e mandado em JPEG, vira ~1.980 kbps — 10 vezes mais.
+# Para o painel que pede (celular), o pacote H.264 é repassado como veio do DVR: sem conversão
+# de cor nem JPEG aqui, 15 quadros/s, e quem decodifica é o navegador (WebCodecs).
+_INICIO = b"\x00\x00\x00\x01"
+
+
+def _anexo_b(extradata: bytes | None) -> bool:
+    """O stream já vem com códigos de início (RTSP)? Arquivo mkv/mp4 vem em AVCC."""
+    return not extradata or extradata[:4] == _INICIO or extradata[:3] == b"\x00\x00\x01"
+
+
+def _codec_h264(extradata: bytes | None, pacote: bytes = b"") -> str:
+    """"avc1.PPCCLL" (perfil, restrições, nível do SPS), como o navegador pede."""
+    ed = extradata or b""
+    if len(ed) >= 4 and ed[0] == 1:  # AVCC: [1][perfil][restrições][nível]
+        return f"avc1.{ed[1]:02x}{ed[2]:02x}{ed[3]:02x}"
+    for dados in (pacote[:256], ed):
+        i = dados.find(b"\x00\x00\x01")
+        while i >= 0 and i + 7 <= len(dados):
+            if dados[i + 3] & 0x1F == 7:  # SPS
+                return f"avc1.{dados[i + 4]:02x}{dados[i + 5]:02x}{dados[i + 6]:02x}"
+            i = dados.find(b"\x00\x00\x01", i + 3)
+    return "avc1.640015"  # High 2.1: o que o MHDX manda no substream
 
 
 def _bgr(frame: av.VideoFrame) -> np.ndarray:
@@ -123,7 +161,12 @@ class ChannelState:
     toggles: Toggles = field(default_factory=Toggles)
     boxes: Boxes = field(default_factory=Boxes)
     detectar: bool = False  # câmera escolhida para detecção (o gateway limita a 4)
-    assistindo: bool = False  # algum painel com o ao vivo desta câmera aberto
+    assistindo: bool = False  # algum painel com o ao vivo desta câmera aberto (em JPEG)
+    h264: bool = False  # algum painel com o ao vivo econômico (pacotes H.264 do DVR)
+
+    @property
+    def vendo(self) -> bool:
+        return self.assistindo or self.h264
 
 
 # Latência (ZELO_RAPIDO). Medido em 11/10: o aviso esperava até 200 ms pela próxima detecção
@@ -210,7 +253,15 @@ class Canal:
         # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
         # quando a câmera deixa de ser assistida.
         self._ultimo: tuple[np.ndarray, list[dict], float] | None = None
+        # Só com painel econômico: o último quadro decodificado fica guardado sem converter
+        # (vira BGR uma vez, na foto de quando fecham o ao vivo).
+        self._ultimo_q: tuple[av.VideoFrame, float] | None = None
         self._assistia = False
+        self._vseq = 0
+        self._pacotes = 0
+        self._pac_t0 = time.time()
+        self._pac_fps = 0.0
+        self._codec_str = ""
         self._seq = 0
         self._emitidos = 0
         self._fps_t0 = time.time()
@@ -225,11 +276,11 @@ class Canal:
             subs: set[int] = set()
             if self.detectando():
                 subs.add(self.cfg.detect_sub)
-            if self.state.assistindo:
+            if self.state.vendo:
                 subs.add(self.cfg.display_sub)
-            if self._assistia and not self.state.assistindo:
+            if self._assistia and not self.state.vendo:
                 self._foto_final()  # fechou o ao vivo: o último quadro fica no painel
-            self._assistia = self.state.assistindo
+            self._assistia = self.state.vendo
             for sub in list(self._streams):
                 if sub not in subs or not self._streams[sub].is_alive():
                     self._streams.pop(sub).stop()
@@ -247,6 +298,13 @@ class Canal:
                 s.stop()
             self._streams.clear()
 
+    def travado(self, agora: float, limite: float) -> bool:
+        """Algum stream aberto desta câmera está sem sinal de vida há mais de `limite` s?
+        Lido de outra thread sem trava: no pior caso vê um stream que acabou de fechar."""
+        return any(
+            s.is_alive() and agora - s.sinal > limite for s in list(self._streams.values())
+        )
+
     def phase(self, sub: int, phase: str, detail: str = "") -> None:
         # Em `hibrido` cada subtype tem um papel fixo; com um stream só, o papel
         # depende de alguém estar assistindo.
@@ -255,7 +313,7 @@ class Canal:
         elif sub != self.cfg.detect_sub:
             kind = "video"
         else:
-            kind = "video" if self.state.assistindo else "deteccao"
+            kind = "video" if self.state.vendo else "deteccao"
         emit(
             {
                 "type": "phase",
@@ -366,6 +424,48 @@ class Canal:
                 img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
+        elif sub == self.cfg.display_sub and st.h264 and not st.assistindo:
+            self._ultimo_q = (frame, now)  # só a referência: nada é convertido aqui
+
+    def on_pacote(
+        self, dados: bytes, chave: bool, extradata: bytes | None, larg: int, alt: int
+    ) -> None:
+        """Pacote H.264 do stream ao vivo, como veio do DVR, para os painéis econômicos.
+        As caixas vão no cabeçalho de cada pacote (as mais recentes); a legenda só nos
+        quadros-chave (a cada ~2 s), para o cabeçalho não pesar mais que o vídeo."""
+        now = time.time()
+        self._pacotes += 1
+        if now - self._pac_t0 >= 1.0:
+            self._pac_fps = self._pacotes / (now - self._pac_t0)
+            self._pacotes = 0
+            self._pac_t0 = now
+        self._vseq += 1
+        detectando = self.detectando()
+        cab: dict = {
+            "type": "video",
+            "channel": self.channel,
+            "seq": self._vseq,
+            "ts": int(now * 1000),
+            "key": chave,
+            "boxes": self.state.boxes.lista if detectando else [],
+        }
+        if chave:
+            if not self._codec_str:
+                self._codec_str = _codec_h264(extradata, dados)
+            cab["codec"] = self._codec_str
+            cab["stats"] = {
+                "width": larg,
+                "height": alt,
+                "fps": round(self._pac_fps, 1),
+                "codec": "h264",
+                "decodeMs": 0,
+                "encodeMs": 0,
+                "inferMs": round(self.state.boxes.infer_ms, 1),
+                "detectFps": self.cfg.detect_fps if detectando else 0,
+                "device": self.model.device,
+                "model": self.model.name,
+            }
+        emit_quadro(cab, dados)
 
     def define_avisar(self, grupos: set[str], intervalo: float | None = None) -> None:
         self._grupos_aviso = grupos
@@ -444,6 +544,12 @@ class Canal:
 
     def _foto_final(self) -> None:
         """Emite o último quadro exibido como PNG (uma vez, ao fechar o ao vivo)."""
+        q = self._ultimo_q
+        if q is not None and (self._ultimo is None or q[1] > self._ultimo[2]):
+            # o ao vivo era só econômico: converte agora o último quadro guardado
+            boxes = self.state.boxes.lista if self.detectando() else []
+            self._ultimo = (_bgr(q[0]), boxes, q[1])
+        self._ultimo_q = None
         if self._ultimo is None:
             return
         img, boxes, ts = self._ultimo
@@ -518,23 +624,37 @@ class _Stream(threading.Thread):
         self.canal = canal
         self.sub = sub
         self._parar = threading.Event()
+        self._transmitiu = False  # a tentativa atual chegou a receber quadros
+        # Último sinal de vida desta thread (pacote lido, tentativa, erro, espera). Stream
+        # aberto que fica muito tempo sem sinal está travado: ver __main__._vigia.
+        self.sinal = time.time()
 
     def stop(self) -> None:
         self._parar.set()
 
     def run(self) -> None:
-        backoff = 2
+        # Espera antes de religar. Stream que vinha funcionando e parou (medido em 11/10: o
+        # caminho do Tailscale troca de direto para relay a cada 1–3 min e o stream trava)
+        # religa quase na hora; só quem falha SEGUIDO, sem chegar a transmitir, espera cada
+        # vez mais. Antes a espera nunca voltava ao começo depois de uma queda: cada troca
+        # de caminho somava (2, 4, 8, 15 s) e a câmera ficava até 15 s parada à toa.
+        backoff = _ESPERA_MIN_S
         while not self._parar.is_set():
+            inicio = self.sinal = time.time()
             try:
                 self._ler()
-                backoff = 2
+                backoff = _ESPERA_MIN_S
             except Exception as err:  # noqa: BLE001
                 if self._parar.is_set():
                     break
+                if self._transmitiu and time.time() - inicio >= _ESTAVEL_S:
+                    backoff = _ESPERA_MIN_S
+                self.sinal = time.time()
                 self.canal.phase(self.sub, "erro", self.canal.cfg.mascara(str(err))[:120])
                 if self._parar.wait(backoff):
                     break
-                backoff = min(backoff * 2, 15)
+                self.sinal = time.time()
+                backoff = min(max(backoff * 2, 2), 15)
         self.canal.phase(self.sub, "parado")
 
     def _abrir(self, url: str) -> av.container.InputContainer:
@@ -547,7 +667,7 @@ class _Stream(threading.Thread):
             # vai para o driver) e a RAM subiu ~180 MB, por isso o padrão é software.
             hw = HWAccel(cfg.hwaccel, allow_software_fallback=True, is_hw_owned=True)
             try:
-                return av.open(url, options=_RTSP_OPTS, timeout=8, hwaccel=hw)
+                return av.open(url, options=_RTSP_OPTS, timeout=self._prazos(), hwaccel=hw)
             except Exception as err:  # noqa: BLE001
                 _sem_hw.add(chave)
                 msg = cfg.mascara(str(err))[:100]
@@ -555,11 +675,21 @@ class _Stream(threading.Thread):
                     f"[detector] canal {chave[0]}: {cfg.hwaccel} falhou ({msg}); usando CPU",
                     file=sys.stderr,
                 )
-        return av.open(url, options=_RTSP_OPTS, timeout=8)
+        return av.open(url, options=_RTSP_OPTS, timeout=self._prazos())
+
+    def _prazos(self) -> tuple[float, float]:
+        cfg = self.canal.cfg
+        so_vivo = self.sub == cfg.display_sub and self.sub != cfg.detect_sub
+        return _PRAZOS_VIVO if so_vivo else _PRAZOS_DETECCAO
+
+    def _repassa(self, vstream: av.VideoStream) -> bool:
+        """Este stream alimenta painel econômico? Só o ao vivo em H.264."""
+        return self.sub == self.canal.cfg.display_sub and vstream.codec_context.name == "h264"
 
     def _ler_arquivo(self, caminho: str) -> None:
         """Teste de carga: a gravação no lugar do DVR, em laço e no ritmo do vídeo."""
         self.canal.phase(self.sub, "streaming")
+        self._transmitiu = True
         while not self._parar.is_set():
             container = av.open(caminho)
             try:
@@ -567,11 +697,27 @@ class _Stream(threading.Thread):
                 vstream.thread_type = "SLICE"
                 vstream.codec_context.thread_count = 1
                 codec = vstream.codec_context.name
+                ed = vstream.codec_context.extradata
+                repassa = self._repassa(vstream)
+                # Gravação em mkv/mp4 guarda o H.264 em AVCC; o painel recebe como no RTSP
+                # (códigos de início, SPS/PPS junto do quadro-chave).
+                filtro = (
+                    BitStreamFilterContext("h264_mp4toannexb", vstream)
+                    if repassa and not _anexo_b(ed)
+                    else None
+                )
                 inicio, t0 = time.time(), None
-                for frame in container.decode(vstream):
+                for pacote in container.demux(vstream):
                     if self._parar.is_set():
                         break
-                    t = float(frame.time or 0.0)
+                    if pacote.size == 0:
+                        continue
+                    self.sinal = time.time()
+                    chave = pacote.is_keyframe
+                    quadros = pacote.decode()
+                    if not quadros:
+                        continue
+                    t = float(quadros[0].time or 0.0)
                     t0 = t if t0 is None else t0
                     # buraco na gravação não vira espera longa: retoma o relógio
                     espera = (t - t0) - (time.time() - inicio)
@@ -579,7 +725,13 @@ class _Stream(threading.Thread):
                         inicio, t0, espera = time.time(), t, 0.0
                     if espera > 0:
                         time.sleep(espera)
-                    self.canal.on_frame(self.sub, frame, codec)
+                    if repassa and self.canal.state.h264:
+                        # o filtro fica com o pacote: por isso a decodificação veio antes
+                        partes = filtro.filter(pacote) if filtro else [pacote]
+                        for p in partes:
+                            self.canal.on_pacote(bytes(p), chave, ed, vstream.width, vstream.height)
+                    for frame in quadros:
+                        self.canal.on_frame(self.sub, frame, codec)
             finally:
                 container.close()
 
@@ -589,6 +741,7 @@ class _Stream(threading.Thread):
         if arquivo:
             self._ler_arquivo(arquivo[0] if self.sub == cfg.detect_sub else arquivo[1])
             return
+        self._transmitiu = False
         self.canal.phase(self.sub, "conectando")
         container = self._abrir(cfg.rtsp_url(self.canal.channel, self.sub))
         try:
@@ -603,9 +756,23 @@ class _Stream(threading.Thread):
                 vstream.thread_type = "AUTO"
             codec = vstream.codec_context.name
             self.canal.phase(self.sub, "streaming")
-            for frame in container.decode(vstream):
+            ed = vstream.codec_context.extradata
+            # Do RTSP o H.264 já vem pronto para o navegador (códigos de início, SPS/PPS em
+            # cada quadro-chave; conferido no MHDX em 11/10). Outro formato: só JPEG.
+            repassa = self._repassa(vstream) and _anexo_b(ed)
+            for pacote in container.demux(vstream):
                 if self._parar.is_set():
                     break
-                self.canal.on_frame(self.sub, frame, codec)
+                if pacote.size == 0:
+                    continue
+                self.sinal = time.time()
+                self._transmitiu = True
+                if repassa and self.canal.state.h264:
+                    # antes de decodificar: o pacote sai para o painel sem esperar nada daqui
+                    self.canal.on_pacote(
+                        bytes(pacote), pacote.is_keyframe, ed, vstream.width, vstream.height
+                    )
+                for frame in pacote.decode():
+                    self.canal.on_frame(self.sub, frame, codec)
         finally:
             container.close()

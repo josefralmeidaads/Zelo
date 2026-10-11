@@ -65,6 +65,23 @@ export interface FrameMsg {
   stats: ChannelStats;
 }
 
+/**
+ * Pacote H.264 do ao vivo econômico (rede móvel): o vídeo como o DVR mandou, sem virar
+ * JPEG — ~194 kbps por câmera contra ~1.980 (medido em 11/10). Vai no mesmo registro
+ * binário do quadro (cabeçalho JSON + bytes do pacote, com códigos de início). O painel
+ * decodifica com WebCodecs. `codec` e `stats` só vêm nos quadros-chave (a cada ~2 s).
+ */
+export interface VideoHeader {
+  type: "video";
+  channel: number;
+  seq: number; // contínuo por câmera; buraco = esperar o próximo quadro-chave
+  ts: number; // epoch ms
+  key: boolean;
+  codec?: string; // "avc1.PPCCLL"
+  boxes: Box[];
+  stats?: ChannelStats;
+}
+
 /** Teto de câmeras com detecção ao mesmo tempo: o orçamento da GPU é 4 câmeras × 5 det/s. */
 export const MAX_DETECCOES = 4;
 
@@ -141,6 +158,7 @@ export interface HelloMsg {
   grupos: Record<number, GruposCanal>;
   alarme: boolean; // central de alarme configurada (ALARME_MAC/ALARME_SENHA no .env)
   nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
+  h264?: boolean; // o ao vivo pode ir em H.264 (o stream de exibição é o substream do DVR)
 }
 
 /** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */
@@ -394,6 +412,21 @@ export interface ToggleMsg {
 export interface AssistirMsg {
   type: "assistir";
   channels: number[];
+  h264?: boolean; // este painel quer o ao vivo econômico (e sabe decodificar H.264)
+  // Este painel manda `recebi`. Dito já no pedido para o controle de atraso valer desde o
+  // primeiro quadro: esperando a 1ª confirmação para começar, uma rede de 1 Mbps recebia
+  // 2 MB de vídeo de uma vez (17 s de fila) antes de ela chegar.
+  confirma?: boolean;
+}
+
+/**
+ * Confirmação de recebimento do vídeo: quantos quadros este painel já recebeu nesta conexão.
+ * Mandada no máximo a cada 100 ms enquanto chega vídeo. É com ela que o gateway percebe a
+ * rede lenta e descarta quadros em vez de deixá-los atrasar (ver gateway/src/fluxo.ts).
+ */
+export interface RecebiMsg {
+  type: "recebi";
+  n: number;
 }
 
 /** Liga/desliga a detecção de uma câmera (o gateway recusa passar de MAX_DETECCOES). */
@@ -418,6 +451,7 @@ export type ClientMsg =
   | ToggleMsg
   | ModoMsg
   | AssistirMsg
+  | RecebiMsg
   | DetectarMsg
   | AlarmePedidoMsg
   | AgendaMsg
@@ -437,6 +471,8 @@ export type ClientMsg =
 // Mensagens de texto continuam JSON (ServerMsg); binária é sempre um quadro.
 
 export type FrameHeader = Omit<FrameMsg, "jpeg">;
+/** Cabeçalho de um registro binário: quadro em JPEG ou pacote H.264. */
+export type QuadroHeader = FrameHeader | VideoHeader;
 
 export function encodeFrameBin(header: FrameHeader, jpeg: Uint8Array): Uint8Array {
   const cab = new TextEncoder().encode(JSON.stringify(header));
@@ -447,9 +483,9 @@ export function encodeFrameBin(header: FrameHeader, jpeg: Uint8Array): Uint8Arra
   return out;
 }
 
-export function decodeFrameBin(buf: ArrayBuffer): { header: FrameHeader; jpeg: Uint8Array } {
+export function decodeFrameBin(buf: ArrayBuffer): { header: QuadroHeader; jpeg: Uint8Array } {
   const n = new DataView(buf).getUint32(0, true);
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as FrameHeader;
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as QuadroHeader;
   return { header, jpeg: new Uint8Array(buf, 4 + n) };
 }
 
