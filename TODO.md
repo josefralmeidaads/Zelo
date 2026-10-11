@@ -24,8 +24,9 @@ Regra de sempre: nada piora; cada item entra com medida antes/depois e amostras 
   conferir no iPhone e no Android**: aqui só deu para testar no navegador do PC.
 - [x] Marcar "isto não é pessoa" **pela tela**: botão na tela da câmera; tocar na caixa
   ignora ali, tocar na cinza volta. Sem `.env`, sem reiniciar.
-- [x] **Latência do aviso**: conexão HTTP/2 mantida e aquecida quando alguém aparece. Aviso
-  espaçado: 401–451 ms → 3–4 ms com a conexão aberta, ~185 ms no primeiro depois de parado.
+- [x] **Latência do aviso**: conexão mantida (HTTP/1.1) e aquecida quando alguém aparece.
+  Envio à Apple: 589 → 195 ms; primeiro depois de parado, com a dica: 213 ms. HTTP/2
+  rejeitado (a Apple recusa o token).
 - [x] **Perfil de avisos**: todos · 1 a cada 30 s · 1 a cada 2 min; saída em silêncio, com
   som ou sem. Medido: 44 → 20 → 10,5 avisos/min, zonas iguais e imediatas.
 - [x] **8 câmeras**: `ZELO_MAX_DETECCOES`; medido com gravações (8 detectando + 8 ao vivo:

@@ -182,9 +182,11 @@ uv run zelo-detector    # roda o detector standalone
   (pasta de dados do gateway) + outra porta = segunda pilha isolada. Medido: 38 avisos/min
   custam +4 pontos de um núcleo; alerta de zona em 26–34 ms. Relatório:
   `docs/relatorio-2026-10-11.md`.
-- **Branch `feat/avisos-perfil` (11/10, tarde):** push por **HTTP/2 com conexão mantida e
-  aquecida** (`push.ts`; o detector manda `aquece` quando alguém aparece): abrir conexão com a
-  Apple custa 379 ms e era pago em quase todo aviso. **Perfil de avisos** global
+- **Branch `feat/avisos-perfil` (11/10, tarde):** push por **HTTP/1.1 com conexão mantida e
+  aquecida** (`push.ts`, `node:https` + agente; o detector manda `aquece` quando alguém
+  aparece): abrir conexão com a Apple custa 379 ms e era pago em quase todo aviso (envio 589 →
+  195 ms). **HTTP/2 não:** a Apple responde 403 BadJwtToken ao token que aceita por HTTP/1.1.
+  Mudança no push só vale depois de um aviso de teste real aceito (o serviço falso não pega). **Perfil de avisos** global
   (`PerfilAvisos`: intervalo 0/30/120 s por câmera e grupo; saída silenciosa, com som ou
   nenhuma); zonas sempre imediatas. **"Não é pessoa" pela tela** (`ignorar` no estado do
   gateway, somado ao `ZELO_IGNORAR_<canal>`). `ZELO_MAX_DETECCOES` (padrão 4; 8 medido com

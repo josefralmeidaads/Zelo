@@ -42,7 +42,8 @@ zoom em câmera em IR (falsos positivos), tolerar uma inferência perdida na pes
 que anda (`estabiliza.FALHAS=1`: sem ganho no canal 4, um episódio a mais no canal 1),
 pular o filtro de laço do H.265 (`skip_loop_filter=all`: decode −15%, mas 4–6% das caixas
 mudam), mediana da confiança da trilha como limiar de aviso (perde gente andando), calar no
-reinício quem já está parado na cena (cala pessoa de verdade).
+reinício quem já está parado na cena (cala pessoa de verdade), push por HTTP/2 (a Apple
+responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 
 ## Adotado em 11/10 (medido; detalhes em `docs/relatorio-2026-10-11.md`)
 
@@ -53,7 +54,7 @@ reinício quem já está parado na cena (cala pessoa de verdade).
 | Auto sobe para o 26s com 850 MB livres (era 1200) | de dia ficava no 26n | 26s; CPU igual, GPU parada 0 → 6% |
 
 | painel: canvas em software | Edge, 4 ao vivo: 620–790 MB | 255–261 MB, CPU igual ou menor |
-| push por HTTP/2 com conexão mantida e aquecida | 401–451 ms por aviso espaçado | 3–4 ms (185 ms no primeiro) |
+| push por HTTP/1.1 com conexão mantida e aquecida | Apple: 589 ms por aviso espaçado | 195 ms (213 ms no primeiro, com a dica) |
 
 Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não
 infere); valem quando há movimento. Teste de carga com vídeo de verdade:

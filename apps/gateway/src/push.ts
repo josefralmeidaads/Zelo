@@ -11,7 +11,10 @@ import {
   sign,
 } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import http2 from "node:http2";
+import type { ClientRequestArgs } from "node:http";
+import https from "node:https";
+import type { Duplex } from "node:stream";
+import tls from "node:tls";
 
 /**
  * Web Push sem dependência: cifra RFC 8291 (aes128gcm) + VAPID RFC 8292, só node:crypto.
@@ -22,16 +25,63 @@ import http2 from "node:http2";
  * (FCM/Apple); não passa pela rede das câmeras.
  *
  * Latência: abrir a conexão com o serviço custa mais que o aviso em si (medido em 11/10 —
- * Apple: 379 ms para conectar, 483 ms o primeiro pedido, 143 ms com a conexão aberta; o
- * `fetch` do Node fecha a conexão depois de 4 s parada, então quase todo aviso pagava a
- * conexão). Por isso HTTP/2 com uma sessão por serviço, mantida enquanto houver uso, e
- * `aquece()`: o detector avisa quando alguém aparece numa câmera que pode notificar e a
- * conexão é aberta antes de o aviso ficar pronto. Parada: nenhum timer nosso; a sessão
- * fecha sozinha depois de OCIOSA_MS sem uso. Serviço que não fala HTTP/2 cai no `fetch`.
+ * Apple: 379 ms para conectar; o `fetch` do Node fecha a conexão depois de 4 s parada, então
+ * quase todo aviso pagava a conexão). Por isso `node:https` com um agente que mantém a
+ * conexão aberta (HTTP/1.1 keep-alive) e `aquece()`: o detector avisa quando alguém aparece
+ * numa câmera que pode notificar e a conexão TLS é aberta antes de o aviso ficar pronto.
+ * Parada: nenhum timer nosso; a conexão fecha sozinha depois de OCIOSA_MS sem uso.
+ *
+ * HTTP/2 foi testado e **rejeitado**: a Apple responde 403 BadJwtToken ao mesmo token que
+ * aceita por HTTP/1.1 (medido em 11/10 com 15 variações do pedido). Não tentar de novo sem
+ * fato novo.
  */
 
 const OCIOSA_MS = 10 * 60_000;
-const SEM_H2_MS = 10 * 60_000; // depois de falhar, quanto tempo sem tentar HTTP/2 de novo
+
+/**
+ * Agente HTTPS que mantém a conexão e aceita uma já aberta por `aquece()`: quando precisa de
+ * conexão nova para um serviço e há uma aquecida, usa essa em vez de abrir outra.
+ */
+class AgenteQuente extends https.Agent {
+  readonly quentes = new Map<string, tls.TLSSocket>();
+
+  constructor() {
+    super({ keepAlive: true, maxSockets: 4, maxFreeSockets: 2, timeout: OCIOSA_MS });
+  }
+
+  override createConnection(
+    opcoes: ClientRequestArgs,
+    cb?: (erro: Error | null, fluxo: Duplex) => void,
+  ): Duplex | null | undefined {
+    const chave = `${opcoes.host}:${opcoes.port}`;
+    const s = this.quentes.get(chave);
+    if (s) {
+      this.quentes.delete(chave);
+      if (!s.destroyed) return s;
+    }
+    return super.createConnection(opcoes, cb);
+  }
+
+  /** Há conexão pronta (aquecida ou devolvida por um pedido anterior) para este serviço? */
+  temPronta(host: string, porta: number): boolean {
+    const quente = this.quentes.get(`${host}:${porta}`);
+    if (quente && !quente.destroyed) return true;
+    return Object.entries(this.freeSockets).some(([nome, lista]) => nome.startsWith(`${host}:${porta}:`) && (lista?.length ?? 0) > 0);
+  }
+
+  aquece(host: string, porta: number): void {
+    if (this.temPronta(host, porta)) return;
+    const chave = `${host}:${porta}`;
+    const s = tls.connect({ host, port: porta, servername: host, ALPNProtocols: ["http/1.1"] });
+    const larga = () => {
+      if (this.quentes.get(chave) === s) this.quentes.delete(chave);
+    };
+    s.on("error", larga);
+    s.on("close", larga);
+    s.setTimeout(OCIOSA_MS, () => s.destroy()); // ninguém usou: não fica aberta para sempre
+    this.quentes.set(chave, s);
+  }
+}
 
 export interface Inscricao {
   endpoint: string;
@@ -93,15 +143,14 @@ export class Push {
   // JWT do VAPID por serviço de push. O token vale para toda a origem e pode ser reusado
   // (RFC 8292, seção 2): assina de novo só a cada hora, não a cada aviso.
   #jwt = new Map<string, { token: string; ate: number }>();
-  #sessoes = new Map<string, http2.ClientHttp2Session>();
-  #semH2 = new Map<string, number>(); // origem -> até quando usar só o fetch
+  #agente = new AgenteQuente();
 
   constructor(
     private readonly caminho: string,
     // "sub" do VAPID: o serviço de push usa para contato. Apple recusa localhost.
     private readonly contato: string,
     private readonly log: (m: string) => void,
-    private readonly h2 = true, // false nos testes que trocam o fetch
+    private readonly direto = true, // false nos testes que trocam o fetch
   ) {
     this.#dados = this.#carrega();
     this.#privado = createPrivateKey({ key: this.#dados.vapid.privado, format: "jwk" });
@@ -132,79 +181,37 @@ export class Push {
   }
 
   /**
-   * Abre já a conexão com o serviço de push de cada aparelho (se não houver uma aberta).
+   * Abre já a conexão com o serviço de push de cada aparelho (se não houver uma pronta).
    * Chamado quando alguém aparece numa câmera que pode avisar: o aviso que vem em seguida
-   * encontra a conexão pronta. Sem aparelho inscrito não faz nada.
+   * encontra a conexão aberta. Sem aparelho inscrito não faz nada.
    */
   aquece(): void {
-    if (!this.h2) return;
+    if (!this.direto) return;
     for (const origem of new Set(this.#dados.inscricoes.map((i) => new URL(i.endpoint).origin))) {
-      this.#sessao(origem);
+      const u = new URL(origem);
+      if (u.protocol === "https:") this.#agente.aquece(u.hostname, Number(u.port) || 443);
     }
   }
 
-  #sessao(origem: string): http2.ClientHttp2Session | null {
-    if (Date.now() < (this.#semH2.get(origem) ?? 0)) return null;
-    const viva = this.#sessoes.get(origem);
-    if (viva && !viva.closed && !viva.destroyed) return viva;
-    let s: http2.ClientHttp2Session;
-    try {
-      s = http2.connect(origem);
-    } catch {
-      return null;
-    }
-    this.#sessoes.set(origem, s);
-    const larga = () => {
-      if (this.#sessoes.get(origem) === s) this.#sessoes.delete(origem);
-    };
-    let conectou = false;
-    s.on("connect", () => (conectou = true));
-    s.on("close", larga);
-    s.on("goaway", () => {
-      larga(); // o serviço pediu para trocar de conexão: a próxima abre outra
-      s.close();
-    });
-    s.on("error", () => {
-      larga();
-      // Nem chegou a conectar: serviço sem HTTP/2 ou rede fora. Usa o fetch por um tempo.
-      if (!conectou) this.#semH2.set(origem, Date.now() + SEM_H2_MS);
-    });
-    s.setTimeout(OCIOSA_MS, () => s.close());
-    return s;
-  }
-
-  /** POST pela sessão HTTP/2. null = não deu para saber (cai no fetch). */
-  #postaH2(
-    s: http2.ClientHttp2Session,
-    caminho: string,
-    cabecalhos: Record<string, string>,
-    corpo: Uint8Array,
-  ): Promise<{ status: number; texto: string } | null> {
-    return new Promise((ok) => {
-      let req: http2.ClientHttp2Stream;
-      try {
-        req = s.request({ ":method": "POST", ":path": caminho, ...cabecalhos, "content-length": String(corpo.length) });
-      } catch {
-        ok(null);
-        return;
-      }
-      let status = 0;
-      let texto = "";
-      const prazo = setTimeout(() => {
-        req.close(http2.constants.NGHTTP2_CANCEL);
-        ok(null);
-      }, 10_000);
-      req.on("response", (h) => (status = Number(h[":status"])));
-      req.on("data", (d: Buffer) => {
-        if (texto.length < 200) texto += d.toString();
-      });
-      req.on("end", () => {
-        clearTimeout(prazo);
-        ok(status ? { status, texto } : null);
-      });
-      req.on("error", () => {
-        clearTimeout(prazo);
-        ok(null);
+  /** POST pelo agente que mantém a conexão. Conexão reaproveitada que caiu: tenta outra vez. */
+  #posta(url: URL, cabecalhos: Record<string, string>, corpo: Uint8Array, outraVez = true): Promise<{ status: number; texto: string }> {
+    return new Promise((ok, erro) => {
+      const req = https.request(
+        url,
+        { method: "POST", agent: this.#agente, headers: { ...cabecalhos, "content-length": String(corpo.length) } },
+        (res) => {
+          let texto = "";
+          res.on("data", (d: Buffer) => {
+            if (texto.length < 200) texto += d.toString();
+          });
+          res.on("end", () => ok({ status: res.statusCode ?? 0, texto }));
+        },
+      );
+      req.setTimeout(10_000, () => req.destroy(new Error("tempo esgotado")));
+      req.on("error", (e) => {
+        // o serviço fechou a conexão parada bem na hora do pedido: uma nova resolve
+        if (outraVez && req.reusedSocket) this.#posta(url, cabecalhos, corpo, false).then(ok, erro);
+        else erro(e);
       });
       req.end(corpo);
     });
@@ -229,9 +236,10 @@ export class Push {
         authorization: `vapid t=${this.#vapid(aud)}, k=${this.chavePublica}`,
       };
       const cifrado = new Uint8Array(cifra(corpo, i.keys.p256dh, i.keys.auth));
-      const sessao = this.h2 ? this.#sessao(aud) : null;
-      let r = sessao ? await this.#postaH2(sessao, url.pathname + url.search, cabecalhos, cifrado) : null;
-      if (!r) {
+      let r: { status: number; texto: string };
+      if (this.direto && url.protocol === "https:") {
+        r = await this.#posta(url, cabecalhos, cifrado);
+      } else {
         const resp = await fetch(i.endpoint, {
           method: "POST",
           headers: cabecalhos,

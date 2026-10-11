@@ -113,21 +113,30 @@ push para um serviço falso local. A produção ficou no ar. Fases intercaladas 
 ### 6.1 Latência do aviso: a conexão com o serviço de push
 - **Achado:** o aviso pronto levava 26–50 ms dentro do Zelo, mas abrir a conexão com a Apple
   custa **379 ms** e era pago em quase todo aviso (o `fetch` do Node fecha a conexão depois de
-  4 s parada). Medido de verdade, com endereço inválido (não chega a aparelho nenhum):
-  primeiro pedido 483 ms, com a conexão aberta **143 ms**. FCM: 84 ms só para conectar.
-- **Feito** (`push.ts`): HTTP/2 com uma sessão por serviço, mantida enquanto houver uso (fecha
-  sozinha depois de 10 min parada; nenhum timer nosso). E o detector manda uma dica quando
-  alguém **aparece** numa câmera que pode avisar (`aquece`, no máximo uma a cada 20 s por
-  câmera): o gateway abre a conexão enquanto a trilha se confirma, e relê a central se o
-  aviso depender do alarme. Serviço que não fala HTTP/2 cai no `fetch`.
-- **Medido** com o serviço falso demorando 380 ms para aceitar conexão nova, avisos a cada 8 s:
+  4 s parada).
+- **Feito** (`push.ts`): `node:https` com um agente que **mantém a conexão** (HTTP/1.1
+  keep-alive; fecha sozinha depois de 10 min parada, nenhum timer nosso). E o detector manda
+  uma dica quando alguém **aparece** numa câmera que pode avisar (`aquece`, no máximo uma a
+  cada 20 s por câmera): o gateway abre a conexão TLS enquanto a trilha se confirma, e relê a
+  central se o aviso depender do alarme.
+- **Medido na Apple de verdade**, com as chaves de produção e um endereço inválido (não chega
+  a aparelho; a resposta `BadWebPushToken` mostra que o token foi aceito):
 
-| | atraso por aviso |
+| | tempo do envio |
 |---|---|
-| como era (`fetch`) | 401–451 ms em todos |
-| HTTP/2, sessão mantida | 402 ms no primeiro, depois **3–4 ms** |
-| primeiro aviso depois de muito tempo parado | ~395 ms |
-| idem, com a dica 200 ms antes | **~185 ms** |
+| como era (`fetch`): primeiro e 6 s depois | 701 e 589 ms |
+| novo: primeiro (abrindo a conexão) | 597 ms |
+| novo: em seguida, 6 s e 30 s depois | **195, 197 e 194 ms** |
+| novo: primeiro, com a dica 200 ms antes | 418 ms |
+| novo: primeiro, com a dica 600 ms antes | **213 ms** |
+
+- **Erro meu, pego pelo teste real:** a primeira versão usava HTTP/2. Passou em todos os
+  testes com o serviço falso, mas a **Apple responde 403 BadJwtToken ao mesmo token que aceita
+  por HTTP/1.1** (15 variações do pedido testadas, todas recusadas). Das 12h40 às 13h a
+  produção ficou com essa versão: os avisos ao iPhone não chegavam (as zonas e os avisos
+  estavam desligados pelo usuário; o único envio perdido foi o meu teste das 12h56). Trocado
+  por HTTP/1.1 e conferido com dois avisos de teste reais às 13h01, aceitos pela Apple.
+  HTTP/2 fica na lista de rejeitados.
 
 ### 6.2 Quantos avisos: perfil escolhido no painel
 Em **avisos**, duas escolhas que valem para todas as câmeras (zonas não entram: campainha e
@@ -148,12 +157,22 @@ Medido na pilha isolada (4 câmeras de rua cheia, 8 zonas, fases de 90 s):
 | todos, saída com som | 41 | 29 | 27 com som | 6 | 33 ms |
 
 O perfil não muda o custo do detector de forma mensurável (38–46% de um núcleo em todas as
-fases, é a rua cheia inferindo); o gateway cai de 0,31% para 0,10% de um núcleo. Todos os
-avisos saíram por HTTP/2 numa única conexão.
+fases, é a rua cheia inferindo); o gateway cai de 0,31% para 0,10% de um núcleo.
 
 **Sugestão de uso:** zonas sempre ligadas onde há porta/área proibida (é o aviso que importa
 e sai em ~0,25 s); pessoas e veículos em **1 a cada 30 s** com saída **em silêncio** nas
 câmeras de rua; **todos** só em câmera interna, onde qualquer pessoa é notícia.
+
+Repetido depois da troca do transporte (fases de 30 s): 118 avisos por HTTP/1.1 em 3 conexões,
+nenhuma falha, alerta de zona em 21–43 ms mesmo com 380 ms de custo por conexão nova.
+
+**E um WebSocket no lugar do push?** (pergunta do usuário) Já é o que acontece com o painel
+aberto: o alerta de zona vai pelo WebSocket que o painel mantém e chega em 17–62 ms, com som.
+Com o app fechado ou o celular bloqueado não há como: iOS e Android suspendem a página e o
+WebSocket cai; mantê-lo vivo exigiria o app aberto com a tela ligada (bateria e dados o tempo
+todo). Do gateway para a Apple/Google também não existe WebSocket, só HTTP. Então fica como
+está: WebSocket quando há painel aberto, push para o resto — o custo extra seria só do lado
+do celular, sem ganho.
 
 ### 6.3 "Isto não é pessoa" pela tela
 Na tela da câmera, botão **não é pessoa**: tocar numa caixa detectada passa a ignorá-la
@@ -194,8 +213,8 @@ mudança é no código do painel, então vale também sem o atalho. No celular n
 ## 7. O que falta
 - Conferir **no celular**: som da sirene/campainha com o painel aberto (iPhone no silencioso
   e fora dele; Android), a chegada do aviso de teste e o painel com o canvas em software.
-- A latência nova do push foi medida com o serviço falso e com pedidos inválidos à Apple;
-  um aviso de verdade no iPhone ainda não foi cronometrado.
+- A latência nova do push foi medida até a Apple aceitar o pedido; o tempo até o aviso
+  aparecer na tela do iPhone (entrega da Apple ao aparelho) não foi cronometrado.
 - 8 câmeras no local: rede do site e GPU com 8 streams de verdade, antes de
   `ZELO_MAX_DETECCOES=8`.
 - Canal 3: falso no canto de baixo (prateleira), 2 vezes em 10/10; quando voltar, marcar pela
@@ -208,7 +227,7 @@ Fontes: [Frigate: filtros de objeto](https://docs.frigate.video/configuration/ob
 [WebKit: áudio no modo silencioso](https://bugs.webkit.org/show_bug.cgi?id=251532),
 [Apple: web push no iOS](https://developer.apple.com/forums/thread/732594),
 [WebKit: cota de push silencioso](https://webkit.googlesource.com/WebKit/+/108ccb442e40e9705d212e74c1f213e3b5a0ea05),
-[RFC 8030, Web Push sobre HTTP/2](https://datatracker.ietf.org/doc/html/rfc8030),
+[RFC 8030, Web Push](https://datatracker.ietf.org/doc/html/rfc8030),
 [MDN: willReadFrequently](https://developer.mozilla.org/docs/Web/API/HTMLCanvasElement/getContext).
 
 ## Como desfazer

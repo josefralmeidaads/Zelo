@@ -27,7 +27,7 @@ test("VAPID: chaves geradas e JWT ES256 verificável com a chave pública", asyn
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
   const caminho = join(mkdtempSync(join(tmpdir(), "zelo-push-")), "push.json");
-  const p = new Push(caminho, "mailto:teste@example.com", () => {}, false); // sem HTTP/2: o teste troca o fetch
+  const p = new Push(caminho, "mailto:teste@example.com", () => {}, false); // pelo fetch, que o teste troca
   const raw = Buffer.from(p.chavePublica, "base64url");
   assert.equal(raw.length, 65);
   assert.equal(raw[0], 4);
