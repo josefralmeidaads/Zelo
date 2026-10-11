@@ -36,7 +36,6 @@ interface Props {
  * Aqui só se edita a lista e salva de uma vez; nenhum timer no painel.
  */
 export function AgendaAlarme({ agenda, conectado, send }: Props) {
-  const [aberta, setAberta] = useState(false);
   const [itens, setItens] = useState<AgendaItem[]>([]);
   const [sujo, setSujo] = useState(false);
 
@@ -73,21 +72,15 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAberta((a) => !a)}
-        aria-expanded={aberta}
-        title="Armar e desarmar sozinho em horários fixos (horário de Brasília)"
-        className="min-h-8 px-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
-      >
-        agenda
-        {proxItem && proxima ? ` · ${proxItem.acao === "armar" ? "arma" : "desarma"} ${quando(proxima.em)}` : ""}
-      </button>
-
-      {aberta && (
-        <div className="basis-full rounded-md border p-2 text-xs" aria-label="Agenda do alarme">
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-muted-foreground">
-            <span>Horário de Brasília</span>
+      {(
+        <div className="text-sm md:text-xs" aria-label="Agenda do alarme">
+          <div className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span>
+              Arma e desarma sozinho em horários fixos (horário de Brasília).
+              {proxItem && proxima
+                ? ` Próximo: ${proxItem.acao === "armar" ? "armar" : "desarmar"} ${quando(proxima.em)}.`
+                : ""}
+            </span>
             {ultima && (
               <span className={ultima.ok ? "" : "text-[color:var(--color-danger)]"}>
                 · último: {ultima.acao === "armar" ? "armar" : "desarmar"} {quando(ultima.em)}{" "}
@@ -100,12 +93,12 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
 
           <ul className="flex flex-col gap-2">
             {itens.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-2">
+              <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 md:border-0 md:p-0">
                 <button
                   type="button"
                   onClick={() => muda(i.id, { acao: i.acao === "armar" ? "desarmar" : "armar" })}
                   title="Trocar entre armar e desarmar"
-                  className={`w-20 rounded border px-2 py-1 font-semibold ${
+                  className={`min-h-11 w-28 rounded-lg border px-2 font-semibold md:min-h-8 md:w-24 ${
                     i.acao === "armar"
                       ? "border-[color:var(--color-ok)] text-[color:var(--color-ok)]"
                       : "text-foreground"
@@ -118,9 +111,9 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
                   value={i.hora}
                   onChange={(e) => e.target.value && muda(i.id, { hora: e.target.value })}
                   aria-label="Horário"
-                  className="rounded border bg-transparent px-1.5 py-1 [color-scheme:dark]"
+                  className="min-h-11 rounded-lg border bg-transparent px-2 text-base [color-scheme:dark] md:min-h-8 md:text-xs"
                 />
-                <div className="flex gap-0.5" role="group" aria-label="Dias da semana">
+                <div className="flex basis-full gap-1 md:basis-auto md:gap-0.5" role="group" aria-label="Dias da semana">
                   {DIAS.map((letra, d) => {
                     const on = i.dias.includes(d);
                     return (
@@ -133,7 +126,7 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
                           const dias = on ? i.dias.filter((x) => x !== d) : [...i.dias, d].sort();
                           if (dias.length) muda(i.id, { dias });
                         }}
-                        className={`h-6 w-6 rounded ${
+                        className={`h-11 flex-1 rounded-lg md:h-7 md:w-7 md:flex-none ${
                           on ? "bg-[color:var(--color-ok)] font-semibold text-black" : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -143,9 +136,10 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
                   })}
                 </div>
                 <span className="text-muted-foreground">{resumoDias(i.dias)}</span>
-                <label className="flex items-center gap-1 text-muted-foreground">
+                <label className="flex min-h-11 items-center gap-2 text-muted-foreground md:min-h-8">
                   <input
                     type="checkbox"
+                    className="h-5 w-5 md:h-4 md:w-4"
                     checked={i.ativo}
                     onChange={(e) => muda(i.id, { ativo: e.target.checked })}
                   />
@@ -154,7 +148,7 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
                 <button
                   type="button"
                   onClick={() => remove(i.id)}
-                  className="text-muted-foreground hover:text-[color:var(--color-danger)]"
+                  className="ml-auto min-h-11 px-2 text-muted-foreground hover:text-[color:var(--color-danger)] md:min-h-8"
                   aria-label="Remover horário"
                 >
                   remover
@@ -164,10 +158,10 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
           </ul>
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => adiciona("armar")} className="rounded border px-2 py-1">
+            <button type="button" onClick={() => adiciona("armar")} className="min-h-11 rounded-lg border px-3 md:min-h-8">
               + armar
             </button>
-            <button type="button" onClick={() => adiciona("desarmar")} className="rounded border px-2 py-1">
+            <button type="button" onClick={() => adiciona("desarmar")} className="min-h-11 rounded-lg border px-3 md:min-h-8">
               + desarmar
             </button>
             {sujo && (
@@ -176,11 +170,11 @@ export function AgendaAlarme({ agenda, conectado, send }: Props) {
                   type="button"
                   disabled={!conectado}
                   onClick={salvar}
-                  className="rounded bg-[color:var(--color-ok)] px-3 py-1 font-semibold text-black disabled:opacity-50"
+                  className="min-h-11 rounded-lg bg-[color:var(--color-ok)] px-5 font-semibold text-black disabled:opacity-50 md:min-h-8"
                 >
                   Salvar
                 </button>
-                <button type="button" onClick={descartar} className="text-muted-foreground">
+                <button type="button" onClick={descartar} className="min-h-11 px-2 text-muted-foreground md:min-h-8">
                   descartar
                 </button>
               </>

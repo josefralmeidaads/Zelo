@@ -2,7 +2,7 @@
 // em vídeo/fotos (vêm pelo /ws). Objetivo: abrir rápido no celular e ser instalável.
 //  - /assets/* (nome com hash, nunca muda): cache primeiro, depois rede.
 //  - página e manifest: rede primeiro (versão nova sempre), cache só se offline.
-const CACHE = "zelo-v3";
+const CACHE = "zelo-v4";
 const CASCO = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -64,19 +64,37 @@ self.addEventListener("push", (e) => {
   // Android aceita vibração: longa e repetida na invasão, "dim-dom" na campainha. A invasão
   // fica na tela até alguém tocar.
   const vibra = d.alerta === "invasao" ? [600, 200, 600, 200, 600, 200, 600] : d.alerta === "campainha" ? [200, 120, 400] : undefined;
-  e.waitUntil(
-    self.registration.showNotification(d.titulo || "Zelo", {
-      body: d.corpo || "",
-      tag: d.tag,
-      renotify: Boolean(d.tag) && !silencioso,
-      silent: silencioso,
-      requireInteraction: d.alerta === "invasao",
-      vibrate: vibra,
-      image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
-      icon: "/icons/icon-192.png",
-      data: { url: d.url || "/" },
-    }),
-  );
+  const mostra = self.registration.showNotification(d.titulo || "Zelo", {
+    body: d.corpo || "",
+    tag: d.tag,
+    renotify: Boolean(d.tag) && !silencioso,
+    silent: silencioso,
+    requireInteraction: d.alerta === "invasao",
+    vibrate: vibra,
+    image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
+    icon: "/icons/icon-192.png",
+    data: { url: d.url || "/" },
+  });
+  // Alerta de zona: avisa também o painel que estiver aberto neste aparelho, para a sirene
+  // ou a campainha tocarem mesmo se o WebSocket dele estiver reconectando (celular que
+  // acabou de acordar). O painel ignora o que já recebeu pelo WebSocket.
+  const partes = String(d.tag || "").split("-");
+  const avisa =
+    d.alerta && partes.length === 3
+      ? self.clients.matchAll({ type: "window" }).then((janelas) => {
+          const msg = {
+            type: "alerta",
+            channel: Number(partes[0]),
+            zona: d.alerta,
+            visita: d.tag,
+            ts: Number(partes[2]),
+            foto: d.imagem || null,
+            ...(d.teste ? { teste: true } : {}),
+          };
+          for (const j of janelas) j.postMessage(msg);
+        })
+      : undefined;
+  e.waitUntil(Promise.all([mostra, avisa]));
 });
 
 // Tocar no aviso abre (ou foca) o painel direto na câmera ao vivo, com a foto do evento.

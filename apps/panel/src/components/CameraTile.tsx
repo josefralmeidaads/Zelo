@@ -1,5 +1,5 @@
 import type { Box, Ponto } from "@zelo/protocol";
-import { Loader2, Lock, VideoOff } from "lucide-react";
+import { Loader2, Lock, Maximize2, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { type Camadas, desenha } from "@/lib/desenho";
@@ -21,7 +21,10 @@ interface Props {
   veiculos: boolean;
   detectando: boolean; // câmera escolhida para detecção (máx. 4)
   maxDeteccoes: number; // teto de câmeras com detecção (do gateway)
-  compacto?: boolean; // controles ocultos: só o vídeo (sem métricas nem chaves)
+  // true: só o vídeo; "celular": só o vídeo no celular, com métricas e chaves no PC.
+  compacto?: boolean | "celular";
+  denso?: boolean; // duas por linha no celular: rótulo menor
+  onAbrir?: () => void; // na grade: abre esta câmera sozinha
   assinar: (channel: number, cb: (q: QuadroAoVivo) => void) => () => void;
   onToggle: (group: "pessoas" | "veiculos", enabled: boolean) => void;
   camadas?: Camadas; // zonas desenhadas e, na edição, os pontos marcados
@@ -72,6 +75,8 @@ export function CameraTile({
   detectando,
   maxDeteccoes,
   compacto = false,
+  denso = false,
+  onAbrir,
   assinar,
   onToggle,
   camadas,
@@ -80,6 +85,11 @@ export function CameraTile({
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [temQuadro, setTemQuadro] = useState(false);
+  // Proporção do quadro (o substream é 352×240, não 16:9). No celular a área do vídeo usa
+  // essa proporção e a imagem ocupa a largura toda, sem faixas pretas dos lados. Antes do
+  // primeiro quadro vale a da última foto (mesmo stream), para a tela não pular.
+  const [dim, setDim] = useState<[number, number] | null>(null);
+  const [lw, lh] = dim ?? (view?.snapshot ? [view.snapshot.width, view.snapshot.height] : [16, 9]);
   // Zonas lidas no laço de pintura sem refazer a assinatura dos quadros.
   const camadasRef = useRef(camadas);
   camadasRef.current = camadas;
@@ -136,6 +146,7 @@ export function CameraTile({
         if (vivo && primeiro) {
           primeiro = false;
           setTemQuadro(true);
+          setDim([bmp.width, bmp.height]);
         }
       } catch {
         /* quadro corrompido: espera o próximo */
@@ -163,9 +174,12 @@ export function CameraTile({
   const stats = view?.stats;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
+    <div className={`flex flex-col overflow-hidden border-y bg-card sm:rounded-lg sm:border ${onAbrir ? "rounded-lg border" : ""}`}>
       {/* área de vídeo */}
-      <div className="relative aspect-video bg-black">
+      <div
+        className="relative aspect-[var(--asp)] bg-black sm:aspect-video"
+        style={{ "--asp": `${lw} / ${lh}` } as React.CSSProperties}
+      >
         <canvas
           ref={canvasRef}
           className={`h-full w-full object-contain ${
@@ -236,34 +250,59 @@ export function CameraTile({
           }
         />
         {!streaming && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-            {view?.phase === "erro" ? (
-              <VideoOff className="h-8 w-8" />
-            ) : (
-              <Loader2 className="h-8 w-8 animate-spin" />
-            )}
-            <span className="text-sm">{PHASE_LABEL[view?.phase ?? "parado"] || "…"}</span>
-            {view?.detail && view.phase === "erro" && (
-              <span className="max-w-[80%] truncate text-xs opacity-60">{view.detail}</span>
-            )}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center" role="status">
+            {/* Fundo escuro próprio: sobre uma foto ou o último quadro o aviso sumia. */}
+            <div className="flex max-w-[85%] flex-col items-center gap-1.5 rounded-xl bg-black/80 px-5 py-3 text-white">
+              {view?.phase === "erro" ? (
+                <VideoOff className="h-8 w-8 text-[color:var(--color-danger)]" aria-hidden />
+              ) : (
+                <Loader2 className="h-8 w-8 animate-spin" aria-hidden />
+              )}
+              <span className="text-sm font-medium">{PHASE_LABEL[view?.phase ?? "parado"] || "Abrindo…"}</span>
+              {view?.detail && view.phase === "erro" && (
+                <span className="max-w-full truncate text-xs text-white/70">{view.detail}</span>
+              )}
+            </div>
           </div>
         )}
-        <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
+        <span
+          className={`absolute left-1.5 top-1.5 max-w-[70%] truncate rounded bg-black/65 px-2 py-0.5 font-medium text-white ${
+            denso ? "text-[11px] sm:text-xs" : "text-xs"
+          }`}
+        >
           {nome}
         </span>
+        {onAbrir && (
+          <button
+            type="button"
+            onClick={onAbrir}
+            aria-label={`Abrir ${nome} sozinha`}
+            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-white"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded bg-black/65">
+              <Maximize2 className="h-4 w-4" aria-hidden />
+            </span>
+          </button>
+        )}
       </div>
 
       {/* legenda / métricas */}
-      {!compacto && (
-        <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px] text-muted-foreground">
+      {/* legenda: o que esta câmera está fazendo agora (pedido do usuário: sempre à vista,
+          também no celular). Com duas por linha no celular, só o essencial. */}
+      {compacto !== true && (
+        <div
+          className={`flex items-center justify-between gap-2 border-t text-muted-foreground ${
+            denso ? "px-2 py-1 text-[10px] sm:px-3 sm:py-2 sm:text-[11px]" : "px-3 py-2 text-[11px]"
+          }`}
+        >
           <div className="flex flex-wrap gap-x-3 gap-y-0.5">
             {stats ? (
               <>
-                <Metric label={`${stats.width}×${stats.height}`} />
+                <Metric label={`${stats.width}×${stats.height}`} className={denso ? "hidden sm:inline" : ""} />
                 <Metric label={`${stats.fps} fps`} />
-                <Metric label={stats.codec.toUpperCase()} />
-                <Metric label={`dec ${stats.decodeMs}ms`} />
-                <Metric label={`enc ${stats.encodeMs}ms`} />
+                <Metric label={stats.codec.toUpperCase()} className={denso ? "hidden sm:inline" : ""} />
+                <Metric label={`dec ${stats.decodeMs}ms`} className={denso ? "hidden sm:inline" : ""} />
+                <Metric label={`enc ${stats.encodeMs}ms`} className={denso ? "hidden sm:inline" : ""} />
                 <Metric label={`inf ${stats.inferMs}ms`} />
                 <Metric label={`${stats.detectFps} det/s`} />
                 {/* "yolo26s_int8" -> "26s int8": cabe na legenda e mostra a troca dia/noite */}
@@ -278,16 +317,20 @@ export function CameraTile({
       )}
 
       {/* chaves de detecção; sem detecção nesta câmera: travadas (cinza, cadeado) */}
-      {compacto ? null : detectando ? (
-        <div className="flex items-center justify-end gap-4 border-t px-3 py-2 text-xs">
-          <label className="flex items-center gap-2">
+      {compacto === true ? null : detectando ? (
+        <div
+          className={`items-center justify-end gap-5 border-t px-3 py-1 text-sm md:text-xs ${
+            compacto === "celular" ? "hidden lg:flex" : "flex"
+          }`}
+        >
+          <label className="flex min-h-11 items-center gap-2 md:min-h-8">
             <span className="text-[color:var(--color-ok)]">Pessoas</span>
             <Switch
               checked={pessoas}
               onCheckedChange={(v) => onToggle("pessoas", v)}
             />
           </label>
-          <label className="flex items-center gap-2">
+          <label className="flex min-h-11 items-center gap-2 md:min-h-8">
             <span>Veículos</span>
             <Switch
               checked={veiculos}
@@ -296,7 +339,9 @@ export function CameraTile({
           </label>
         </div>
       ) : (
-        <Travada max={maxDeteccoes} />
+        <div className={compacto === "celular" ? "hidden lg:block" : ""}>
+          <Travada max={maxDeteccoes} />
+        </div>
       )}
     </div>
   );
@@ -337,8 +382,6 @@ function Travada({ max }: { max: number }) {
   );
 }
 
-function Metric({ label, highlight }: { label: string; highlight?: boolean }) {
-  return (
-    <span className={highlight ? "font-semibold text-foreground" : ""}>{label}</span>
-  );
+function Metric({ label, highlight, className = "" }: { label: string; highlight?: boolean; className?: string }) {
+  return <span className={`${highlight ? "font-semibold text-foreground" : ""} ${className}`}>{label}</span>;
 }

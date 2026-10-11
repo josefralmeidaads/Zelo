@@ -1,4 +1,5 @@
 import type { ClientMsg, TipoZona, ZonasCamera } from "@zelo/protocol";
+import { Bell, Siren } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { COR_ZONA } from "@/lib/desenho";
@@ -57,7 +58,7 @@ export function ZonasBarra({
               aria-pressed={editando === tipo}
               onClick={() => onEditar(tipo)}
               title={salva ? `Redesenhar a zona de ${NOME_ZONA[tipo].toLowerCase()}` : "Desenhar esta zona"}
-              className={`min-h-8 rounded-full border px-3 ${salva ? "" : "border-dashed"} ${
+              className={`min-h-11 rounded-full border px-3.5 md:min-h-8 md:px-3 ${salva ? "" : "border-dashed"} ${
                 salva && !ligada && editando !== tipo ? "opacity-60" : ""
               }`}
               style={
@@ -87,14 +88,14 @@ export function ZonasBarra({
         aria-pressed={ignorando}
         onClick={() => onIgnorando(!ignorando)}
         title="Marcar na imagem uma caixa que não é pessoa nem veículo (telha, prateleira, placa): ela deixa de ser detectada ali"
-        className={`min-h-8 rounded border px-2.5 ${
+        className={`min-h-11 rounded-lg border px-3 md:min-h-8 md:px-2.5 ${
           ignorando ? "border-transparent bg-foreground font-semibold text-background" : "text-muted-foreground"
         }`}
       >
         não é pessoa{ignoradas ? ` · ${ignoradas}` : ""}
       </button>
       <span
-        className="flex items-center gap-1.5 sm:ml-auto"
+        className="flex basis-full items-center gap-1.5 md:ml-auto md:basis-auto"
         title="Manda o alerta de teste aos celulares inscritos, com a foto de agora, e toca o som neste painel"
       >
         <span className="text-muted-foreground">testar</span>
@@ -107,10 +108,11 @@ export function ZonasBarra({
               send({ type: "zonaTestar", channel, zona: tipo });
               setTestado(tipo);
             }}
-            className="min-h-8 rounded border px-2.5 disabled:opacity-60"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 disabled:opacity-60 md:min-h-8 md:flex-none md:px-2.5"
             style={{ borderColor: COR_ZONA[tipo] }}
           >
-            {testado === tipo ? "enviado ✓" : `${tipo === "invasao" ? "🚨" : "🔔"} ${NOME_ZONA[tipo].toLowerCase()}`}
+            {tipo === "invasao" ? <Siren className="h-4 w-4" aria-hidden /> : <Bell className="h-4 w-4" aria-hidden />}
+            {testado === tipo ? "enviado" : NOME_ZONA[tipo].toLowerCase()}
           </button>
         ))}
       </span>

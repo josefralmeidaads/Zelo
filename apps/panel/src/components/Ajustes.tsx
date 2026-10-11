@@ -1,0 +1,139 @@
+import type { DetectGroup, GruposCanal, ModoModelo } from "@zelo/protocol";
+import { Switch } from "@/components/ui/switch";
+
+interface Props {
+  cameras: number[];
+  nome: (ch: number) => string;
+  modo: ModoModelo;
+  hibridoDisponivel: boolean;
+  temModelo: boolean;
+  ativos: string; // modelo em uso agora ("26s int8 640x384 ×4 · GPU")
+  detectar: Set<number>;
+  maxDeteccoes: number;
+  vaiSair: number | undefined; // câmera que perde a detecção se outra ligar (teto atingido)
+  grupos: (ch: number) => GruposCanal;
+  conectado: boolean;
+  onModo: (m: ModoModelo) => void;
+  onDetectar: (ch: number, v: boolean) => void;
+  onGrupo: (ch: number, g: DetectGroup, v: boolean) => void;
+  onTodos: (g: DetectGroup, v: boolean) => void;
+}
+
+const MODOS: { valor: ModoModelo; texto: string; dica: string }[] = [
+  { valor: "auto", texto: "Auto", dica: "O sistema escolhe pela folga da máquina. Recomendado." },
+  { valor: "s", texto: "26s", dica: "Mais preciso em todas as câmeras, dia e noite (mais GPU)." },
+  { valor: "hibrido", texto: "Híbrido", dica: "26n de dia; 26s só nas câmeras em infravermelho." },
+  { valor: "n", texto: "26n", dica: "O mais leve em todas as câmeras." },
+];
+
+/**
+ * O que se mexe de vez em quando: modelo de detecção e quais câmeras detectam o quê. Fica
+ * fora da tela das câmeras para ela ser só imagem. Nada roda aqui: só chaves.
+ */
+export function Ajustes({
+  cameras,
+  nome,
+  modo,
+  hibridoDisponivel,
+  temModelo,
+  ativos,
+  detectar,
+  maxDeteccoes,
+  vaiSair,
+  grupos,
+  conectado,
+  onModo,
+  onDetectar,
+  onGrupo,
+  onTodos,
+}: Props) {
+  const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
+  const escolhido = MODOS.find((m) => m.valor === modo);
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      {temModelo && (
+        <section className="rounded-lg border p-3" aria-labelledby="aj-modelo">
+          <h2 id="aj-modelo" className="mb-2 font-semibold">
+            Modelo de detecção
+          </h2>
+          <div className="grid grid-cols-4 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-label="Modelo de detecção">
+            {MODOS.map((m) => {
+              const ativo = modo === m.valor;
+              const travado = m.valor !== "n" && !hibridoDisponivel;
+              return (
+                <button
+                  key={m.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={travado || !conectado}
+                  onClick={() => !ativo && onModo(m.valor)}
+                  title={travado ? "Defina ZELO_MODEL_NOITE no .env para habilitar" : m.dica}
+                  className={`min-h-11 rounded-md px-1 disabled:opacity-40 md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {m.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {escolhido?.dica}
+            {ativos && ` Em uso agora: ${ativos}.`}
+          </p>
+        </section>
+      )}
+
+      <section className="rounded-lg border p-3" aria-labelledby="aj-deteccao">
+        <div className="mb-1 flex items-baseline justify-between gap-2">
+          <h2 id="aj-deteccao" className="font-semibold">
+            Detecção por câmera
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {detectar.size} de {maxDeteccoes} ao mesmo tempo
+          </span>
+        </div>
+        <p className="mb-2 text-xs text-muted-foreground">
+          Zonas e avisos só valem nas câmeras com detecção. Ela continua com o painel fechado.
+          {vaiSair !== undefined && ` No limite: ligar mais uma desliga ${nome(vaiSair)}.`}
+        </p>
+        <ul className="flex flex-col divide-y divide-border">
+          {cameras.map((ch) => {
+            const on = detectar.has(ch);
+            const g = grupos(ch);
+            return (
+              <li key={ch} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                <label className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3">
+                  <span className="truncate font-medium">{nome(ch)}</span>
+                  <Switch checked={on} disabled={!conectado} onCheckedChange={(v) => onDetectar(ch, v)} />
+                </label>
+                <div className="flex basis-full items-center gap-5 sm:basis-auto">
+                  <label className="flex min-h-11 items-center gap-2">
+                    <span className={on ? "text-[color:var(--color-ok)]" : "text-muted-foreground"}>Pessoas</span>
+                    <Switch checked={g.pessoas} disabled={!on || !conectado} onCheckedChange={(v) => onGrupo(ch, "pessoas", v)} />
+                  </label>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <span className={on ? "" : "text-muted-foreground"}>Veículos</span>
+                    <Switch checked={g.veiculos} disabled={!on || !conectado} onCheckedChange={(v) => onGrupo(ch, "veiculos", v)} />
+                  </label>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-2 flex flex-wrap items-center gap-5 border-t pt-2">
+          <span className="text-xs text-muted-foreground">Em todas:</span>
+          <label className="flex min-h-11 items-center gap-2">
+            <span className="text-[color:var(--color-ok)]">Pessoas</span>
+            <Switch checked={todos("pessoas")} disabled={!conectado} onCheckedChange={(v) => onTodos("pessoas", v)} />
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <span>Veículos</span>
+            <Switch checked={todos("veiculos")} disabled={!conectado} onCheckedChange={(v) => onTodos("veiculos", v)} />
+          </label>
+        </div>
+      </section>
+    </div>
+  );
+}

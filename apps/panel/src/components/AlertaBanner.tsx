@@ -1,4 +1,5 @@
 import type { AlertaMsg } from "@zelo/protocol";
+import { Bell, Siren, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { destravaSom, toca } from "@/lib/som";
 
@@ -41,7 +42,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
   return (
     <div
       role="alert"
-      className={`fixed inset-x-2 top-2 z-50 mx-auto flex max-w-md gap-3 rounded-lg border-2 p-2 shadow-lg ${
+      className={`fixed inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))] z-50 mx-auto flex max-w-md gap-3 rounded-xl border-2 p-2.5 shadow-lg ${
         invasao ? "border-red-500 bg-red-950" : "border-amber-500 bg-amber-950"
       }`}
     >
@@ -53,8 +54,9 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-white">
-        <strong className="text-base">
-          {invasao ? "🚨 INVASÃO" : "🔔 Campainha"}
+        <strong className="flex items-center gap-1.5 text-base">
+          {invasao ? <Siren className="h-5 w-5" aria-hidden /> : <Bell className="h-5 w-5" aria-hidden />}
+          {invasao ? "INVASÃO" : "Campainha"}
           {visivel.teste && <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 text-xs">teste</span>}
         </strong>
         <span>
@@ -67,9 +69,9 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
               destravaSom();
               void toca(visivel.zona).then((ok) => setSemSom(!ok));
             }}
-            className="self-start rounded bg-white/20 px-2 py-1 text-xs"
+            className="flex min-h-11 items-center gap-1.5 self-start rounded-lg bg-white/20 px-3 text-sm"
           >
-            🔊 tocar som
+            <Volume2 className="h-4 w-4" aria-hidden /> tocar som
           </button>
         )}
         <div className="mt-auto flex gap-2">
@@ -79,11 +81,11 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
               onVer(visivel.channel);
               setVisivel(null);
             }}
-            className="min-h-8 rounded bg-white px-3 text-xs font-semibold text-black"
+            className="min-h-11 rounded-lg bg-white px-4 text-sm font-semibold text-black"
           >
             ver câmera
           </button>
-          <button type="button" onClick={() => setVisivel(null)} className="min-h-8 px-2 text-xs">
+          <button type="button" onClick={() => setVisivel(null)} className="min-h-11 px-3 text-sm">
             fechar
           </button>
         </div>

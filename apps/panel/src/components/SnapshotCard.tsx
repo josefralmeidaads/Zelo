@@ -11,7 +11,7 @@ interface Props {
   detectando: boolean;
   vaiSair: number | undefined; // câmera que perde a detecção se esta ligar (teto atingido)
   maxDeteccoes: number;
-  compacto?: boolean; // controles ocultos: só a foto e o nome
+  denso?: boolean; // duas por linha no celular: só o nome e o ponto de estado sobre a foto
   pessoas: boolean;
   veiculos: boolean;
   onDetectar: (enabled: boolean) => void;
@@ -32,7 +32,7 @@ export function SnapshotCard({
   detectando,
   vaiSair,
   maxDeteccoes,
-  compacto = false,
+  denso = false,
   pessoas,
   veiculos,
   onDetectar,
@@ -61,7 +61,8 @@ export function SnapshotCard({
       <button
         type="button"
         onClick={onAbrir}
-        className="group relative aspect-video bg-black text-left"
+        className="group relative aspect-[var(--asp)] bg-black text-left sm:aspect-video"
+        style={{ "--asp": foto ? `${foto.width} / ${foto.height}` : "16 / 9" } as React.CSSProperties}
         title="Abrir esta câmera ao vivo"
       >
         <canvas ref={canvasRef} className="h-full w-full object-contain" />
@@ -72,16 +73,18 @@ export function SnapshotCard({
             <span className="text-xs opacity-70">Abra a câmera para ver</span>
           </div>
         )}
-        <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
-          {nome}
-        </span>
-        <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
-          <span className={`h-2 w-2 rounded-full ${status.cor}`} />
-          {status.texto}
+        <span className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-0.75rem)] items-center gap-1.5 rounded bg-black/65 px-2 py-0.5 text-xs font-medium text-white">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${status.cor}`} aria-hidden />
+          <span className="truncate">{nome}</span>
+          <span className={`font-normal text-white/75 ${denso ? "hidden sm:inline" : ""}`}>· {status.texto}</span>
         </span>
         {foto && (
-          <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white/80">
-            último quadro {hora(foto.ts)}
+          <span
+            className={`absolute bottom-1.5 left-1.5 rounded bg-black/65 px-2 py-0.5 text-[11px] text-white/80 ${
+              denso ? "hidden sm:inline" : ""
+            }`}
+          >
+            foto das {hora(foto.ts)}
           </span>
         )}
         <span className="absolute inset-0 hidden items-center justify-center bg-black/30 group-hover:flex">
@@ -91,8 +94,9 @@ export function SnapshotCard({
         </span>
       </button>
 
-      {!compacto && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs">
+      {/* No celular estas chaves ficam em Ajustes: aqui é só a imagem. */}
+      {(
+        <div className="hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs lg:flex">
           <label
             className="flex items-center gap-2"
             title={

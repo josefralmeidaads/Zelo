@@ -7,6 +7,7 @@ import {
   type ZonasCamera,
 } from "@zelo/protocol";
 import { BellRing, Car, Siren, User } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { useCallback, useEffect, useState } from "react";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
   zonas: Record<number, ZonasCamera>; // câmeras com zona desenhada ganham a opção "Zonas"
   nome: (ch: number) => string;
   conectado: boolean;
+  comAlarme: boolean; // há central de alarme: pessoas/veículos seguem o "armado"
   send: (msg: ClientMsg) => void;
 }
 
@@ -68,8 +70,8 @@ const AVISO: Partial<Record<Situacao, string>> = {
  * Regra fixa: só com o alarme ARMADO; uma visita = um aviso (foto + horário).
  * Custo zero parado: nada roda até abrir; o service worker só acorda com um aviso.
  */
-export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }: Props) {
-  const [aberto, setAberto] = useState(false);
+export function AvisosControle({ avisos, cameras, zonas, nome, conectado, comAlarme, send }: Props) {
+  const aberto = true; // a seção inteira é dos avisos
   const [situacao, setSituacao] = useState<Situacao>(situacaoInicial);
   const [ocupado, setOcupado] = useState(false);
   const [testado, setTestado] = useState(false);
@@ -166,7 +168,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
       disabled={!conectado}
       onClick={onClick}
       title={dica}
-      className={`min-h-9 rounded-full border px-3 ${
+      className={`min-h-11 rounded-full border px-3.5 text-sm md:min-h-9 md:px-3 md:text-xs ${
         ativo ? "border-transparent bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
       }`}
     >
@@ -180,25 +182,25 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
   }).length;
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
-        title="Avisos no celular quando aparece pessoa ou veículo (só com o alarme armado)"
-        className="min-h-8 px-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
-      >
-        avisos{n ? ` · ${n} ${n > 1 ? "câmeras" : "câmera"}` : ""}
-      </button>
-
       {aberto && (
-        <div className="basis-full rounded-md border p-3 text-sm" aria-label="Avisos no celular">
+        <div className="flex flex-col text-sm" aria-label="Avisos no celular">
           <p className="mb-3 text-xs text-muted-foreground">
-            Escolha por câmera o que chega ao celular. <strong className="text-foreground">Pessoas</strong>{" "}
-            e <strong className="text-foreground">Veículos</strong>: com foto e horário,{" "}
-            <strong className="text-foreground">só com o alarme ARMADO</strong> — a não ser com{" "}
-            <strong className="text-[color:var(--color-warn)]">Sempre</strong>, que avisa também
-            desarmado. <strong className="text-[color:var(--color-danger)]">Zonas</strong>: campainha e
-            invasão, na hora e sempre, com a foto de quem entrou. Tudo desmarcado = nenhum aviso.
+            {n ? `${n} ${n > 1 ? "câmeras avisam" : "câmera avisa"}. ` : "Nenhuma câmera avisa. "}
+            <strong className="text-foreground">Pessoas</strong> e{" "}
+            <strong className="text-foreground">Veículos</strong>: com foto e horário
+            {comAlarme ? (
+              <>
+                , <strong className="text-foreground">só com o alarme ARMADO</strong> — a não ser com{" "}
+                <strong className="text-[color:var(--color-warn)]">Sempre</strong>, que avisa também desarmado
+              </>
+            ) : (
+              <>
+                {" "}
+                nas câmeras com <strong className="text-[color:var(--color-warn)]">Sempre</strong>
+              </>
+            )}
+            . <strong className="text-[color:var(--color-danger)]">Zonas</strong>: campainha e invasão, na hora
+            e sempre, com a foto de quem entrou.
           </p>
 
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -212,15 +214,15 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
                   type="button"
                   onClick={() => void testar()}
                   disabled={!conectado}
-                  className="min-h-9 rounded-md border px-3 text-xs"
+                  className="min-h-11 rounded-lg border px-4 text-sm md:min-h-9 md:text-xs"
                 >
-                  {testado ? "enviado ✓" : "testar"}
+                  {testado ? "enviado" : "testar"}
                 </button>
                 <button
                   type="button"
                   onClick={() => void desativar()}
                   disabled={ocupado}
-                  className="min-h-9 px-2 text-xs text-muted-foreground"
+                  className="min-h-11 px-3 text-sm text-muted-foreground md:min-h-9 md:text-xs"
                 >
                   desativar
                 </button>
@@ -230,7 +232,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
                 type="button"
                 onClick={() => void ativar()}
                 disabled={ocupado || !conectado || situacao === "verificando"}
-                className="min-h-9 rounded-md bg-[color:var(--color-ok)] px-4 text-xs font-semibold text-black disabled:opacity-50"
+                className="min-h-11 rounded-lg bg-[color:var(--color-ok)] px-5 text-sm font-semibold text-black disabled:opacity-50 md:min-h-9 md:text-xs"
               >
                 {ocupado ? "ativando…" : "Ativar avisos aqui"}
               </button>
@@ -245,7 +247,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
           </div>
 
           <p className="mb-1.5 text-xs text-muted-foreground">O que cada câmera avisa:</p>
-          <ul className="flex max-w-md flex-col divide-y divide-border">
+          <ul className="flex flex-col divide-y divide-border">
             {cameras.map((ch) => {
               const g = marcadas[ch] ?? { pessoas: false, veiculos: false, sempre: false };
               const chip = (
@@ -261,7 +263,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
                   disabled={!conectado}
                   onClick={() => alterna(ch, grupo)}
                   title={dica}
-                  className={`flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs ${
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm md:min-h-9 md:px-3 md:text-xs ${
                     ligado(g, grupo) ? `border-transparent ${cor} font-semibold text-black` : "text-muted-foreground"
                   }`}
                 >
@@ -271,7 +273,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
               );
               return (
                 <li key={ch} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
-                  <span className="min-w-0 truncate text-xs">{nome(ch)}</span>
+                  <span className="min-w-0 truncate text-sm font-medium md:text-xs">{nome(ch)}</span>
                   <span
                     className="flex basis-full flex-wrap gap-1.5 sm:basis-auto sm:justify-end"
                     role="group"
@@ -299,7 +301,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
               );
             })}
           </ul>
-          <div className="mt-3 flex max-w-md flex-col gap-2 border-t pt-3 text-xs">
+          <div className="mt-3 flex flex-col gap-2 border-t pt-3 text-xs">
             <p className="text-muted-foreground">
               Quantos avisos de <strong className="text-foreground">pessoa e veículo</strong> por câmera
               (zona não entra nessa conta: campainha e invasão avisam sempre na hora):
@@ -315,6 +317,18 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, send }
                 opcao(perfil.saida === o.valor, o.texto, o.dica, () => trocaPerfil({ saida: o.valor })),
               )}
             </div>
+            {comAlarme && (
+              <label className="mt-1 flex min-h-11 items-center justify-between gap-3 border-t pt-2 text-sm md:text-xs">
+                <span>
+                  Avisar quando o alarme for <strong>armado</strong> ou <strong>desarmado</strong>
+                </span>
+                <Switch
+                  checked={perfil.alarme !== false}
+                  disabled={!conectado}
+                  onCheckedChange={(v) => trocaPerfil({ alarme: v })}
+                />
+              </label>
+            )}
           </div>
           {algumSempre && (
             <p className="mt-2 text-xs text-[color:var(--color-warn)]">

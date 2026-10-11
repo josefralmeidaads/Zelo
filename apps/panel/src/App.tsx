@@ -1,60 +1,78 @@
 import type { DetectGroup, ModoModelo, Ponto, TipoZona } from "@zelo/protocol";
-import { ArrowLeft, ChevronUp, Shield, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  Cctv,
+  Columns2,
+  type LucideIcon,
+  Rows2,
+  Shield,
+  SlidersHorizontal,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Ajustes } from "@/components/Ajustes";
 import { AlarmeControle } from "@/components/AlarmeControle";
 import { AlertaBanner } from "@/components/AlertaBanner";
 import { AvisosControle } from "@/components/AvisosControle";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
-import { Switch } from "@/components/ui/switch";
 import { ZonasBarra } from "@/components/ZonasBarra";
 import { destravaSom } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
 
 /**
+ * Seções do painel. No celular ficam numa barra embaixo, ao alcance do polegar; no PC, no
+ * cabeçalho. Câmeras é a tela do dia a dia; o resto se abre só quando se precisa.
+ */
+type Aba = "cameras" | "alarme" | "avisos" | "ajustes";
+
+/**
+ * Dentro de Câmeras:
  * inicio = câmeras fechadas, cada uma com o último quadro: zero vídeo ao vivo.
  * camera = uma câmera ao vivo por vez.
- * todas  = todas ao vivo (a detecção continua só nas escolhidas, máx. 4).
+ * todas  = todas ao vivo (a detecção continua só nas escolhidas).
  */
 type Vista = "inicio" | "camera" | "todas";
 
-// Abrir direto numa visão pelo endereço (atalhos e medições):
-// ?vista=todas  |  ?vista=camera&cam=2
+// Abrir direto numa tela pelo endereço (atalhos, medições e o toque na notificação):
+// ?vista=todas  |  ?vista=camera&cam=2  |  ?aba=alarme
 const params = new URLSearchParams(location.search);
 const vistaInicial: Vista =
   params.get("vista") === "todas" ? "todas" : params.get("vista") === "camera" ? "camera" : "inicio";
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
-// Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<epoch ms> mostra a foto dele.
+const abaInicial: Aba = (["alarme", "avisos", "ajustes"] as const).find((a) => a === params.get("aba")) ?? "cameras";
+// Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<tipo>-<epoch ms> mostra a foto dele.
 const eventoInicial = /^\d{1,2}-[pvic]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
 const NOME_EVENTO: Record<string, string> = { p: "Pessoa", v: "Veículo", i: "Invasão", c: "Campainha" };
 
-// Controles visíveis ou ocultos (só vídeo): escolha guardada por aparelho. Sem escolha,
-// celular começa oculto (tela pequena) e PC visível. localStorage pode faltar (aba privada).
-const CHAVE_CONTROLES = "zelo.controles";
-function controlesIniciais(): boolean {
+// Grade das câmeras no celular: 1 coluna (imagem grande) ou 2 (todas de uma vez). Escolha
+// guardada por aparelho; sem escolha, 2 colunas só quando há mais de 4 câmeras.
+const CHAVE_GRADE = "zelo.grade";
+function gradeSalva(): "1" | "2" | null {
   try {
-    const salvo = localStorage.getItem(CHAVE_CONTROLES);
-    if (salvo) return salvo === "visiveis";
+    const v = localStorage.getItem(CHAVE_GRADE);
+    return v === "1" || v === "2" ? v : null;
   } catch {
-    /* sem armazenamento: usa o padrão */
+    return null; // sem armazenamento (aba privada): usa o padrão
   }
-  return window.innerWidth >= 640;
 }
 
-/** Botões lado a lado, um ativo (seletor de modelo e de visão). */
+/** Botões lado a lado, um ativo. Alvo de toque de 44 px no celular. */
 function Segmentado<T extends string>({
   opcoes,
   valor,
   onChange,
   rotulo,
 }: {
-  opcoes: readonly { valor: T; texto: string; dica: string; desabilitado?: boolean }[];
+  opcoes: readonly { valor: T; texto: string; dica?: string }[];
   valor: T;
   onChange: (v: T) => void;
   rotulo: string;
 }) {
   return (
-    <div className="flex items-center rounded-md border p-0.5 text-xs" role="radiogroup" aria-label={rotulo}>
+    <div className="flex items-center rounded-lg border p-0.5 text-sm" role="radiogroup" aria-label={rotulo}>
       {opcoes.map((o) => {
         const ativo = valor === o.valor;
         return (
@@ -63,13 +81,10 @@ function Segmentado<T extends string>({
             type="button"
             role="radio"
             aria-checked={ativo}
-            disabled={o.desabilitado}
             onClick={() => !ativo && onChange(o.valor)}
             title={o.dica}
-            className={`rounded px-2.5 py-1 transition-colors disabled:opacity-40 ${
-              ativo
-                ? "bg-[color:var(--color-ok)] font-semibold text-black"
-                : "text-muted-foreground hover:text-foreground"
+            className={`min-h-10 rounded-md px-3.5 md:min-h-8 md:px-3 md:text-xs ${
+              ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {o.texto}
@@ -82,17 +97,18 @@ function Segmentado<T extends string>({
 
 export function App() {
   const { state, send, assinarQuadros } = useZeloSocket();
+  const [aba, setAba] = useState<Aba>(abaInicial);
   const [vista, setVista] = useState<Vista>(vistaInicial);
   const [camSel, setCamSel] = useState(camInicial);
   const [evento, setEvento] = useState(eventoInicial);
-  const [controles, setControles] = useState(controlesIniciais);
+  const [grade, setGrade] = useState(gradeSalva);
   // Desenho de zona em andamento (na tela de uma câmera).
   const [editor, setEditor] = useState<{ ch: number; tipo: TipoZona; pontos: Ponto[] } | null>(null);
   // Modo "isto não é pessoa" (na tela de uma câmera): tocar numa caixa passa a ignorá-la.
   const [ignorando, setIgnorando] = useState(false);
+  const [visivel, setVisivel] = useState(!document.hidden);
   const zonaSalva = (ch: number, tipo: TipoZona) => state.zonas[ch]?.[tipo] ?? [];
-  const editaZona = (ch: number, tipo: TipoZona) =>
-    setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
+  const editaZona = (ch: number, tipo: TipoZona) => setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
 
   // O navegador só libera som dentro de um toque, e o celular volta a suspender o áudio
   // quando o app sai da frente: todo toque religa (uma comparação quando já está ligado).
@@ -106,32 +122,8 @@ export function App() {
       window.removeEventListener("keydown", libera);
     };
   }, []);
-  const alternaControles = () => {
-    setControles((v) => {
-      try {
-        localStorage.setItem(CHAVE_CONTROLES, v ? "ocultos" : "visiveis");
-      } catch {
-        /* sem armazenamento: vale só nesta aba */
-      }
-      return !v;
-    });
-  };
-  const fechaEvento = () => {
-    setEvento(null);
-    params.delete("evento");
-    history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
-  };
-  const [visivel, setVisivel] = useState(!document.hidden);
 
-  const channels = useMemo(
-    () => Array.from({ length: state.channels }, (_, i) => i + 1),
-    [state.channels],
-  );
-  const detectar = useMemo(() => new Set(state.detectar), [state.detectar]);
-  // No teto, ligar mais uma desliga a que está ligada há mais tempo (o gateway decide).
-  const vaiSair = detectar.size >= state.maxDeteccoes ? state.detectar[0] : undefined;
-
-  // Janela minimizada/oculta: não pede vídeo nenhum (o Edge congela a página e o
+  // Janela minimizada/oculta: não pede vídeo nenhum (o navegador congela a página e o
   // vídeo seria só custo de rede e CPU sem ninguém olhando).
   useEffect(() => {
     const onVis = () => setVisivel(!document.hidden);
@@ -139,26 +131,55 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  // Diz ao gateway quais câmeras este painel vê ao vivo. Reenvia ao reconectar.
+  const channels = useMemo(() => Array.from({ length: state.channels }, (_, i) => i + 1), [state.channels]);
+  const detectar = useMemo(() => new Set(state.detectar), [state.detectar]);
+  // No teto, ligar mais uma desliga a que está ligada há mais tempo (o gateway decide).
+  const vaiSair = detectar.size >= state.maxDeteccoes ? state.detectar[0] : undefined;
+
+  // Diz ao gateway quais câmeras este painel vê ao vivo: só na aba Câmeras e com a janela
+  // visível. Em Alarme/Avisos/Ajustes não corre vídeo nenhum. Reenvia ao reconectar.
   useEffect(() => {
     if (!state.connected) return;
-    const lista = !visivel ? [] : vista === "camera" ? [camSel] : vista === "todas" ? channels : [];
+    const vendo = visivel && aba === "cameras";
+    const lista = !vendo ? [] : vista === "camera" ? [camSel] : vista === "todas" ? channels : [];
     send({ type: "assistir", channels: lista });
-  }, [state.connected, visivel, vista, camSel, channels, send]);
+  }, [state.connected, visivel, aba, vista, camSel, channels, send]);
+
+  // Alarme: com o painel visível o gateway acompanha a central e manda o estado sozinho
+  // (armaram no teclado do local: aparece aqui sem tocar em nada). Oculto, avisa que saiu
+  // para a leitura periódica não rodar à toa. Nenhum timer aqui no painel.
+  useEffect(() => {
+    if (!state.connected || !state.alarmeDisponivel) return;
+    send({ type: "alarme", pedido: visivel ? "ver" : "sai" });
+  }, [state.connected, state.alarmeDisponivel, visivel, send]);
 
   // Pessoas/Veículos vêm do gateway: o mesmo estado em todos os painéis (PC e celular).
   const get = (ch: number) => state.grupos[ch] ?? { pessoas: true, veiculos: true };
   const setChannel = (ch: number, group: DetectGroup, enabled: boolean) =>
     send({ type: "toggle", group, enabled, channel: ch });
-  const setAll = (group: DetectGroup, enabled: boolean) => send({ type: "toggle", group, enabled });
-
-  const allOn = (group: DetectGroup) => channels.every((ch) => get(ch)[group]);
   const setModo = (modo: ModoModelo) => send({ type: "modo", modo });
   const nome = (ch: number) => state.nomes[ch] ?? `Canal ${ch}`;
   const setDetectar = (ch: number, enabled: boolean) => send({ type: "detectar", channel: ch, enabled });
   const abrir = (ch: number) => {
     setCamSel(ch);
     setVista("camera");
+    setAba("cameras");
+    setEditor(null);
+    setIgnorando(false);
+  };
+  const fechaEvento = () => {
+    setEvento(null);
+    params.delete("evento");
+    history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
+  };
+  const trocaGrade = () => {
+    const nova = colunas === "2" ? "1" : "2";
+    setGrade(nova);
+    try {
+      localStorage.setItem(CHAVE_GRADE, nova);
+    } catch {
+      /* sem armazenamento: vale só nesta aba */
+    }
   };
 
   // Modelo que cada câmera com detecção está usando agora (vem na foto/quadro).
@@ -172,13 +193,18 @@ export function App() {
       if (m) cont.set(m, (cont.get(m) ?? 0) + 1);
       device ||= v?.snapshot?.device ?? v?.stats?.device ?? "";
     }
-    const lista = [...cont]
-      .map(([m, n]) => `${m.replace(/^yolo/, "").replaceAll("_", " ")} ×${n}`)
-      .join(" · ");
+    const lista = [...cont].map(([m, n]) => `${m.replace(/^yolo/, "").replaceAll("_", " ")} ×${n}`).join(" · ");
     return lista && `${lista} · ${device}`;
   }, [state.detectar, state.views]);
 
-  const tile = (ch: number) => (
+  const colunas = grade ?? (channels.length > 4 ? "2" : "1");
+  // Celular: 1 ou 2 colunas (escolha do usuário). Tela larga: 2; com mais de 4 câmeras, 4.
+  const classeGrade = `grid gap-2 p-2 sm:grid-cols-2 sm:gap-3 sm:p-3 ${colunas === "2" ? "grid-cols-2" : "grid-cols-1"} ${
+    channels.length > 4 ? "xl:grid-cols-4" : ""
+  }`;
+  const denso = colunas === "2";
+
+  const tile = (ch: number, sozinha: boolean) => (
     <CameraTile
       key={ch}
       channel={ch}
@@ -188,336 +214,390 @@ export function App() {
       veiculos={get(ch).veiculos}
       detectando={detectar.has(ch)}
       maxDeteccoes={state.maxDeteccoes}
-      compacto={!controles}
+      denso={!sozinha && denso}
+      compacto={sozinha ? false : "celular"}
       assinar={assinarQuadros}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+      onAbrir={sozinha ? undefined : () => abrir(ch)}
       camadas={{
         zonas: state.zonas[ch],
         desligadas: state.zonasDesligadas[ch],
-        ignoradas: ignorando && vista === "camera" ? state.ignorar[ch] : undefined,
-        edicao: editor?.ch === ch ? { tipo: editor.tipo, pontos: editor.pontos } : null,
+        ignoradas: sozinha && ignorando ? state.ignorar[ch] : undefined,
+        edicao: sozinha && editor?.ch === ch ? { tipo: editor.tipo, pontos: editor.pontos } : null,
       }}
-      onPontos={editor?.ch === ch ? (pontos) => setEditor((e) => (e ? { ...e, pontos } : e)) : undefined}
+      onPontos={
+        sozinha && editor?.ch === ch ? (pontos) => setEditor((e) => (e ? { ...e, pontos } : e)) : undefined
+      }
       onIgnorar={
-        ignorando && vista === "camera" && !editor
-          ? (acao) => send({ type: "ignorarCaixa", channel: ch, ...acao })
-          : undefined
+        sozinha && ignorando && !editor ? (acao) => send({ type: "ignorarCaixa", channel: ch, ...acao }) : undefined
       }
     />
   );
 
-  return (
-    // Áreas seguras do iPhone (PWA em tela cheia): entalhe na horizontal e barra de baixo.
-    <div className="min-h-screen pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <AlertaBanner
-        alerta={state.alerta}
-        nome={nome}
-        onVer={(ch) => {
-          setCamSel(ch);
-          setVista("camera");
-        }}
-      />
-      <header
-        className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] ${
-          controles ? "pb-3" : "pb-2"
-        }`}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Shield className="h-5 w-5 text-[color:var(--color-ok)]" />
-          <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
-          {/* Botões liga/desliga: clicar no ativo volta às câmeras fechadas. */}
-          {(
-            [
-              ["camera", "Câmera", "Uma câmera ao vivo por vez"],
-              [
-                "todas",
-                "Todas ao vivo",
-                `Todas ao vivo; detecção continua só nas escolhidas (máx. ${state.maxDeteccoes})`,
-              ],
-            ] as const
-          ).map(([valor, texto, dica]) => (
-            <button
-              key={valor}
-              type="button"
-              aria-pressed={vista === valor}
-              title={dica}
-              onClick={() => setVista(vista === valor ? "inicio" : valor)}
-              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
-                vista === valor
-                  ? "border-transparent bg-[color:var(--color-ok)] font-semibold text-black"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {texto}
-            </button>
-          ))}
-          {controles && state.model && (
-            <Segmentado
-              rotulo="Modelo de detecção"
-              valor={state.modo}
-              onChange={setModo}
-              opcoes={[
-                { valor: "n", texto: "YOLO26n", dica: "YOLO26n em todas as câmeras (menor custo)" },
-                {
-                  valor: "hibrido",
-                  texto: "Híbrido",
-                  desabilitado: !state.hibridoDisponivel,
-                  dica: state.hibridoDisponivel
-                    ? "26n de dia; 26s só nas câmeras em infravermelho"
-                    : "Defina ZELO_MODEL_NOITE no .env para habilitar",
-                },
-                {
-                  valor: "s",
-                  texto: "YOLO26s",
-                  desabilitado: !state.hibridoDisponivel,
-                  dica: state.hibridoDisponivel
-                    ? "26s em todas as câmeras, dia e noite: vê pessoas menores e mais longe (mais GPU)"
-                    : "Defina ZELO_MODEL_NOITE no .env para habilitar",
-                },
-                {
-                  valor: "auto",
-                  texto: "Auto",
-                  desabilitado: !state.hibridoDisponivel,
-                  dica: state.hibridoDisponivel
-                    ? "O sistema escolhe 26n, Híbrido ou 26s pela folga da máquina (GPU, CPU, RAM)"
-                    : "Defina ZELO_MODEL_NOITE no .env para habilitar",
-                },
-              ]}
-            />
-          )}
-          {controles && (
-            <span
-              className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-              title="Câmeras com detecção / máximo · modelo em uso agora"
-            >
-              detecção {detectar.size}/{state.maxDeteccoes}
-              {ativos && ` · ${ativos}`}
-            </span>
-          )}
-        </div>
+  const abas: { id: Aba; texto: string; Icone: LucideIcon }[] = [
+    { id: "cameras", texto: "Câmeras", Icone: Cctv },
+    ...(state.alarmeDisponivel ? [{ id: "alarme" as const, texto: "Alarme", Icone: Shield }] : []),
+    { id: "avisos", texto: "Avisos", Icone: Bell },
+    { id: "ajustes", texto: "Ajustes", Icone: SlidersHorizontal },
+  ];
+  const armado = state.alarme?.situacao === "armado";
 
-        {/* Ocultos: só o estado do alarme, para não perder a informação mais importante. */}
-        {!controles && state.alarmeDisponivel && state.alarme?.situacao && (
-          <span
-            className={`rounded px-2 py-0.5 text-xs font-semibold ${
-              state.alarme.situacao === "armado"
-                ? "bg-[color:var(--color-ok)] text-black"
-                : "bg-muted text-muted-foreground"
-            }`}
-          >
-            {state.alarme.situacao === "armado" ? "ARMADO" : "DESARMADO"}
-          </span>
+  return (
+    // Áreas seguras (PWA em tela cheia): entalhe na horizontal; em cima e embaixo, o
+    // cabeçalho e a barra de seções cuidam das suas.
+    <div className="flex min-h-dvh flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <AlertaBanner alerta={state.alerta} nome={nome} onVer={abrir} />
+
+      <header className="sticky top-0 z-20 border-b bg-background pt-[env(safe-area-inset-top)]">
+        <div className="flex min-h-13 items-center gap-2 px-3 md:gap-3 md:px-4">
+          <Shield className="h-5 w-5 shrink-0 text-[color:var(--color-ok)]" aria-hidden />
+          <h1 className="text-lg font-semibold tracking-tight">Zelo</h1>
+
+          {/* PC: as seções ficam aqui. */}
+          <nav className="ml-3 hidden items-center gap-1 md:flex" aria-label="Seções">
+            {abas.map(({ id, texto }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={aba === id ? "page" : undefined}
+                onClick={() => setAba(id)}
+                className={`rounded-md px-3 py-1.5 text-sm ${
+                  aba === id ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {texto}
+              </button>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            {state.alarmeDisponivel && (
+              <>
+                {/* PC: armar e desarmar sempre à mão. */}
+                <div className="hidden md:block">
+                  <AlarmeControle variante="barra" alarme={state.alarme} conectado={state.connected} send={send} />
+                </div>
+                {/* Celular: só o estado; o toque leva à seção do alarme. */}
+                <button
+                  type="button"
+                  onClick={() => setAba("alarme")}
+                  aria-label={`Alarme ${armado ? "armado" : "desarmado"}: abrir a seção do alarme`}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold md:hidden ${
+                    armado ? "bg-[color:var(--color-ok)] text-black" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <Shield className="h-4 w-4" aria-hidden />
+                  {state.alarme?.situacao ? (armado ? "ARMADO" : "DESARMADO") : "ALARME"}
+                </button>
+              </>
+            )}
+            <span
+              className="flex h-11 w-8 items-center justify-center"
+              role="status"
+              aria-label={state.connected ? "Conectado" : "Reconectando"}
+              title={state.connected ? "Conectado ao gateway" : "Reconectando…"}
+            >
+              {state.connected ? (
+                <Wifi className="h-4 w-4 text-[color:var(--color-ok)]" aria-hidden />
+              ) : (
+                <WifiOff className="h-4 w-4 text-[color:var(--color-danger)]" aria-hidden />
+              )}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* O conteúdo deixa embaixo o espaço da barra de seções do celular. */}
+      <div className="flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-4">
+        {aba === "cameras" && (
+          <>
+            <div className="flex flex-wrap items-center gap-2 px-2 pt-2 sm:px-3 sm:pt-3">
+              {vista === "camera" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVista("inicio");
+                      setEditor(null);
+                      setIgnorando(false);
+                    }}
+                    aria-label="Voltar para todas as câmeras"
+                    className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm text-muted-foreground hover:text-foreground md:min-h-8 md:text-xs"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden /> Voltar
+                  </button>
+                  {/* Com muitas câmeras a lista rola de lado em vez de quebrar a tela. */}
+                  <div
+                    className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
+                    role="radiogroup"
+                    aria-label="Câmera"
+                  >
+                    {channels.map((ch) => (
+                      <button
+                        key={ch}
+                        type="button"
+                        role="radio"
+                        aria-checked={camSel === ch}
+                        onClick={() => abrir(ch)}
+                        className={`min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-sm md:min-h-8 md:px-3 md:text-xs ${
+                          camSel === ch
+                            ? "bg-[color:var(--color-ok)] font-semibold text-black"
+                            : "border text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {nome(ch)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Segmentado
+                    rotulo="Como ver as câmeras"
+                    valor={vista}
+                    onChange={setVista}
+                    opcoes={[
+                      { valor: "inicio", texto: "Fotos", dica: "Último quadro de cada câmera: nenhum vídeo correndo" },
+                      { valor: "todas", texto: "Ao vivo", dica: "Todas as câmeras ao vivo" },
+                    ]}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={ativos || undefined}>
+                    detecção {detectar.size}/{state.maxDeteccoes}
+                    <span className="hidden md:inline">{ativos && ` · ${ativos}`}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={trocaGrade}
+                    aria-label={denso ? "Mostrar uma câmera por linha" : "Mostrar duas câmeras por linha"}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border text-muted-foreground sm:hidden"
+                  >
+                    {denso ? <Rows2 className="h-5 w-5" aria-hidden /> : <Columns2 className="h-5 w-5" aria-hidden />}
+                  </button>
+                </>
+              )}
+            </div>
+
+            {vista === "inicio" && (
+              <main className={classeGrade}>
+                {channels.map((ch) => (
+                  <SnapshotCard
+                    key={ch}
+                    channel={ch}
+                    nome={nome(ch)}
+                    view={state.views.get(ch)}
+                    detectando={detectar.has(ch)}
+                    vaiSair={vaiSair}
+                    maxDeteccoes={state.maxDeteccoes}
+                    denso={denso}
+                    pessoas={get(ch).pessoas}
+                    veiculos={get(ch).veiculos}
+                    onDetectar={(v) => setDetectar(ch, v)}
+                    onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+                    onAbrir={() => abrir(ch)}
+                  />
+                ))}
+              </main>
+            )}
+
+            {vista === "todas" && <main className={classeGrade}>{channels.map((ch) => tile(ch, false))}</main>}
+
+            {vista === "camera" && (
+              <main className="mx-auto flex max-w-5xl flex-col gap-2 py-2 sm:gap-3 sm:p-3">
+                {/* O vídeo primeiro e de borda a borda no celular; os controles ficam embaixo. */}
+                {tile(camSel, true)}
+                {evento && (
+                  <figure className="mx-2 flex items-start gap-3 rounded-lg border p-2 sm:mx-0">
+                    <img
+                      src={`/eventos/${evento}.jpg`}
+                      alt="Foto do aviso"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.hidden = true;
+                      }}
+                      className="max-h-48 w-auto max-w-[55%] rounded"
+                    />
+                    <figcaption className="flex flex-col gap-2 text-sm">
+                      <span>
+                        {NOME_EVENTO[evento.split("-")[1]]} em {nome(Number(evento.split("-")[0]))} às{" "}
+                        {new Date(Number(evento.split("-")[2])).toLocaleTimeString("pt-BR", {
+                          timeZone: "America/Sao_Paulo",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={fechaEvento}
+                        className="min-h-11 self-start text-muted-foreground underline md:min-h-8"
+                      >
+                        fechar foto
+                      </button>
+                    </figcaption>
+                  </figure>
+                )}
+                <div className="mx-2 flex flex-col gap-2 rounded-lg border p-2.5 text-sm sm:mx-0 md:text-xs">
+                  <ZonasBarra
+                    channel={camSel}
+                    zonas={state.zonas[camSel]}
+                    desligadas={state.zonasDesligadas[camSel] ?? []}
+                    editando={editor?.ch === camSel ? editor.tipo : null}
+                    ignoradas={state.ignorar[camSel]?.length ?? 0}
+                    ignorando={ignorando}
+                    onIgnorando={(v) => {
+                      setIgnorando(v);
+                      if (v) setEditor(null);
+                    }}
+                    conectado={state.connected}
+                    onEditar={(tipo) => {
+                      setIgnorando(false);
+                      editaZona(camSel, tipo);
+                    }}
+                    send={send}
+                  />
+                  {ignorando && (
+                    <p className="text-muted-foreground">
+                      <strong className="text-foreground">Toque na caixa</strong> que não é pessoa nem veículo
+                      (telha, prateleira, placa): ela deixa de ser detectada naquele lugar, sem custo. Toque numa
+                      caixa <strong className="text-foreground">cinza</strong> para voltar a detectar ali.
+                      {!detectar.has(camSel) && (
+                        <span className="text-[color:var(--color-warn)]"> Esta câmera está sem detecção.</span>
+                      )}
+                    </p>
+                  )}
+                  {editor?.ch === camSel && (
+                    <>
+                      <p className="text-muted-foreground">
+                        Toque na imagem para marcar os cantos (mín. 3) · toque perto de uma reta para criar um canto
+                        nela · <strong className="text-foreground">arraste</strong> um ponto para ajustar ·{" "}
+                        <strong className="text-foreground">toque</strong> num ponto para tirá-lo. (
+                        {editor.pontos.length} ponto{editor.pontos.length === 1 ? "" : "s"}) Vale quando os{" "}
+                        <strong className="text-foreground">pés</strong> da pessoa entram na área.
+                        {!detectar.has(camSel) && (
+                          <span className="text-[color:var(--color-warn)]">
+                            {" "}
+                            Esta câmera está sem detecção: ligue-a em Ajustes para a zona funcionar.
+                          </span>
+                        )}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={editor.pontos.length < 3 || !state.connected}
+                          onClick={() => {
+                            send({ type: "zonaSalvar", channel: camSel, zona: editor.tipo, pontos: editor.pontos });
+                            setEditor(null);
+                          }}
+                          className="min-h-11 rounded-lg bg-[color:var(--color-ok)] px-5 font-semibold text-black disabled:opacity-40 md:min-h-8"
+                        >
+                          Salvar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!editor.pontos.length}
+                          onClick={() => setEditor({ ...editor, pontos: editor.pontos.slice(0, -1) })}
+                          className="min-h-11 rounded-lg border px-4 disabled:opacity-40 md:min-h-8"
+                        >
+                          desfazer
+                        </button>
+                        {zonaSalva(camSel, editor.tipo).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              send({ type: "zonaSalvar", channel: camSel, zona: editor.tipo, pontos: null });
+                              setEditor(null);
+                            }}
+                            className="min-h-11 rounded-lg border border-[color:var(--color-danger)] px-4 text-[color:var(--color-danger)] md:min-h-8"
+                          >
+                            apagar zona
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditor(null)}
+                          className="min-h-11 px-3 text-muted-foreground md:min-h-8"
+                        >
+                          cancelar
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </main>
+            )}
+          </>
         )}
 
-        {controles && state.alarmeDisponivel && (
-          <AlarmeControle alarme={state.alarme} agenda={state.agenda} conectado={state.connected} send={send}>
+        {aba === "alarme" && state.alarmeDisponivel && (
+          <main className="mx-auto max-w-xl p-3 sm:p-4">
+            <AlarmeControle
+              variante="pagina"
+              alarme={state.alarme}
+              agenda={state.agenda}
+              conectado={state.connected}
+              send={send}
+            />
+          </main>
+        )}
+
+        {aba === "avisos" && (
+          <main className="mx-auto max-w-xl p-3 sm:p-4">
             <AvisosControle
               avisos={state.avisos}
               cameras={channels}
               zonas={state.zonas}
               nome={nome}
               conectado={state.connected}
+              comAlarme={state.alarmeDisponivel}
               send={send}
             />
-          </AlarmeControle>
+          </main>
         )}
 
-        <div className="flex items-center gap-5 text-sm">
-          {controles && (
-            <>
-              <label className="flex items-center gap-2">
-                <span className="text-[color:var(--color-ok)]">Pessoas</span>
-                <Switch checked={allOn("pessoas")} onCheckedChange={(v) => setAll("pessoas", v)} />
-              </label>
-              <label className="flex items-center gap-2">
-                <span>Veículos</span>
-                <Switch checked={allOn("veiculos")} onCheckedChange={(v) => setAll("veiculos", v)} />
-              </label>
-            </>
-          )}
-          <span
-            className="flex items-center gap-1 text-xs"
-            title={state.connected ? "Conectado ao gateway" : "Reconectando…"}
-          >
-            {state.connected ? (
-              <Wifi className="h-4 w-4 text-[color:var(--color-ok)]" />
-            ) : (
-              <WifiOff className="h-4 w-4 text-[color:var(--color-danger)]" />
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={alternaControles}
-            aria-expanded={controles}
-            title={controles ? "Ocultar controles (mais espaço para as câmeras)" : "Mostrar controles"}
-            className="flex min-h-8 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {controles ? (
-              <ChevronUp className="h-4 w-4" aria-hidden />
-            ) : (
-              <SlidersHorizontal className="h-4 w-4" aria-hidden />
-            )}
-            {controles ? "ocultar" : "controles"}
-          </button>
-        </div>
-      </header>
-
-      {vista === "inicio" && (
-        <main className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
-          {channels.map((ch) => (
-            <SnapshotCard
-              key={ch}
-              channel={ch}
-              nome={nome(ch)}
-              view={state.views.get(ch)}
-              detectando={detectar.has(ch)}
-              vaiSair={vaiSair}
+        {aba === "ajustes" && (
+          <main className="mx-auto max-w-xl p-3 sm:p-4">
+            <Ajustes
+              cameras={channels}
+              nome={nome}
+              modo={state.modo}
+              hibridoDisponivel={state.hibridoDisponivel}
+              temModelo={Boolean(state.model)}
+              ativos={ativos}
+              detectar={detectar}
               maxDeteccoes={state.maxDeteccoes}
-              compacto={!controles}
-              pessoas={get(ch).pessoas}
-              veiculos={get(ch).veiculos}
-              onDetectar={(v) => setDetectar(ch, v)}
-              onToggle={(group, enabled) => setChannel(ch, group, enabled)}
-              onAbrir={() => abrir(ch)}
-            />
-          ))}
-        </main>
-      )}
-
-      {vista === "camera" && (
-        <main className="mx-auto flex max-w-5xl flex-col gap-3 p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setVista("inicio")}
-              className="flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Voltar
-            </button>
-            <Segmentado
-              rotulo="Câmera"
-              valor={String(camSel)}
-              onChange={(v) => setCamSel(Number(v))}
-              opcoes={channels.map((ch) => ({
-                valor: String(ch),
-                texto: nome(ch),
-                dica: detectar.has(ch) ? "Com detecção" : "Sem detecção",
-              }))}
-            />
-          </div>
-          <div className="flex flex-col gap-2 rounded-md border p-2 text-xs">
-            <ZonasBarra
-              channel={camSel}
-              zonas={state.zonas[camSel]}
-              desligadas={state.zonasDesligadas[camSel] ?? []}
-              editando={editor?.ch === camSel ? editor.tipo : null}
-              ignoradas={state.ignorar[camSel]?.length ?? 0}
-              ignorando={ignorando}
-              onIgnorando={(v) => {
-                setIgnorando(v);
-                if (v) setEditor(null);
-              }}
+              vaiSair={vaiSair}
+              grupos={get}
               conectado={state.connected}
-              onEditar={(tipo) => {
-                setIgnorando(false);
-                editaZona(camSel, tipo);
-              }}
-              send={send}
+              onModo={setModo}
+              onDetectar={setDetectar}
+              onGrupo={setChannel}
+              onTodos={(group, enabled) => send({ type: "toggle", group, enabled })}
             />
-            {ignorando && (
-              <p className="text-muted-foreground">
-                <strong className="text-foreground">Toque na caixa</strong> que não é pessoa nem veículo
-                (telha, prateleira, placa): ela deixa de ser detectada naquele lugar, sem custo.{" "}
-                Toque numa caixa <strong className="text-foreground">cinza</strong> para voltar a detectar ali.
-                {!detectar.has(camSel) && (
-                  <span className="text-[color:var(--color-warn)]"> Esta câmera está sem detecção.</span>
-                )}
-              </p>
-            )}
-            {editor?.ch === camSel && (
-              <>
-                <p className="text-muted-foreground">
-                  Toque na imagem para marcar os cantos (ligados por retas; mín. 3) · toque perto de uma
-                  reta para criar um canto nela · <strong>arraste</strong> um ponto para ajustar ·{" "}
-                  <strong>toque</strong> num ponto para tirá-lo.
-                  {" "}({editor.pontos.length} ponto{editor.pontos.length === 1 ? "" : "s"}) Vale quando os{" "}
-                  <strong>pés</strong> da pessoa entram na área.
-                  {!detectar.has(camSel) && (
-                    <span className="text-[color:var(--color-warn)]"> Esta câmera está sem detecção: ligue-a para a zona funcionar.</span>
-                  )}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={!editor.pontos.length}
-                    onClick={() => setEditor({ ...editor, pontos: editor.pontos.slice(0, -1) })}
-                    className="min-h-8 rounded border px-3 disabled:opacity-40"
-                  >
-                    desfazer
-                  </button>
-                  <button
-                    type="button"
-                    disabled={editor.pontos.length < 3 || !state.connected}
-                    onClick={() => {
-                      send({ type: "zonaSalvar", channel: camSel, zona: editor.tipo, pontos: editor.pontos });
-                      setEditor(null);
-                    }}
-                    className="min-h-8 rounded bg-[color:var(--color-ok)] px-4 font-semibold text-black disabled:opacity-40"
-                  >
-                    Salvar
-                  </button>
-                  {zonaSalva(camSel, editor.tipo).length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        send({ type: "zonaSalvar", channel: camSel, zona: editor.tipo, pontos: null });
-                        setEditor(null);
-                      }}
-                      className="min-h-8 rounded border border-[color:var(--color-danger)] px-3 text-[color:var(--color-danger)]"
-                    >
-                      apagar zona
-                    </button>
-                  )}
-                  <button type="button" onClick={() => setEditor(null)} className="min-h-8 px-2 text-muted-foreground">
-                    cancelar
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-          {evento && (
-            <figure className="flex items-start gap-3 rounded-md border p-2">
-              <img
-                src={`/eventos/${evento}.jpg`}
-                alt="Foto do aviso"
-                decoding="async"
-                onError={(e) => {
-                  e.currentTarget.hidden = true;
-                }}
-                className="max-h-48 w-auto rounded"
-              />
-              <figcaption className="flex flex-col gap-2 text-xs">
-                <span>
-                  {NOME_EVENTO[evento.split("-")[1]]} em {nome(Number(evento.split("-")[0]))} às{" "}
-                  {new Date(Number(evento.split("-")[2])).toLocaleTimeString("pt-BR", {
-                    timeZone: "America/Sao_Paulo",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-                <button type="button" onClick={fechaEvento} className="self-start text-muted-foreground underline">
-                  fechar foto
-                </button>
-              </figcaption>
-            </figure>
-          )}
-          {tile(camSel)}
-        </main>
-      )}
+          </main>
+        )}
+      </div>
 
-      {vista === "todas" && (
-        <main className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">{channels.map(tile)}</main>
-      )}
+      {/* Celular: seções embaixo, ao alcance do polegar, acima da barra do sistema. */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
+        aria-label="Seções"
+      >
+        <div className="flex">
+          {abas.map(({ id, texto, Icone }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={aba === id ? "page" : undefined}
+              onClick={() => setAba(id)}
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
+                aba === id ? "font-semibold text-[color:var(--color-ok)]" : "text-muted-foreground"
+              }`}
+            >
+              <Icone className="h-5 w-5" aria-hidden />
+              {texto}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

@@ -102,7 +102,8 @@ const VIBRA = { invasao: [600, 200, 600, 200, 600, 200, 600], campainha: [200, 1
 /** Toca o som do alerta. false = áudio bloqueado (falta um toque na página). */
 export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   try {
-    navigator.vibrate?.(VIBRA[tipo]);
+    // só depois de um toque na página: antes disso o navegador recusa (e reclama no console)
+    if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(VIBRA[tipo]);
   } catch {
     /* sem vibração neste aparelho */
   }

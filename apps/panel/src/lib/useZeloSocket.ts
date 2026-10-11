@@ -160,7 +160,8 @@ export function useZeloSocket() {
             case "zonas":
               return { ...s, zonas: msg.cameras, zonasDesligadas: msg.desligadas ?? {} };
             case "alerta":
-              return { ...s, alerta: msg };
+              // o mesmo alerta pode ter chegado antes pelo service worker
+              return s.alerta?.visita === msg.visita ? s : { ...s, alerta: msg };
             case "ignorar":
               return { ...s, ignorar: msg.cameras };
             case "visita":
@@ -184,8 +185,32 @@ export function useZeloSocket() {
       };
     };
 
+    // Alerta de zona que chega como push com o painel aberto: o service worker repassa
+        // (cobre o WebSocket reconectando). Só um ouvinte; nada roda parado.
+    const doSw = (ev: MessageEvent) => {
+      const m = ev.data as AlertaMsg | undefined;
+      if (m?.type === "alerta" && m.visita) {
+        setState((s) => (s.alerta?.visita === m.visita ? s : { ...s, alerta: m }));
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", doSw);
+
+    // Voltou à tela ou a rede voltou: reconecta já, sem esperar o timer (que o navegador
+    // atrasa com a página oculta). Só ouvintes; nada roda parado.
+    const acorda = () => {
+      if (closed || document.visibilityState !== "visible") return;
+      if (wsRef.current?.readyState !== WebSocket.CLOSED) return;
+      clearTimeout(retry);
+      connect();
+    };
+    document.addEventListener("visibilitychange", acorda);
+    window.addEventListener("online", acorda);
+
     connect();
     return () => {
+      document.removeEventListener("visibilitychange", acorda);
+      window.removeEventListener("online", acorda);
+      navigator.serviceWorker?.removeEventListener("message", doSw);
       closed = true;
       clearTimeout(retry);
       wsRef.current?.close();

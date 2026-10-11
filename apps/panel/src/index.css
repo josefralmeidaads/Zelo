@@ -62,4 +62,35 @@ body {
   color: var(--color-foreground);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* App instalado: puxar a tela para baixo não recarrega o painel no meio de um ajuste. */
+  overscroll-behavior-y: contain;
+}
+
+/* Toque: sem o clarão cinza do WebKit e sem a espera do toque duplo (o zoom por pinça
+   continua valendo). */
+button,
+[role="radio"],
+[role="switch"],
+label {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:not(:disabled),
+[role="switch"]:not(:disabled) {
+  cursor: pointer;
+}
+/* Resposta ao toque sem mexer no layout nem animar nada. */
+button:not(:disabled):active {
+  opacity: 0.75;
+}
+:focus-visible {
+  outline: 2px solid var(--color-ok);
+  outline-offset: 2px;
+}
+
+/* A única animação do painel é o giro do "carregando"; quem pede menos movimento não a vê. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation: none;
+  }
 }
