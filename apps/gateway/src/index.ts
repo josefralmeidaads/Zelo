@@ -37,7 +37,8 @@ import { alarmeDoAmbiente } from "./alarme.js";
 import { Vigia } from "./vigia.js";
 import { Avisos, ID_VISITA } from "./avisos.js";
 import { Push } from "./push.js";
-import { Detector } from "./detector.js";
+import { type CabecalhoQuadro, Detector } from "./detector.js";
+import { Fluxo } from "./fluxo.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const panelDir = resolve(here, "../../panel/dist");
@@ -291,6 +292,11 @@ function salvaEstado(): void {
 const wss = new WebSocketServer({ server: http, path: "/ws" });
 // Cada painel conectado -> câmeras que ele está vendo ao vivo.
 const clients = new Map<WebSocket, Set<number>>();
+// Controle de atraso do vídeo e formato (JPEG ou H.264) de cada painel: ver fluxo.ts.
+const fluxos = new WeakMap<WebSocket, Fluxo>();
+// O ao vivo econômico repassa o H.264 do stream de exibição: só existe quando esse stream
+// é o substream do DVR (fonte "hibrido" ou "substream"; o principal é H.265).
+const h264Disponivel = config.fonte !== "principal";
 // Último quadro de cada câmera (tirado ao fechar o ao vivo): quem abre o painel vê na
 // hora. Em disco fica a mensagem completa (PNG + JPEG) para sobreviver a reinício sem
 // abrir conexão com o DVR; aos painéis vai só o JPEG (~4× menor; pesa no celular).
@@ -337,6 +343,7 @@ const hello = (): HelloMsg => ({
   grupos: estado.grupos,
   alarme: alarme !== undefined,
   nomes: config.nomes,
+  h264: h264Disponivel,
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -518,19 +525,34 @@ function aquece(ch: number): void {
 // ele abre/fecha os streams de vídeo de acordo.
 let assistindoEnviado = "";
 function atualizaAssistir(forcar = false): void {
-  const todos = new Set<number>();
-  for (const vendo of clients.values()) for (const ch of vendo) todos.add(ch);
-  const lista = [...todos].sort((x, y) => x - y);
-  const chave = lista.join(",");
+  // Dois pedidos ao detector: câmeras que alguém vê em JPEG e câmeras que alguém vê em
+  // H.264 (painel econômico). Só o que tem espectador é produzido.
+  const jpeg = new Set<number>();
+  const h264 = new Set<number>();
+  for (const [ws, vendo] of clients) {
+    const alvo = fluxos.get(ws)?.h264 ? h264 : jpeg;
+    for (const ch of vendo) alvo.add(ch);
+  }
+  const lista = [...jpeg].sort((x, y) => x - y);
+  const economico = [...h264].sort((x, y) => x - y);
+  const chave = `${lista.join(",")}|${economico.join(",")}`;
   if (!forcar && chave === assistindoEnviado) return;
   assistindoEnviado = chave;
-  detector.send({ type: "assistir", channels: lista });
+  detector.send({ type: "assistir", channels: lista, h264: economico });
 }
 
-// Quadro ao vivo: já chega do detector no formato binário do painel; só repassa,
-// e só a quem está vendo esta câmera.
-detector.on("quadro", (channel: number, bin: Buffer) => {
-  for (const [ws, vendo] of clients) if (vendo.has(channel)) envia(ws, bin, true);
+// Quadro ao vivo: já chega do detector no formato binário do painel; só repassa, a quem
+// está vendo esta câmera, no formato que o painel pediu, e só se ele não está atrasado.
+detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
+  const video = cab.type === "video";
+  const agora = performance.now();
+  for (const [ws, vendo] of clients) {
+    if (!vendo.has(cab.channel) || ws.readyState !== ws.OPEN) continue;
+    const f = fluxos.get(ws);
+    if (!f || f.h264 !== video) continue;
+    const filaCheia = ws.bufferedAmount > MAX_BUFFERED;
+    if (f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora)) ws.send(bin);
+  }
 });
 
 detector.on("message", (msg: ServerMsg) => {
@@ -594,6 +616,17 @@ detector.on("spawn", () => {
 
 const msgEstado = () => ({ type: "estado" as const, detectar: estado.detectar, grupos: estado.grupos });
 
+// Diagnóstico de rede lenta (desligado por padrão): ZELO_FLUXO_LOG=1 imprime a cada 2 s o
+// controle de atraso de cada painel que está recebendo vídeo.
+if (process.env.ZELO_FLUXO_LOG === "1") {
+  setInterval(() => {
+    for (const [ws, vendo] of clients) {
+      const f = fluxos.get(ws);
+      if (f && vendo.size) logHora(`[fluxo] ${quem.get(ws) ?? "?"} ${vendo.size} câm · ${f.resumo()} · fila do Node ${Math.round(ws.bufferedAmount / 1000)}KB`);
+    }
+  }, 2000).unref();
+}
+
 // Pulso: painel que sumiu sem fechar a conexão (celular sem bateria, rede que caiu) sai em
 // até ~90 s — sem isso continuaria contando como "olhando" (vídeo aberto, vigia no ritmo
 // rápido). O navegador responde ao ping sozinho, mesmo com a página oculta.
@@ -628,6 +661,7 @@ setInterval(() => {
 
 wss.on("connection", (ws, req) => {
   clients.set(ws, new Set());
+  fluxos.set(ws, new Fluxo());
   quem.set(ws, aparelho(req.headers["user-agent"]));
   ws.on("pong", () => semResposta.set(ws, 0));
   ws.send(JSON.stringify(hello()));
@@ -768,12 +802,15 @@ wss.on("connection", (ws, req) => {
         ajustaVigia();
         break;
       }
-      case "assistir":
-        clients.set(
-          ws,
-          new Set(msg.channels.filter((c) => Number.isInteger(c) && c >= 1 && c <= config.channels)),
-        );
+      case "assistir": {
+        const vendo = new Set(msg.channels.filter((c) => Number.isInteger(c) && c >= 1 && c <= config.channels));
+        clients.set(ws, vendo);
+        fluxos.get(ws)?.assiste(vendo, h264Disponivel && msg.h264 === true, msg.confirma === true);
         atualizaAssistir();
+        break;
+      }
+      case "recebi":
+        fluxos.get(ws)?.recebeu(msg.n, performance.now());
         break;
     }
   });

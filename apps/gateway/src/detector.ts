@@ -18,6 +18,13 @@ const venvPython = resolve(
  * (uma mensagem JSON por linha) como eventos 'message' e reinicia se cair.
  * Cada frame já chega com as caixas daquele frame — vídeo e overlay juntos.
  */
+/** O que o gateway lê do cabeçalho de cada quadro para saber a quem mandar. */
+export interface CabecalhoQuadro {
+  channel: number;
+  type?: "frame" | "video";
+  key?: boolean;
+}
+
 export class Detector extends EventEmitter {
   private proc: ChildProcess | null = null;
   private stopped = false;
@@ -65,8 +72,8 @@ export class Detector extends EventEmitter {
         this.buf = this.buf.subarray(5 + n);
         if (tipo === 0x46 /* F */) {
           const cab = dados.readUInt32LE(0);
-          const { channel } = JSON.parse(dados.toString("utf8", 4, 4 + cab)) as { channel: number };
-          this.emit("quadro", channel, dados);
+          // cabeçalho pequeno: canal e, no H.264, se é pacote de vídeo e quadro-chave
+          this.emit("quadro", JSON.parse(dados.toString("utf8", 4, 4 + cab)) as CabecalhoQuadro, dados);
         } else if (tipo === 0x4a /* J */) {
           try {
             this.emit("message", JSON.parse(dados.toString("utf8")));

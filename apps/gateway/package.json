@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "lint": "echo 'no lint'",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --no-warnings --test test/agenda.test.ts test/push.test.ts test/avisos.test.ts test/vigia.test.ts"
+    "test": "node --experimental-transform-types --no-warnings --test test/agenda.test.ts test/push.test.ts test/avisos.test.ts test/vigia.test.ts test/fluxo.test.ts"
   },
   "dependencies": {
     "@zelo/protocol": "workspace:*",
