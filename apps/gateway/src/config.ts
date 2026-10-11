@@ -56,7 +56,16 @@ export const config = {
   maxDeteccoes: Math.min(16, Math.max(1, Math.round(num(process.env.ZELO_MAX_DETECCOES, MAX_DETECCOES)))),
   fonte: process.env.ZELO_VIDEO_FONTE ?? "principal",
   // Central de alarme (Intelbras pelo Cloud). Sem os dois, o Zelo segue sem alarme.
-  alarme: { mac: process.env.ALARME_MAC, senha: process.env.ALARME_SENHA },
+  alarme: {
+    mac: process.env.ALARME_MAC,
+    senha: process.env.ALARME_SENHA,
+    // Vigia (vigia.ts): de quanto em quanto a central é lida para o estado chegar sozinho.
+    // Com painel visível / sem painel, mas com aparelho que quer o aviso do alarme. 0 = não lê.
+    vigiaS: Math.max(0, num(process.env.ZELO_ALARME_VIGIA_S, 10)),
+    vigiaFundoS: Math.max(0, num(process.env.ZELO_ALARME_VIGIA_FUNDO_S, 30)),
+    // Só para teste: "host:porta" de uma central de mentira no lugar do Cloud da Intelbras.
+    nuvem: process.env.ZELO_ALARME_NUVEM?.trim() || undefined,
+  },
   dvr: {
     host: process.env.DVR_HOST ?? "",
     user: process.env.DVR_USER ?? "admin",

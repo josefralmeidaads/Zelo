@@ -152,10 +152,11 @@ export interface ModoMsg {
 // ── Alarme (central Intelbras pelo Cloud da fabricante) ───────────────
 
 /**
- * O que a central disse por último, igual para todos os painéis. Sem consulta
- * periódica: a central é lida ao abrir/voltar ao painel, no "atualizar" e depois de
- * cada comando. "O que aparece é o que a central disse": o toque não muda o estado,
- * só põe `aguardando` até a central confirmar.
+ * O que a central disse por último, igual para todos os painéis. O gateway lê a central
+ * ao abrir/voltar ao painel, depois de cada comando e, enquanto houver painel visível (ou
+ * aparelho que quer o aviso do alarme), de tempos em tempos — a mudança feita no teclado
+ * do local chega sozinha. "O que aparece é o que a central disse": o toque não muda o
+ * estado, só põe `aguardando` até a central confirmar.
  */
 export interface AlarmeMsg {
   type: "alarme";
@@ -217,9 +218,12 @@ export interface GruposAviso {
 export interface PerfilAvisos {
   intervalo: number;
   saida: "silenciosa" | "som" | "nenhuma";
+  // Avisa quando o alarme passa a ARMADO ou DESARMADO (visto numa leitura da central: na
+  // hora quando é pelo painel ou pela agenda; pelo teclado do local, na leitura seguinte).
+  alarme: boolean;
 }
 
-export const PERFIL_PADRAO: PerfilAvisos = { intervalo: 0, saida: "silenciosa" };
+export const PERFIL_PADRAO: PerfilAvisos = { intervalo: 0, saida: "silenciosa", alarme: true };
 
 /**
  * Avisos no celular (Web Push): por câmera, de pessoas e/ou veículos, **só com o alarme
@@ -401,12 +405,13 @@ export interface DetectarMsg {
 
 /**
  * Pedido ao alarme. Armar já faz desarmar → armar quando a central está desarmada.
- * "ver" = painel abriu/voltou a ficar visível (usa o cache de 20 s);
+ * "ver" = painel abriu/voltou a ficar visível (usa o cache de 20 s) e passa a acompanhar;
+ * "sai" = painel ficou oculto: deixa de contar para a leitura periódica;
  * "atualizar" = botão (lê de novo se a última leitura tem mais de 3 s).
  */
 export interface AlarmePedidoMsg {
   type: "alarme";
-  pedido: "armar" | "desarmar" | "atualizar" | "ver";
+  pedido: "armar" | "desarmar" | "atualizar" | "ver" | "sai";
 }
 
 export type ClientMsg =

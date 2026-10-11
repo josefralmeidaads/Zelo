@@ -34,6 +34,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
 import { Agenda, validaItens } from "./agenda.js";
 import { alarmeDoAmbiente } from "./alarme.js";
+import { Vigia } from "./vigia.js";
 import { Avisos, ID_VISITA } from "./avisos.js";
 import { Push } from "./push.js";
 import { Detector } from "./detector.js";
@@ -201,6 +202,7 @@ function validaPerfil(v: unknown): PerfilAvisos {
   return {
     intervalo: intervalo >= 0 && intervalo <= 600 ? Math.round(intervalo) : PERFIL_PADRAO.intervalo,
     saida: p.saida === "som" || p.saida === "nenhuma" ? p.saida : "silenciosa",
+    alarme: p.alarme !== false,
   };
 }
 
@@ -356,12 +358,18 @@ function broadcast(msg: ServerMsg): void {
 const detector = new Detector();
 
 // Alarme: o gateway guarda o último estado e o envia a todos os painéis (PC e celular).
-// Sem timer: só lê quando um painel pede (ver/atualizar) e depois de cada comando.
+// Lê quando um painel pede (ver/atualizar), depois de cada comando e pela vigia (abaixo).
+const nuvemDeTeste = /^([\w.-]+):(\d+)$/.exec(config.alarme.nuvem ?? "");
+if (nuvemDeTeste) console.log(`[alarme] TESTE: central de mentira em ${nuvemDeTeste[0]}`);
 const alarme = alarmeDoAmbiente(
   config.alarme.mac,
   config.alarme.senha,
-  (e) => broadcast({ type: "alarme", ...e }),
+  (e) => {
+    broadcast({ type: "alarme", ...e });
+    avisos.alarmeLido(e, estado.perfil.alarme); // push quando muda entre armado e desarmado
+  },
   (m) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}] ${m}`),
+  nuvemDeTeste ? { host: nuvemDeTeste[1], porta: Number(nuvemDeTeste[2]) } : undefined,
 );
 
 // Agenda do alarme: usa a mesma rotina do botão; "ok" = a central confirmou o estado pedido.
@@ -408,6 +416,30 @@ const avisos = new Avisos(
   (ch) => estado.avisos[ch]?.zonas !== false,
   () => estado.perfil.saida,
 );
+// Vigia do alarme: o estado chega sozinho (sem "atualizar"). Lê a central a cada vigiaS com
+// algum painel visível; sem painel, a cada vigiaFundoS se há aparelho inscrito que quer o
+// aviso de armado/desarmado; sem um nem outro, não há timer.
+const olhando = new Set<WebSocket>();
+const vigia = alarme
+  ? new Vigia(
+      () => alarme.espiar(),
+      () => alarme.estado.lidaEm,
+      logHora,
+    )
+  : undefined;
+function ajustaVigia(): void {
+  if (!vigia) return;
+  const s = olhando.size
+    ? config.alarme.vigiaS
+    : push.aparelhos && estado.perfil.alarme
+      ? config.alarme.vigiaFundoS
+      : 0;
+  if (s * 1000 === vigia.intervalo) return;
+  vigia.define(s * 1000);
+  logHora(`[alarme] vigia: ${s ? `lê a central a cada ${s} s` : "parada"}`);
+}
+ajustaVigia();
+
 // Zonas: o detector só recebe as ligadas (zona desligada não custa nem um teste de ponto);
 // os painéis recebem todas, com as desligadas marcadas, para desenhar e religar.
 function zonasAtivas(): Record<number, ZonasCamera> {
@@ -562,8 +594,27 @@ detector.on("spawn", () => {
 
 const msgEstado = () => ({ type: "estado" as const, detectar: estado.detectar, grupos: estado.grupos });
 
+// Pulso: painel que sumiu sem fechar a conexão (celular sem bateria, rede que caiu) sai em
+// até ~90 s — sem isso continuaria contando como "olhando" (vídeo aberto, vigia no ritmo
+// rápido). O navegador responde ao ping sozinho, mesmo com a página oculta.
+const PULSO_MS = 30_000;
+const semResposta = new WeakMap<WebSocket, number>();
+setInterval(() => {
+  for (const ws of clients.keys()) {
+    const faltas = semResposta.get(ws) ?? 0;
+    if (faltas >= 2) {
+      logHora("[painel] conexão sem resposta: encerrada");
+      ws.terminate();
+      continue;
+    }
+    semResposta.set(ws, faltas + 1);
+    if (ws.readyState === ws.OPEN) ws.ping();
+  }
+}, PULSO_MS).unref();
+
 wss.on("connection", (ws) => {
   clients.set(ws, new Set());
+  ws.on("pong", () => semResposta.set(ws, 0));
   ws.send(JSON.stringify(hello()));
   for (const foto of fotos.values()) ws.send(foto);
   if (alarme) ws.send(JSON.stringify({ type: "alarme", ...alarme.estado }));
@@ -620,7 +671,13 @@ wss.on("connection", (ws) => {
       case "alarme":
         if (!alarme) break;
         if (msg.pedido === "armar" || msg.pedido === "desarmar") void alarme.executar(msg.pedido);
-        else void alarme.atualizar(msg.pedido === "atualizar" ? 3_000 : undefined);
+        else if (msg.pedido === "sai") {
+          olhando.delete(ws);
+          ajustaVigia();
+        } else {
+          if (msg.pedido === "ver") olhando.add(ws);
+          void alarme.atualizar(msg.pedido === "atualizar" ? 3_000 : undefined).then(ajustaVigia);
+        }
         break;
       case "agenda":
         if (!agenda) break;
@@ -639,7 +696,10 @@ wss.on("connection", (ws) => {
         salvaEstado();
         mandaAvisar();
         broadcast(msgAvisos());
-        logHora(`[painel] avisos: 1 a cada ${estado.perfil.intervalo} s, saída ${estado.perfil.saida}`);
+        ajustaVigia();
+        logHora(
+          `[painel] avisos: 1 a cada ${estado.perfil.intervalo} s, saída ${estado.perfil.saida}, alarme ${estado.perfil.alarme ? "avisa" : "não avisa"}`,
+        );
         break;
       case "ignorarCaixa": {
         const ch = msg.channel;
@@ -690,6 +750,7 @@ wss.on("connection", (ws) => {
         else if (msg.acao === "remover") push.remove(i.endpoint);
         else if (msg.acao === "testar" && push.tem(i.endpoint)) void avisos.teste(i.endpoint);
         broadcast(msgAvisos());
+        ajustaVigia();
         break;
       }
       case "assistir":
@@ -703,6 +764,8 @@ wss.on("connection", (ws) => {
   });
   ws.on("close", () => {
     clients.delete(ws);
+    olhando.delete(ws);
+    ajustaVigia();
     atualizaAssistir(); // painel fechado não segura vídeo aberto
   });
 });

@@ -67,7 +67,6 @@ export class Avisos {
     if (m.fase === "entrou") {
       if (!this.push.aparelhos || !(this.sempre(m.channel) || (await this.armado()))) return;
       const temFoto = Boolean(m.jpeg);
-      if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
       const titulo = `${m.grupo === "pessoas" ? "Pessoa" : "Veículo"} em ${this.nome(m.channel)}`;
       const corpo = `${resumo(m.contagem, m.grupo)} · ${hora(m.ts)}`;
       // título do aviso de saída quando ele vem com som ("Pessoa saiu de Canal 1")
@@ -77,13 +76,17 @@ export class Avisos {
       // A caixa no log: se o aviso for falso num ponto fixo, é ela que vai no ZELO_IGNORAR.
       const onde = (m.caixas ?? []).map((c) => c.join(",")).join(";");
       this.log(`[avisos] ${titulo} (${corpo})${onde ? ` caixa=${onde}` : ""}`);
-      await this.push.envia({
+      // O aviso sai antes de a foto ir para o disco: ele só leva o endereço dela, e o
+      // aparelho só vai buscá-la depois (o disco custa 1–3 ms, medido).
+      const envio = this.push.envia({
         titulo,
         corpo,
         tag: m.visita,
         imagem: temFoto ? `/eventos/${m.visita}.jpg` : undefined,
         url: `/?vista=camera&cam=${m.channel}&evento=${m.visita}`,
       });
+      if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
+      await envio;
     } else {
       const antes = this.#avisadas.get(m.visita);
       if (!antes) return; // a entrada não foi avisada (alarme desarmado): saída também não
@@ -112,7 +115,6 @@ export class Avisos {
   async zona(m: ZonaEventoMsg): Promise<AlertaMsg | null> {
     if (!ID_VISITA.test(m.visita)) return null;
     const temFoto = Boolean(m.jpeg);
-    if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
     const foto = temFoto ? `/eventos/${m.visita}.jpg` : null;
     const invasao = m.zona === "invasao";
     // Teste (botão do painel): mesmo caminho do alerta de verdade, só o texto muda.
@@ -130,8 +132,10 @@ export class Avisos {
         imagem: foto ?? undefined,
         url: `/?vista=camera&cam=${m.channel}&evento=${m.visita}`,
         alerta: m.zona, // o service worker: vibração própria e, na invasão, fica até tocar
+        ...(m.teste ? { teste: true } : {}), // o painel aberto mostra "teste" na faixa
       });
     }
+    if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string); // depois do envio (ver recebe)
     return {
       type: "alerta",
       channel: m.channel,
@@ -141,6 +145,28 @@ export class Avisos {
       foto,
       ...(m.teste ? { teste: true } : {}),
     };
+  }
+
+  /**
+   * Estado do alarme lido da central. Avisa quando ele muda entre ARMADO e DESARMADO. A
+   * primeira leitura depois de o gateway subir só guarda o estado (não é mudança), e leitura
+   * com comando em andamento é ignorada (armar faz desarmar → armar por dentro).
+   */
+  #alarme: "armado" | "desarmado" | null = null;
+  alarmeLido(e: { situacao: "armado" | "desarmado" | null; aguardando: unknown; setoresAnulados: number[] }, avisar: boolean): void {
+    if (!e.situacao || e.aguardando) return;
+    const antes = this.#alarme;
+    this.#alarme = e.situacao;
+    if (!antes || antes === e.situacao || !avisar || !this.push.aparelhos) return;
+    const armado = e.situacao === "armado";
+    const anulados = armado && e.setoresAnulados.length ? ` · setor ${e.setoresAnulados.join(", ")} anulado` : "";
+    this.log(`[alarme] aviso: ${e.situacao}`);
+    void this.push.envia({
+      titulo: armado ? "Alarme ARMADO" : "Alarme DESARMADO",
+      corpo: `${hora(Date.now())}${anulados}`,
+      tag: "alarme", // o aviso novo troca o anterior
+      url: "/?aba=alarme",
+    });
   }
 
   async teste(endpoint: string): Promise<void> {

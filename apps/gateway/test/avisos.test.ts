@@ -122,6 +122,33 @@ test("perfil: saída silenciosa, com som ou nenhuma", async () => {
   assert.deepEqual(saidas.map((p) => p.titulo), ["Pessoa em Canal 1", "Pessoa saiu de Canal 1"]);
 });
 
+test("alarme: avisa só na mudança entre armado e desarmado", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const enviados: Record<string, unknown>[] = [];
+  const push = { aparelhos: 1, envia: async (p: Record<string, unknown>) => void enviados.push(p) };
+  const av = new Avisos(push as never, mkdtempSync(join(tmpdir(), "zelo-ev-")), (ch) => `Canal ${ch}`, async () => true, () => false, () => {});
+  const lido = (situacao: "armado" | "desarmado" | null, aguardando: string | null = null, anulados: number[] = [], avisar = true) =>
+    av.alarmeLido({ situacao, aguardando, setoresAnulados: anulados }, avisar);
+  lido(null); // central ainda não lida
+  lido("desarmado"); // primeira leitura: só guarda
+  lido("desarmado"); // igual: nada
+  assert.equal(enviados.length, 0);
+  lido("desarmado", "armar"); // comando em andamento: ignora
+  lido("armado", null, [3]);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].titulo, "Alarme ARMADO");
+  assert.match(String(enviados[0].corpo), /setor 3 anulado/);
+  assert.equal(enviados[0].tag, "alarme");
+  lido("desarmado");
+  assert.equal(enviados[1].titulo, "Alarme DESARMADO");
+  lido("armado", null, [], false); // opção desligada: não avisa, mas guarda o estado
+  lido("armado");
+  assert.equal(enviados.length, 2);
+});
+
 test("zona de teste: mesmo push (som e vibração do tipo), texto e alerta marcados como teste", async () => {
   const { Avisos } = await import("../src/avisos.ts");
   const { mkdtempSync } = await import("node:fs");

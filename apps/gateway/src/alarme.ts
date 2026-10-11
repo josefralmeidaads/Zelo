@@ -4,10 +4,11 @@
  * mr_despachante_teste_performance), onde o protocolo foi conferido contra esta
  * central em 2026-10-07 (estado lido em ~115 ms).
  *
- * Desempenho: **custo zero parado.** Sem timer, sem consulta periódica, sem
- * conexão de pé. Cada conversa abre um TCP curto com o Cloud, fala e fecha — o
- * Cloud entrega a central a um aparelho por vez, e conexão esquecida aberta
- * deixaria o app do dono de fora. Conversas entram em fila.
+ * Desempenho: sem conexão de pé. Cada conversa abre um TCP curto com o Cloud, fala e
+ * fecha — o Cloud entrega a central a um aparelho por vez, e conexão esquecida aberta
+ * deixaria o app do dono de fora. Conversas entram em fila. Este módulo não tem timer:
+ * a consulta periódica (para o estado chegar sozinho ao painel) é da `vigia.ts`, que só
+ * roda com alguém interessado e chama `espiar()`.
  *
  *     [nº de bytes] [0xE9] [0x21] [senha ASCII] [comando…] [0x21] [conferência]
  */
@@ -15,8 +16,12 @@ import { Socket } from "node:net";
 
 // ── Quadros (sem rede) ─────────────────────────────────────────────────
 
-const HOST = "amt.intelbras.com.br";
-const PORTA = 9015;
+/** Onde fica o Cloud. Só os testes trocam (central de mentira em 127.0.0.1). */
+export interface Nuvem {
+  host: string;
+  porta: number;
+}
+const NUVEM: Nuvem = { host: "amt.intelbras.com.br", porta: 9015 };
 const PRAZO_MS = 6_000;
 const PRAZO_DA_VERSAO_MS = 500;
 /** Quem pede, para o servidor: oito bytes fixos — "ZELO" e um número. */
@@ -163,7 +168,7 @@ class Linha {
     s.on("close", () => acabar(new Error("a conexão com o Cloud fechou")));
   }
 
-  static abrir(): Promise<Linha> {
+  static abrir(nuvem: Nuvem): Promise<Linha> {
     return new Promise((pronta, falhar) => {
       const s = new Socket();
       s.setNoDelay(true); // quadros pequenos: sem esperar o Nagle
@@ -180,7 +185,7 @@ class Linha {
         s.removeAllListeners("error");
         pronta(new Linha(s));
       });
-      s.connect(PORTA, HOST);
+      s.connect(nuvem.porta, nuvem.host);
     });
   }
 
@@ -244,6 +249,7 @@ class Central {
     private readonly mac: string,
     private readonly senha: string,
     private readonly log: (m: string) => void,
+    private readonly nuvem: Nuvem,
   ) {
     bytesDoMac(mac); // valida no boot, não no clique
     quadroDeComando(senha, [CMD.estado]);
@@ -258,7 +264,7 @@ class Central {
   async #conversar<T>(fn: (c: Conversa) => Promise<T>): Promise<T> {
     let linha: Linha | undefined;
     try {
-      linha = await Linha.abrir();
+      linha = await Linha.abrir(this.nuvem);
       await this.#pedirACentral(linha);
       const l = linha;
       let modelo: number | undefined;
@@ -351,6 +357,13 @@ const RESPIRO_MS = 300; // sensor de presença pisca: o setor aparece aberto ~2 
 const LEITURAS_DE_VIGIA = 20;
 /** Cache da leitura: dois painéis abrindo juntos não leem a central duas vezes. */
 const CACHE_MS = 20_000;
+/** Vigia: só diz "sem resposta" depois de tantas leituras seguidas falhando (uma falha
+ * isolada do Cloud não pisca aviso no painel). */
+const FALHAS_PARA_AVISAR = 3;
+/** Vigia sem mudança: os painéis recebem a hora da leitura no máximo uma vez por minuto. */
+const HORA_DA_LEITURA_MS = 60_000;
+
+export type Espiada = "ok" | "mudou" | "ocupada" | "falha" | "pulou";
 
 export interface EstadoDoAlarme {
   situacao: "armado" | "desarmado" | null;
@@ -364,13 +377,17 @@ export class Alarme {
   readonly #central: Central;
   #estado: EstadoDoAlarme = { situacao: null, aguardando: null, falha: null, lidaEm: null, setoresAnulados: [] };
 
+  #falhasSeguidas = 0;
+  #avisadoEm = 0;
+
   constructor(
     mac: string,
     senha: string,
     private readonly avisar: (e: EstadoDoAlarme) => void,
     private readonly log: (m: string) => void,
+    nuvem: Nuvem = NUVEM,
   ) {
-    this.#central = new Central(mac, senha, log);
+    this.#central = new Central(mac, senha, log, nuvem);
   }
 
   get estado(): EstadoDoAlarme {
@@ -379,7 +396,47 @@ export class Alarme {
 
   #muda(parcial: Partial<EstadoDoAlarme>) {
     this.#estado = { ...this.#estado, ...parcial };
+    this.#avisadoEm = Date.now();
     this.avisar(this.#estado);
+  }
+
+  /**
+   * Leitura da vigia: igual a `atualizar`, mas calada. Não põe "lendo…" no painel e só
+   * avisa quando o estado muda (armaram no teclado do local, no app da Intelbras…), quando
+   * uma falha aparece ou some, ou uma vez por minuto para a hora da leitura. Central
+   * ocupada com outro aparelho não é falha: a volta seguinte lê.
+   */
+  async espiar(): Promise<Espiada> {
+    if (this.#estado.aguardando) return "pulou";
+    let e: Estado;
+    try {
+      e = await this.#central.conversar((c) => c.ler());
+    } catch (err) {
+      if (err instanceof ForaDeAlcance && err.motivo === "central_ocupada") return "ocupada";
+      if (++this.#falhasSeguidas === FALHAS_PARA_AVISAR && !this.#estado.aguardando) {
+        this.log(`alarme: a vigia não consegue ler a central — ${(err as Error).message}`);
+        this.#muda({ falha: (err as Error).message });
+      }
+      return "falha";
+    }
+    if (this.#falhasSeguidas >= FALHAS_PARA_AVISAR) this.log("alarme: a vigia voltou a ler a central");
+    this.#falhasSeguidas = 0;
+    if (this.#estado.aguardando) return "pulou"; // entrou um comando no meio: ele decide
+    const novo = this.#confirmado(e);
+    const antes = this.#estado;
+    const mudou =
+      antes.situacao !== novo.situacao ||
+      antes.falha !== null ||
+      antes.setoresAnulados.join() !== (novo.setoresAnulados ?? []).join();
+    if (mudou || Date.now() - this.#avisadoEm >= HORA_DA_LEITURA_MS) {
+      if (mudou && antes.situacao && antes.situacao !== novo.situacao) {
+        this.log(`alarme: ${novo.situacao} fora do painel (visto pela vigia)`);
+      }
+      this.#muda({ ...novo, falha: null });
+    } else {
+      this.#estado = { ...antes, ...novo }; // só a hora da leitura; ninguém precisa saber já
+    }
+    return mudou ? "mudou" : "ok";
   }
 
   /** Lê a central se a última leitura tem mais de `idadeMs`. Comando em curso: não lê. */
@@ -494,10 +551,11 @@ export function alarmeDoAmbiente(
   senha: string | undefined,
   avisar: (e: EstadoDoAlarme) => void,
   log: (m: string) => void,
+  nuvem?: Nuvem,
 ): Alarme | undefined {
   if (!mac?.trim() || !senha?.trim()) return undefined;
   try {
-    return new Alarme(mac.trim(), senha.trim(), avisar, log);
+    return new Alarme(mac.trim(), senha.trim(), avisar, log, nuvem);
   } catch (e) {
     log(`alarme desligado: ${(e as Error).message}`);
     return undefined;
