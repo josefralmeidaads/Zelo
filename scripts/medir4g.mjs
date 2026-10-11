@@ -1,0 +1,131 @@
+// Mede o ao vivo pela "rede 4G" de mentira (rede4g.mjs): para cada perfil de rede e nº de
+// câmeras, fica SEG segundos como um painel e anota quadros/s por câmera, atraso de cada
+// quadro (agora − hora em que o detector o emitiu), buracos, dados gastos, e quanto demora um
+// recado de controle (o caminho dos alertas e do estado do alarme) com o vídeo correndo.
+// Precisa de um gateway de teste (outra porta e pasta de dados, câmeras lendo gravações:
+// ZELO_PORT, ZELO_DADOS, ZELO_ARQUIVO_<n>) e do rede4g.mjs na frente dele. Nunca na produção.
+// Passo a passo em docs/specs/video-rede-movel.md.
+// Uso: node scripts/medir4g.mjs <rótulo> [--ack] [--h264] [--cams=2,4,8]
+//        [--portas=4900,4901,4902,4903] [--seg=25] [--pid=<pid do gateway de teste>] [--saida=resultados.jsonl]
+import { exec } from "node:child_process";
+import { appendFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const rotulo = args[0] ?? "medida";
+const opc = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split("=")[1] ?? d;
+const ACK = args.includes("--ack");
+const H264 = args.includes("--h264");
+const CAMS = opc("cams", "2,4,8").split(",").map(Number);
+const PORTAS = opc("portas", "4900,4901,4902,4903").split(",").map(Number);
+const SEG = Number(opc("seg", "25"));
+const NOMES = { 4900: "sem limite", 4901: "4G bom 8 Mbps", 4902: "4G médio 3 Mbps", 4903: "4G ruim 1 Mbps" };
+const pid = Number(opc("pid", "0")); // sem pid: não mede CPU
+const SAIDA = opc("saida", "");
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const pct = (v, p) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * p))] : null);
+
+// exec assíncrono: o execSync travava este "painel" 1–2 s e ele parava de confirmar.
+function cpu() {
+  if (!pid) return Promise.resolve({ g: 0, d: 0, t: Date.now() / 1000 });
+  const ps = `$f=@(${pid}); $todos=Get-CimInstance Win32_Process; for($i=0;$i -lt 3;$i++){ $f += @($todos | Where-Object { $f -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) }; $f=$f | Select-Object -Unique; $gp=Get-Process -Id ${pid}; $py=@($f | Where-Object { $_ -ne ${pid} } | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | Where-Object { $_.ProcessName -eq 'python' }); ''+$gp.TotalProcessorTime.TotalSeconds+';'+($py | Measure-Object -Property CPU -Sum).Sum`;
+  return new Promise((ok) =>
+    exec(`powershell -NoProfile -Command "${ps.replace(/"/g, '\\"')}"`, (_e, saida) => {
+      const [g, d] = String(saida).trim().replace(/,/g, ".").split(";").map(Number);
+      ok({ g, d, t: Date.now() / 1000 });
+    }),
+  );
+}
+
+async function uma(porta, n) {
+  const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`);
+  ws.binaryType = "arraybuffer";
+  await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
+  const m = { atrasos: [], porCam: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0 };
+  const ultimo = {};
+  let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois;
+  const confirma = () => {
+    depois = undefined;
+    ultAck = Date.now();
+    if (ws.readyState === 1) ws.send(JSON.stringify({ type: "recebi", n: recebidos }));
+  };
+  ws.onmessage = (e) => {
+    const agora = Date.now();
+    if (typeof e.data === "string") {
+      const j = JSON.parse(e.data);
+      if (j.type === "estado" && pedido) {
+        if (medindo) m.rtt.push(agora - pedido);
+        pedido = 0;
+      }
+      return;
+    }
+    const tam = new DataView(e.data).getUint32(0, true);
+    const h = JSON.parse(new TextDecoder().decode(new Uint8Array(e.data, 4, tam)));
+    recebidos++;
+    if (ACK) {
+      if (recebidos <= 16 || agora - ultAck >= 100) confirma(); // as primeiras na hora, como o painel
+      else depois ??= setTimeout(confirma, 100); // como o painel: a última confirmação nunca fica por mandar
+    }
+    if (!medindo) return;
+    const ch = h.channel;
+    m.bytes += e.data.byteLength;
+    m.porCam[ch] = (m.porCam[ch] ?? 0) + 1;
+    m.tipos[h.type] = (m.tipos[h.type] ?? 0) + 1;
+    if (h.key) m.chaves++;
+    m.atrasos.push(agora - h.ts);
+    if (ultimo[ch] && agora - ultimo[ch] > 1000) {
+      m.buracos++;
+      m.piorBuraco = Math.max(m.piorBuraco, agora - ultimo[ch]);
+    }
+    ultimo[ch] = agora;
+  };
+  const canais = Array.from({ length: n }, (_, i) => i + 1);
+  // Abre uma câmera de cada vez, com um intervalo: no DVR de verdade os streams abrem em
+  // momentos diferentes e os quadros-chave (a cada 2 s) não caem todos no mesmo instante.
+  for (let k = 1; k <= n; k++) {
+    ws.send(JSON.stringify({ type: "assistir", channels: canais.slice(0, k), ...(H264 ? { h264: true } : {}), ...(ACK ? { confirma: true } : {}) }));
+    await dorme(230);
+  }
+  await dorme(6000);
+  medindo = true;
+  const a = await cpu();
+  const t0 = Date.now();
+  while (Date.now() - t0 < SEG * 1000) {
+    if (!pedido) {
+      pedido = Date.now();
+      ws.send(JSON.stringify({ type: "detectar", channel: 1, enabled: true })); // já ligada: só devolve "estado"
+    }
+    await dorme(1500);
+  }
+  const b = await cpu();
+  medindo = false;
+  ws.close();
+  const seg = (Date.now() - t0) / 1000;
+  const fps = canais.map((c) => (m.porCam[c] ?? 0) / seg);
+  return {
+    rotulo,
+    rede: NOMES[porta] ?? porta,
+    cameras: n,
+    quadros_s_por_camera: +(fps.reduce((x, y) => x + y, 0) / n).toFixed(1),
+    pior_camera_q_s: +Math.min(...fps).toFixed(1),
+    atraso_ms_mediana: pct(m.atrasos, 0.5),
+    atraso_ms_p95: pct(m.atrasos, 0.95),
+    buracos_1s: m.buracos,
+    pior_buraco_ms: m.piorBuraco,
+    mbps: +((m.bytes * 8) / seg / 1e6).toFixed(2),
+    controle_ms_mediana: pct(m.rtt, 0.5),
+    controle_ms_pior: m.rtt.length ? Math.max(...m.rtt) : null,
+    detector_cpu: +(((b.d - a.d) / (b.t - a.t)) * 100).toFixed(1),
+    gateway_cpu: +(((b.g - a.g) / (b.t - a.t)) * 100).toFixed(1),
+    tipos: m.tipos,
+  };
+}
+
+for (const n of CAMS) {
+  for (const porta of PORTAS) {
+    const r = await uma(porta, n).catch((e) => ({ rotulo, rede: NOMES[porta], cameras: n, erro: String(e) }));
+    console.log(JSON.stringify(r));
+    if (SAIDA) appendFileSync(SAIDA, JSON.stringify(r) + "\n");
+    await dorme(2500);
+  }
+}
+process.exit(0);
