@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from dotenv import load_dotenv
 
@@ -43,24 +45,66 @@ _DETECT_SUB = {"principal": 0, "substream": 1, "hibrido": 0}
 Caixa = tuple[float, float, float, float]  # x, y, w, h normalizados [0..1]
 
 
-def _cameras(dvr_canais: int) -> dict[int, tuple[int, str]]:
+# Teto de câmeras do painel (a detecção simultânea tem o teto dela: ZELO_MAX_DETECCOES).
+MAX_CAMERAS = 8
+
+
+def _urls() -> dict[int, tuple[str, str]]:
+    """Câmeras que não estão no DVR. ZELO_RTSP_<n>="<url da detecção>|<url do ao vivo>": a
+    câmera n lê esses endereços RTSP em vez do DVR (uma URL só = a mesma para os dois).
+    A 1ª faz o papel do stream principal (detecção), a 2ª o do substream (ao vivo); o resto
+    do caminho — portão de movimento, modelo, avisos, zonas, ao vivo econômico — é o mesmo.
+    A URL leva usuário e senha: fica só no .env e sai mascarada de todo log."""
+    out: dict[int, tuple[str, str]] = {}
+    for n in range(1, MAX_CAMERAS + 1):
+        partes = [p.strip() for p in os.environ.get(f"ZELO_RTSP_{n}", "").split("|") if p.strip()]
+        if partes and all(p.lower().startswith(("rtsp://", "rtsps://")) for p in partes[:2]):
+            out[n] = (partes[0], partes[1] if len(partes) > 1 else partes[0])
+    return out
+
+
+def _cameras(
+    dvr_canais: int, urls: dict[int, tuple[str, str]] | None = None
+) -> dict[int, tuple[int, str]]:
     """Câmeras do Zelo -> (canal do DVR, nome). Por padrão uma por canal do DVR;
     ZELO_CAMERA_<n>="<canal do DVR>|<nome>" renomeia uma ou cria outra (ex.: a 5ª câmera
-    que reaproveita o canal 3). Numeração contínua a partir de 1."""
+    que reaproveita o canal 3); ZELO_RTSP_<n> cria uma câmera com endereço próprio (o nome
+    vem de ZELO_CAMERA_<n>="|<nome>"). Numeração contínua a partir de 1, até MAX_CAMERAS."""
     cams = {ch: (ch, f"Canal {ch}") for ch in range(1, dvr_canais + 1)}
-    for n in range(1, 17):
+    for n in urls or {}:
+        cams[n] = (n, f"Canal {n}")
+    for n in range(1, MAX_CAMERAS + 1):
         valor = os.environ.get(f"ZELO_CAMERA_{n}", "").strip()
         if not valor:
             continue
         canal, _, nome = valor.partition("|")
         try:
-            cams[n] = (int(canal), nome.strip() or f"Canal {n}")
+            cams[n] = (int(canal) if canal.strip() else n, nome.strip() or f"Canal {n}")
         except ValueError:
             continue
     total = 0
-    while total + 1 in cams:
+    while total + 1 in cams and total < MAX_CAMERAS:
         total += 1
     return {n: cams[n] for n in range(1, total + 1)}
+
+
+def _senhas(urls: dict[int, tuple[str, str]]) -> tuple[str, ...]:
+    """Senhas embutidas nas URLs próprias (para mascarar em log)."""
+    achadas: set[str] = set()
+    for par in urls.values():
+        for u in par:
+            try:
+                senha = urlsplit(u).password
+            except ValueError:
+                continue
+            if senha:
+                achadas.add(senha)
+                achadas.add(unquote(senha))
+    return tuple(sorted(achadas, key=len, reverse=True))
+
+
+# usuário:senha@ de qualquer URL RTSP que apareça num texto (erro do FFmpeg, por exemplo)
+_CREDENCIAL = re.compile(r"(rtsps?://[^\s:/@]+:)[^\s@]+@")
 
 
 def _caixas_ignoradas(channels: int, prefixo: str = "ZELO_IGNORAR") -> dict[int, tuple[Caixa, ...]]:
@@ -86,6 +130,8 @@ class Config:
     password: str
     channels: int  # câmeras do Zelo (podem ser mais que os canais do DVR)
     cameras: dict[int, tuple[int, str]]  # câmera -> (canal do DVR, nome)
+    urls: dict[int, tuple[str, str]]  # câmera fora do DVR -> (url da detecção, url do ao vivo)
+    segredos: tuple[str, ...]  # senhas das URLs próprias (só para mascarar)
     rtsp_port: int
     model: str
     model_noite: str  # vazio = mesmo modelo dia e noite. Ver dianoite.py
@@ -147,7 +193,11 @@ class Config:
         return self.fonte == "hibrido"
 
     def rtsp_url(self, channel: int, subtype: int) -> str:
-        """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL."""
+        """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL.
+        Câmera com endereço próprio (ZELO_RTSP_<n>): subtype 0 = a 1ª URL, outro = a 2ª."""
+        propria = self.urls.get(channel)
+        if propria:
+            return propria[0] if subtype == 0 else propria[1]
         auth = f"{self.user}:{self.password}@" if self.password else ""
         canal_dvr = self.cameras.get(channel, (channel, ""))[0]
         return (
@@ -164,7 +214,11 @@ class Config:
 
         Erros do FFmpeg/PyAV citam a URL RTSP inteira, com a senha embutida.
         """
-        return texto.replace(self.password, "***") if self.password else texto
+        if self.password:
+            texto = texto.replace(self.password, "***")
+        for s in self.segredos:
+            texto = texto.replace(s, "***")
+        return _CREDENCIAL.sub(r"\1***@", texto)
 
 
 def _hwaccel() -> str:
@@ -180,7 +234,9 @@ def load_config() -> Config:
     fonte = os.environ.get("ZELO_VIDEO_FONTE", "principal").strip().lower()
     if fonte not in FONTES:
         fonte = "principal"
-    cameras = _cameras(_int("DVR_CHANNELS", 4))
+    urls = _urls()
+    cameras = _cameras(_int("DVR_CHANNELS", 4), urls)
+    urls = {n: u for n, u in urls.items() if n in cameras}
     channels = len(cameras)
     return Config(
         host=os.environ.get("DVR_HOST", ""),
@@ -188,6 +244,8 @@ def load_config() -> Config:
         password=os.environ.get("DVR_PASSWORD", ""),
         channels=channels,
         cameras=cameras,
+        urls=urls,
+        segredos=_senhas(urls),
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
         model_noite=os.environ.get("ZELO_MODEL_NOITE", "").strip(),

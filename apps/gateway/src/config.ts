@@ -20,12 +20,18 @@ loadEnv({ path: findEnv() });
 const num = (v: string | undefined, def: number) =>
   v && !Number.isNaN(Number(v)) ? Number(v) : def;
 
-// Câmeras -> nome: uma por canal do DVR, mais ZELO_CAMERA_<n>="<canal do DVR>|<nome>"
-// (espelha detector/config.py:_cameras). Numeração contínua a partir de 1.
+// Teto de câmeras do painel (espelha detector/config.py:MAX_CAMERAS).
+const MAX_CAMERAS = 8;
+
+// Câmeras -> nome: uma por canal do DVR, mais ZELO_CAMERA_<n>="<canal do DVR>|<nome>" e as
+// de endereço próprio (ZELO_RTSP_<n>, com o nome em ZELO_CAMERA_<n>="|<nome>"). Espelha
+// detector/config.py:_cameras. Numeração contínua a partir de 1. O gateway só olha se a
+// ZELO_RTSP_<n> existe: a URL (com a senha) é assunto do detector.
 function cameras(dvrCanais: number): Record<number, string> {
   const nomes: Record<number, string> = {};
   for (let ch = 1; ch <= dvrCanais; ch++) nomes[ch] = `Canal ${ch}`;
-  for (let n = 1; n <= 16; n++) {
+  for (let n = 1; n <= MAX_CAMERAS; n++) {
+    if (/^rtsps?:\/\//i.test(process.env[`ZELO_RTSP_${n}`]?.trim() ?? "")) nomes[n] ??= `Canal ${n}`;
     const valor = process.env[`ZELO_CAMERA_${n}`]?.trim();
     if (!valor) continue;
     const [canal, ...resto] = valor.split("|");
@@ -33,7 +39,7 @@ function cameras(dvrCanais: number): Record<number, string> {
     nomes[n] = resto.join("|").trim() || `Canal ${n}`;
   }
   const out: Record<number, string> = {};
-  for (let n = 1; nomes[n] !== undefined; n++) out[n] = nomes[n];
+  for (let n = 1; nomes[n] !== undefined && n <= MAX_CAMERAS; n++) out[n] = nomes[n];
   return out;
 }
 
