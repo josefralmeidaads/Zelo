@@ -114,6 +114,28 @@ verdade. A sonda avisa quando a imagem vem mais alta que 4:3.
 5. **Medir antes de deixar** (eu faço): `sonda --camera 5`, linha de base e A/B com e sem a
    câmera, e os avisos dela conferidos a olho por um dia.
 
+## Sem computador na chácara: como levar o vídeo até este PC (12/10, tarde)
+
+Na chácara não há computador nem celular fixo, e o escritório e a chácara usam a mesma faixa
+10.0.0.x. As câmeras não precisam estar na mesma rede física: o Tailscale junta os locais,
+mas **cada local precisa de um aparelho sempre ligado** que faça a ponte.
+
+| opção | o que é | prós e contras |
+|---|---|---|
+| **A (recomendada): mini-roteador com Tailscale** (GL.iNet e parecidos) | ligado por cabo ao roteador da chácara; a câmera passa a usar o Wi-Fi dele | rede própria (192.168.8.x): **sem conflito com o escritório**, e a câmera fica isolada do resto da rede de lá (ela expõe telnet). Exige refazer o Wi-Fi da câmera no app, no local |
+| B: TV box Android (ou celular Android velho na tomada) com Tailscale como roteador de sub-rede | fica no Wi-Fi da chácara | mais barato; mas anuncia a rede 10.0.0.x de lá, a mesma do escritório: só com 4via6 ou mudando a faixa do roteador da chácara |
+| C: mudar a faixa do roteador da chácara (ex.: 10.0.50.x) + qualquer aparelho com Tailscale | sem refazer o Wi-Fi da câmera | precisa da senha de administrador do roteador (às vezes só o provedor tem) |
+
+**Nunca anunciar `10.0.0.0/24` a partir da chácara.** O Tailscale trataria as duas rotas como
+a mesma rede com reserva e o tráfego das câmeras Intelbras poderia ir parar na chácara: as 4
+câmeras do Zelo cairiam. No painel de administração, só aprovar rota de faixa diferente (ou
+a rota 4via6 da chácara, que para o local nº 1 é `fd7a:115c:a1e0:b1a:0:1:a00:0/120`).
+
+Ordem sugerida, para uma ida só: (1) quem for à chácara testa no VLC do celular, no Wi-Fi de
+lá, `rtsp://admin:<senha de fábrica>@10.0.0.137:8554/profile0`; (2) se abrir, instala o
+aparelho da ponte; (3) daqui eu confiro com `tailscale ping` e a sonda e ponho a câmera no `.env`.
+Portas abertas no roteador da chácara para a internet: não (senha fixa de fábrica + telnet).
+
 ## O que foi medido sem a câmera (12/10)
 Bateria de 8 câmeras com as câmeras 1 (detectando, com avisos e zonas) e 5 (só ao vivo) como
 câmeras de endereço próprio, servidas por RTSP pela câmera de mentira com as mesmas gravações
@@ -130,4 +152,5 @@ rede da chácara se comporta.
 - [ipcamtalk: ONVIF/RTSP em câmera "V360 Pro"](https://ipcamtalk.com/threads/how-to-enable-onvif-rtsp-etc-on-alliexpress-v360-pro-camera.75308/) — `/profile0` e `/profile1` na porta 8554.
 - [ipcamtalk: câmera de duas lentes, como pegar uma lente só](https://ipcamtalk.com/threads/chinese-camera-2-lens-how-to-fetch-only-one-len.73842/) e [duas lentes com RTSP](https://ipcamtalk.com/threads/dual-lens-china-camera-with-rtsp-access.66731/).
 - [Elektroda: firmware só atualiza pelo app CareCamPro](https://www.elektroda.com/rtvforum/topic3724699.html).
+- [GL.iNet: Tailscale no roteador (acesso remoto à LAN)](https://docs.gl-inet.com/router/en/4/interface_guide/tailscale), [Tailscale: roteador de sub-rede, inclusive Android na tomada](https://tailscale.com/kb/1019/subnets).
 - [Tailscale: 4via6 (duas redes com a mesma faixa)](https://tailscale.com/kb/1201/4via6-subnets), [sub-redes sobrepostas](https://tailscale.com/kb/1092/overlapping-ip-ranges), [site a site](https://tailscale.com/docs/features/site-to-site), [tailscale serve](https://tailscale.com/kb/1242/serve).
