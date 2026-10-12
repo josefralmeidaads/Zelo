@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -57,6 +59,60 @@ def _decode_raw_head(arr: np.ndarray, conf_th: float) -> np.ndarray:
     idx = np.asarray(idx, dtype=np.int64).reshape(-1)
     x1, y1, w, h = xywh[idx].T
     return np.stack([x1, y1, x1 + w, y1 + h, conf[idx], _COCO_IDS[best[idx]]], axis=1)
+
+
+class _Passagem:
+    """Várias inferências ao mesmo tempo, OU uma criação/destruição de InferRequest sozinha.
+
+    Causa do detector parado na partida (11–12/10), achada pelo despejo do cão de guarda e
+    reproduzida em 4 de 25 partidas: `create_infer_request()` não solta a trava do
+    interpretador (GIL) e, lá dentro, espera a memória da GPU; outra thread, no meio de
+    copiar o quadro para o tensor de entrada dela (`tensor.data[:] = ...`, com a memória da
+    GPU mapeada), espera o GIL para continuar. Um espera o outro para sempre e o Python
+    inteiro congela. Acontecia quando várias câmeras faziam a 1ª inferência num modelo
+    recém-carregado (partida no modo 26s, subida do Auto, 1ª câmera em IR).
+
+    Custo: duas travas sem disputa por inferência (~0,3 µs em ~10 ms)."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._inferindo = 0
+        self._sozinho = False
+
+    def entra(self) -> None:
+        with self._cond:
+            while self._sozinho:
+                self._cond.wait()
+            self._inferindo += 1
+
+    def sai(self) -> None:
+        with self._cond:
+            self._inferindo -= 1
+            if not self._inferindo:
+                self._cond.notify_all()
+
+    @contextmanager
+    def sozinho(self) -> Iterator[None]:
+        with self._cond:
+            while self._sozinho:
+                self._cond.wait()
+            self._sozinho = True  # quem chegar para inferir espera; os de dentro terminam
+            while self._inferindo:
+                self._cond.wait()
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._sozinho = False
+                self._cond.notify_all()
+
+
+_PASSAGEM = _Passagem()
+
+
+def sozinho():
+    """Para criar ou soltar modelo/InferRequest sem ninguém inferindo (ver _Passagem)."""
+    return _PASSAGEM.sozinho()
 
 
 @dataclass
@@ -149,8 +205,13 @@ class Model:
         # único e dá "Infer Request is busy" quando dois canais inferem ao mesmo tempo.
         req = getattr(self._local, "req", None)
         if req is None:
-            req = self._local.req = self.compiled.create_infer_request()
-        raw = req.infer([blob])[self.out]
+            with _PASSAGEM.sozinho():
+                req = self._local.req = self.compiled.create_infer_request()
+        _PASSAGEM.entra()
+        try:
+            raw = req.infer([blob])[self.out]
+        finally:
+            _PASSAGEM.sai()
         return self._postprocess(raw, nw, nh, conf_th)
 
     def _postprocess(self, raw: np.ndarray, nw: int, nh: int, conf_th: float) -> list[Detection]:

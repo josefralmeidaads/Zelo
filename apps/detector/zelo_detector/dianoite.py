@@ -20,7 +20,7 @@ import cv2
 import numpy as np
 
 from .auto import Auto
-from .model import Detection, Model
+from .model import Detection, Model, sozinho
 
 # Desvio médio da crominância (Cr/Cb) em relação ao neutro. Medido neste DVR:
 # IR 0,07–1,07; colorido 5,1–11,9. Histerese para não alternar na transição.
@@ -66,8 +66,10 @@ class Dia:
     def libera(self) -> None:
         with self._lock:
             if self._modelo is not None:
-                # Quem estiver no meio de um infer segura a própria referência.
-                self._modelo = None
+                # Solta sem ninguém inferindo (model.sozinho): o modelo e os InferRequests
+                # dele são destruídos aqui, não no meio da inferência de outra câmera.
+                with sozinho():
+                    self._modelo = None
                 print(f"[detector] {self.nome} liberado (modo 26s)", file=sys.stderr)
 
 
@@ -123,7 +125,8 @@ class SobDemanda:
                 self._livre_desde = time.monotonic()
                 if self._modelo is not None:
                     # Libera já (não espera _LIBERA_S): quem escolhe 26n quer a RAM de volta.
-                    self._modelo = None
+                    with sozinho():
+                        self._modelo = None
                     print(f"[detector] {self.nome} liberado (modo YOLO26n)", file=sys.stderr)
 
     def entra(self, canal: int) -> Model | None:
@@ -148,8 +151,8 @@ class SobDemanda:
         with self._lock:
             ocioso = time.monotonic() - self._livre_desde
             if self._modelo is not None and not self._em_ir and ocioso > _LIBERA_S:
-                # Quem estiver no meio de um infer segura a própria referência.
-                self._modelo = None
+                with sozinho():
+                    self._modelo = None
                 print(f"[detector] {self.nome} liberado (nenhum canal em IR)", file=sys.stderr)
 
 
@@ -210,15 +213,17 @@ class Seletor:
                 if noite.ativo:
                     # "26s sempre": modelo da noite em todo canal, IR ou não.
                     self._decide(noite.sempre or self.em_ir)
-        if noite is not None and not noite.ativo:
-            self._modelo_noite = None  # solta a referência para o modelo sair da memória
+        if noite is not None and not noite.ativo and self._modelo_noite is not None:
+            with sozinho():
+                self._modelo_noite = None  # solta a referência para o modelo sair da memória
         m = self._modelo_noite
         return (m or self._dia.get()).infer(frame, conf_th)
 
     def _decide(self, quer_noite: bool) -> None:
         assert self._noite is not None
         if self._modelo_noite is not None and not quer_noite:
-            self._modelo_noite = None
+            with sozinho():
+                self._modelo_noite = None
             self._noite.sai(self._canal)
         elif self._modelo_noite is None and quer_noite:
             self._modelo_noite = self._noite.entra(self._canal)
