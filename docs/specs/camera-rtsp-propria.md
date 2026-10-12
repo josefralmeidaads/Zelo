@@ -64,8 +64,17 @@ Câmeras desta família costumam ter, na rede local, sem depender da nuvem:
 - **ONVIF na porta 6688**, usuário `admin` e uma senha de fábrica conhecida (está nas fontes
   abaixo; não a repito aqui).
 
-Isso vem de relatos de donos de câmeras CareCam, não de documentação do fabricante, e varia
-com o firmware. **Não há confirmação para o `ZJ_CG32-2201_V8.57.83`.** Se esta câmera não
+Achado depois (12/10, tarde): um projeto aberto de integração local para câmeras CareCam /
+Huiyun / YGTek (app CareCam Pro, SDK "ZJ" — o mesmo prefixo do firmware desta câmera) usa o
+**servidor RTSP embutido na câmera, porta 8554, `/profile0`**, com dois streams (principal e
+secundário), testado num modelo de duas lentes. Segundo ele: **não há chave no app** — o RTSP
+já vem ligado; o usuário e a senha do RTSP são **fixos do firmware** (não aparecem no app e
+mudam de modelo para modelo; vale testar no VLC antes); a câmera também expõe telnet, então
+**não deve ficar exposta à internet**. A troca de lente e o PTZ usam outro canal (com um
+"token do dono" tirado dos registros do app) — o Zelo não usa isso.
+
+Isso vem de relatos de donos de câmeras CareCam e de um projeto testado num modelo só, não
+de documentação do fabricante, e varia com o firmware. **Não há confirmação para o `ZJ_CG32-2201_V8.57.83`.** Se esta câmera não
 servir RTSP nem ONVIF, ela não entra no Zelo sem trocar o firmware — e isso eu não
 recomendo (risco de perder a câmera). O caminho pela nuvem/P2P do app fica fora por regra do
 projeto: não dá a mesma latência e exigiria a conta.
@@ -116,6 +125,7 @@ rede da chácara se comporta.
 
 ## Fontes
 - [CareCam Pro and Onvif (F1ATB)](https://f1atb.fr/carecam-pro-and-onvif/) — ONVIF pelo ONVIF Device Manager, usuário, senha de fábrica e a porta 6688.
+- [carecam-ptz (GitHub): integração local para câmeras CareCam/Huiyun/YGTek](https://github.com/dbuezas/carecam-ptz) — RTSP embutido na 8554, senha fixa do firmware, telnet exposto.
 - [ipcamtalk: câmera "Care Cam" Wi-Fi/ONVIF](https://ipcamtalk.com/threads/need-help-for-wi-fi-ethernet-onvif-2-4-complaint-chinese-pan-tilt-ip-camera-care-cam.75265) — porta 6688 e `rtsp://…:8554/profile0`.
 - [ipcamtalk: ONVIF/RTSP em câmera "V360 Pro"](https://ipcamtalk.com/threads/how-to-enable-onvif-rtsp-etc-on-alliexpress-v360-pro-camera.75308/) — `/profile0` e `/profile1` na porta 8554.
 - [ipcamtalk: câmera de duas lentes, como pegar uma lente só](https://ipcamtalk.com/threads/chinese-camera-2-lens-how-to-fetch-only-one-len.73842/) e [duas lentes com RTSP](https://ipcamtalk.com/threads/dual-lens-china-camera-with-rtsp-access.66731/).
