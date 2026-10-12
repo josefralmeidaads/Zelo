@@ -66,9 +66,9 @@ Duas versões anteriores foram medidas e descartadas (estão no cabeçalho do `f
 - **Defeito corrigido:** a espera antes de religar dobrava a cada queda (2, 4, 8, 15 s) e
   **nunca voltava ao começo**; depois de algumas trocas, cada queda custava 15 s a mais.
   Agora stream que vinha funcionando há 20 s religa em 0,3 s; só falha seguida espera mais.
-- Prazo de leitura: 5 s no stream ao vivo (parado 5 s não volta sozinho; a queda caiu de
-  ~25 s para ~15 s) e 8 s no de detecção (com 5 s ele caía em toda troca; com 8 s atravessa
-  parte delas).
+- Prazo de leitura (rodada 1): 5 s no stream ao vivo e 8 s no de detecção; a queda caiu de
+  ~25 s para ~15 s. Na rodada 2, com a reabertura rápida, passou a 3 s e 4 s (~9 s por
+  troca): ver abaixo.
 - A troca de caminho em si é da rede: ver abaixo.
 
 ### 4. Cão de guarda do detector
@@ -77,6 +77,32 @@ vídeo nem detecção), com o processo vivo — nada o religava. Causa não enco
 (`__main__._vigia`): stream aberto 45 s sem sinal de vida (pacote, tentativa ou erro), ou o
 Python inteiro parado, e o temporizador do `faulthandler` despeja a pilha de todas as threads
 no registro e encerra o processo; o gateway o religa. `ZELO_VIGIA_DETECTOR=0` desliga.
+
+## Rodada 2 (branch `feat/rede-4g-2`, 12/10; rollback: tag `backup/2026-10-11-antes-rede-4g-2`)
+Números em `docs/relatorio-2026-10-12.md`.
+- **Abrir o stream mais rápido** (`ZELO_RTSP_SONDA_MS`, padrão 200; 0 = como antes): o FFmpeg
+  sondava o stream por até 5 s. Ao vivo: 3,1–3,7 s → 0,7–0,9 s (1º quadro em 1,2–1,35 s);
+  detecção: 1,2–1,35 → 0,7 s. Com a sondagem curta o tamanho do quadro só é conhecido depois
+  do primeiro quadro decodificado (a legenda do H.264 espera por ele).
+- **Prazos de leitura:** 3 s no ao vivo e 4 s na detecção (rodada 1: 5 s e 8 s). Com reabrir custando ~1 s, esperar pouco e reabrir ganhou de esperar o stream voltar: ~9 s de vídeo parado por troca de caminho (13 trocas seguidas), contra ~13 s com 5 s/8 s e 22–28 s no começo.
+- **Quem entra já tem imagem:** o gateway guarda o último quadro-chave H.264 de cada câmera
+  com espectador econômico (`ZELO_CHAVE_GUARDADA=0` desliga) e o manda a quem entra
+  (`Fluxo.avulso`: conta como vídeo em voo; o vídeo corrido começa no quadro-chave seguinte).
+  O detector guarda o grupo de quadros atual do ao vivo (`_Stream._repassar`) e o manda
+  inteiro quando o primeiro painel econômico chega numa câmera já aberta.
+- **Fotos depois do vídeo:** ao conectar, as fotos esperam o primeiro `assistir` e não vão
+  para as câmeras que o painel abre ao vivo; vão quando ele deixa de vê-las. Painel que não
+  manda nada em 1 s recebe todas.
+- **Caixas só quando mudam** no cabeçalho do H.264 (`VideoHeader.boxes` opcional; sempre nos
+  quadros-chave).
+- **Sinal de vida:** o detector manda `{"type":"vivo"}` a cada 5 s; o gateway
+  (`detector.ts`) mata e religa o detector calado por mais de 75 s em duas conferências
+  seguidas. Testado congelando o processo: percebido em ~103 s, sem processo órfão, vídeo de
+  volta em 107 s.
+- **Legenda:** o fps é o que o aparelho recebeu.
+- `?video=economico|normal` no endereço: modo só para aquela abertura (testes).
+- Testado e tirado: divisão justa entre câmeras em rede fraca; alvo de atraso menor no H.264;
+  H.264 como padrão no PC (Edge +30 MB, CPU dentro do ruído).
 
 ## Rede (fora do código; quem faz é o dono da rede)
 - **Abrir a porta UDP 41641 no roteador deste PC**, apontando para ele. Com uma ponta de

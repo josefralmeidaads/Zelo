@@ -40,7 +40,7 @@ async function uma(porta, n) {
   const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`);
   ws.binaryType = "arraybuffer";
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
-  const m = { atrasos: [], porCam: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0 };
+  const m = { atrasos: [], porCam: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [] };
   const ultimo = {};
   let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois;
   const confirma = () => {
@@ -52,6 +52,8 @@ async function uma(porta, n) {
     const agora = Date.now();
     if (typeof e.data === "string") {
       const j = JSON.parse(e.data);
+      // alerta de zona (o que toca a sirene no painel): do instante do evento até chegar aqui
+      if (j.type === "alerta" && medindo) m.alertas.push(agora - j.ts);
       if (j.type === "estado" && pedido) {
         if (medindo) m.rtt.push(agora - pedido);
         pedido = 0;
@@ -114,6 +116,9 @@ async function uma(porta, n) {
     mbps: +((m.bytes * 8) / seg / 1e6).toFixed(2),
     controle_ms_mediana: pct(m.rtt, 0.5),
     controle_ms_pior: m.rtt.length ? Math.max(...m.rtt) : null,
+    alertas: m.alertas.length,
+    alerta_ms_mediana: pct(m.alertas, 0.5),
+    alerta_ms_pior: m.alertas.length ? Math.max(...m.alertas) : null,
     detector_cpu: +(((b.d - a.d) / (b.t - a.t)) * 100).toFixed(1),
     gateway_cpu: +(((b.g - a.g) / (b.t - a.t)) * 100).toFixed(1),
     tipos: m.tipos,

@@ -1,5 +1,20 @@
 # TODO
 
+## Branch feat/rede-4g-2 (12/10/2026, madrugada) — relatório em docs/relatorio-2026-10-12.md
+
+- [x] **Abrir o stream do DVR mais rápido** (sondagem de 200 ms): ao vivo 3,1–3,7 s → 0,7–0,9 s.
+- [x] **Imagem na hora para quem entra** (quadro-chave guardado; grupo de quadros para o 1º
+  painel econômico): 3 Mbps 1,6 s → 0,29 s; celular numa câmera que o PC já vê: 1,5 s → 25 ms.
+- [x] Fotos depois do vídeo ao conectar; caixas só quando mudam; fps entregue na legenda.
+- [x] **Cão de guarda de fora** (gateway mata o detector calado há mais de 75 s).
+- [x] Conferido: quadros do detector idênticos pixel a pixel; push em 26 ms, como antes.
+- [ ] Usuário: iPhone/Android no 4G de verdade; "Direct" ou "Relay" no app do Tailscale;
+  porta UDP 41641 no roteador deste PC.
+- [ ] Sirene no painel em rede de 1 Mbps com várias câmeras ainda leva 1–2,6 s (o push chega
+  antes por outro caminho). Ideia a medir: segunda conexão só para os recados.
+- [ ] Precisão da detecção (dia e IR) não foi mexida nestas rodadas. Candidatos já anotados:
+  falso fixo do canal 3, lista de ignorar que aprende sozinha (precisa de gravações longas).
+
 ## Branch feat/video-4g (11/10/2026, noite) — spec em docs/specs/video-rede-movel.md
 
 - [x] **Ao vivo econômico no celular**: H.264 do DVR direto (194 kbps por câmera contra 1.980

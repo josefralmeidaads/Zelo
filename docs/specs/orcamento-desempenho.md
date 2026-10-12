@@ -28,7 +28,7 @@ A CPU da máquina inteira (20–31%) inclui a sessão do Claude e não serve de 
 | detecção | **4 câmeras × 5 det/s** (teto; 5ª câmera entra em rodízio) |
 | detector parado | CPU ≤ 8%, RAM ≤ 320 MB (modo 26s, de dia) |
 | detector, cada câmera ao vivo a mais | ≤ +0,3 pt de CPU, ≤ +15 MB |
-| gateway | CPU ≤ 0,5%, RAM ≤ 70 MB; **nenhum timer de varredura** (só eventos/timers até o próximo compromisso). Exceções pedidas pelo usuário em 11/10, com limite: vigia do alarme (1 leitura a cada 10 s com painel visível, 30 s só para o push, **parada sem interessado**, desligável com `ZELO_ALARME_VIGIA_S=0`/`_FUNDO_S=0`) e pulso do WebSocket (1 ping por painel a cada 30 s) |
+| gateway | CPU ≤ 0,5%, RAM ≤ 70 MB; **nenhum timer de varredura** (só eventos/timers até o próximo compromisso). Exceções com limite (11–12/10): cão de guarda do detector (1 conferência a cada 15 s no gateway, 1 sinal de vida a cada 5 s do detector); vigia do alarme (1 leitura a cada 10 s com painel visível, 30 s só para o push, **parada sem interessado**, desligável com `ZELO_ALARME_VIGIA_S=0`/`_FUNDO_S=0`) e pulso do WebSocket (1 ping por painel a cada 30 s) |
 | painel (Edge enxuto) | sem animação contínua, sem blur; JS inicial ≤ 100 KB (brotli) |
 | rede do site (relay) | só o que alguém usa: 1 stream por câmera detectando + substream de quem está ao vivo |
 | recurso novo parado | custo ~0 (sem polling, sem conexão aberta, sem thread acordando) |
@@ -45,6 +45,10 @@ mudam), mediana da confiança da trilha como limiar de aviso (perde gente andand
 reinício quem já está parado na cena (cala pessoa de verdade), push por HTTP/2 (a Apple
 responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 
+- **Divisão justa entre câmeras em rede fraca** (12/10, `fluxo.ts`): menos quadros em todos
+  os casos (4 câmeras em 1 Mbps: 9,4 → 4,0 q/s), sem diminuir o maior intervalo sem imagem.
+  **Alvo de atraso de 500/350 ms no H.264:** paradas de ~2 s em 3 Mbps. **H.264 padrão no
+  PC:** Edge +30 MB, CPU dentro do ruído.
 - **Baixar a qualidade do JPEG para a rede móvel** (11/10): q40 só tira 35% dos bytes e
   q30, 46%; o H.264 que o DVR já manda é 10 vezes menor e sem recompressão.
 - **Segurar o vídeo pelo tempo do quadro mais antigo sem confirmação** e **janela pela
@@ -73,6 +77,8 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 | ao vivo econômico no celular (H.264 do DVR) | ~1.980 kbps por câmera em JPEG | ~194 kbps; 8 câmeras em 3 Mbps: 1,7 q/s e 12,9 s de atraso → 15,7 q/s e 83 ms |
 | controle de atraso por painel (`fluxo.ts`) | atraso de 4–19 s em rede lenta; alerta no painel junto | atraso preso em 0,25–0,45 s (JPEG); rede boa: nada descartado |
 | reconexão de stream | espera crescia a cada queda (até 15 s) | 0,3 s para quem vinha funcionando |
+| abrir o stream do DVR (`ZELO_RTSP_SONDA_MS=200`) | ao vivo 3,1–3,7 s; detecção 1,2–1,35 s | 0,7–0,9 s; 0,7 s |
+| entrar no ao vivo H.264 (quadro-chave guardado, fotos depois) | 3 Mbps: 1,6 s até a 1ª imagem | 0,29 s |
 | atalho sem turbo (`build-se-mudou.mjs`) | turbo ~1 s para conferir o cache (e bloqueado pelo Windows desde 15h04) | 0,09 s quando nada mudou |
 
 Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não

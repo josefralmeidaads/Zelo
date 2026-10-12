@@ -230,6 +230,17 @@ uv run zelo-detector    # roda o detector standalone
   causa achada — `Timeout` + `Thread 0x…` no registro é ele agindo.
   Teste de rede lenta: `scripts/rede4g.mjs` + `scripts/medir4g.mjs` contra um gateway de
   teste, nunca a produção. iPhone ainda não testado. Rollback: `backup/2026-10-11-antes-video-4g`.
+- **Branch `feat/rede-4g-2` (12/10, madrugada; relatório `docs/relatorio-2026-10-12.md`):**
+  `ZELO_RTSP_SONDA_MS=200` (o FFmpeg sondava até 5 s: ao vivo abre em 0,7–0,9 s, era
+  3,1–3,7); quem entra no H.264 recebe o último quadro-chave guardado no gateway
+  (`ZELO_CHAVE_GUARDADA`) e o 1º painel econômico de uma câmera já aberta recebe o grupo de
+  quadros atual (`_Stream._repassar`); fotos só depois do primeiro `assistir`; caixas no
+  cabeçalho do H.264 só quando mudam; fps da legenda = o que chegou. **Dois cães de guarda:**
+  o de dentro (`__main__._vigia`) e o de fora (`gateway/src/detector.ts`: detector calado há
+  mais de 75 s é morto e religado; ele manda `vivo` a cada 5 s). **Depois de reiniciar a
+  produção, conferir que o detector gasta CPU e que chega quadro**, não só a porta 4800.
+  Rejeitados (medidos): divisão justa entre câmeras, alvo de atraso menor, H.264 padrão no PC.
+  Rollback: `backup/2026-10-11-antes-rede-4g-2`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
