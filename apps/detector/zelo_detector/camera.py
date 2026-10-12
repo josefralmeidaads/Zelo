@@ -132,13 +132,28 @@ class _Cadencia:
     Avança o prazo em passos fixos em vez de medir desde o último disparo: com
     "agora - último >= intervalo", uma câmera a 15 fps com teto de 12 só passava
     1 frame em 2 (66 ms < 83 ms) e caía para 7,5 fps. Hz <= 0 = sem limite.
+
+    `folga` (em quadros, só no ao vivo): quanto de atraso pode ser recuperado. Sem ela, todo
+    quadro que chega um pouco atrasado empurra a vez seguinte e o próximo, que chega no
+    horário, é descartado: a câmera da chácara (quadro-chave grande pelo Wi-Fi e pelo túnel,
+    buracos de até 385 ms) dava 9 quadros/s em 8 de 31 segundos com 15,5 chegando (medido em
+    12/10 com os instantes reais de chegada). Com folga a conta é a do "balde furado" (GCRA):
+    na média nunca passa de `hz`, e depois de um atraso saem no máximo `folga` quadros
+    juntos. Mesma medida com teto 15 e folga 2: média 14,7, pior segundo 12. A detecção não
+    usa folga e continua exatamente como era.
     """
 
-    def __init__(self, hz: float) -> None:
+    def __init__(self, hz: float, folga: float = 0.0) -> None:
         self.intervalo = 1.0 / hz if hz > 0 else 0.0
+        self.folga = folga * self.intervalo
         self.proximo = 0.0
 
     def pronto(self, agora: float) -> bool:
+        if self.folga > 0:
+            if agora < self.proximo - self.folga:
+                return False
+            self.proximo = max(self.proximo, agora) + self.intervalo
+            return True
         if agora < self.proximo:
             return False
         # max(): depois de um travamento, não dispara uma rajada para "recuperar"
@@ -267,7 +282,7 @@ class Canal:
         self._zoom = Zoom(regiao) if regiao else None
         self._zoom_ultimas: list[Detection] = []
         self._zoom_fracas: list[Detection] = []
-        self._emit_cad = _Cadencia(cfg.display_fps)
+        self._emit_cad = _Cadencia(cfg.display_fps, folga=cfg.vivo_folga)
         # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
         # quando a câmera deixa de ser assistida.
         self._ultimo: tuple[np.ndarray, list[dict], float] | None = None

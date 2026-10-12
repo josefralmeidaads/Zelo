@@ -18,7 +18,7 @@ const H264 = args.includes("--h264");
 const CAMS = opc("cams", "2,4,8").split(",").map(Number);
 const PORTAS = opc("portas", "4900,4901,4902,4903").split(",").map(Number);
 const SEG = Number(opc("seg", "25"));
-const NOMES = { 4900: "sem limite", 4901: "4G bom 8 Mbps", 4902: "4G médio 3 Mbps", 4903: "4G ruim 1 Mbps" };
+const NOMES = { 4900: "sem limite", 4901: "4G bom 8 Mbps", 4902: "4G médio 3 Mbps", 4903: "4G ruim 1 Mbps", 4904: "5G 50 Mbps" };
 const pid = Number(opc("pid", "0")); // sem pid: não mede CPU
 const SAIDA = opc("saida", "");
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,7 +40,7 @@ async function uma(porta, n) {
   const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`);
   ws.binaryType = "arraybuffer";
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
-  const m = { atrasos: [], porCam: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [] };
+  const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [] };
   const ultimo = {};
   let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois;
   const confirma = () => {
@@ -71,6 +71,7 @@ async function uma(porta, n) {
     const ch = h.channel;
     m.bytes += e.data.byteLength;
     m.porCam[ch] = (m.porCam[ch] ?? 0) + 1;
+    (m.porSeg[ch] ??= {})[Math.floor(agora / 1000)] = (m.porSeg[ch]?.[Math.floor(agora / 1000)] ?? 0) + 1;
     m.tipos[h.type] = (m.tipos[h.type] ?? 0) + 1;
     if (h.key) m.chaves++;
     m.atrasos.push(agora - h.ts);
@@ -98,17 +99,34 @@ async function uma(porta, n) {
     }
     await dorme(1500);
   }
-  const b = await cpu();
+  // para de contar ANTES de medir a CPU: essa medida leva ~1 s e os quadros que chegavam nela
+  // entravam na conta sem entrar no tempo (inflava os quadros/s em ~3–8%)
   medindo = false;
-  ws.close();
   const seg = (Date.now() - t0) / 1000;
+  const b = await cpu();
+  ws.close();
   const fps = canais.map((c) => (m.porCam[c] ?? 0) / seg);
+  // Pior segundo e 5º percentil dos segundos inteiros de cada câmera (o 1º e o último, que
+  // são parciais, ficam de fora; segundo sem quadro nenhum conta como 0).
+  const s0 = Math.floor(t0 / 1000) + 1;
+  const s1 = Math.floor((t0 + seg * 1000) / 1000) - 1;
+  const porSegundo = canais.map((c) => {
+    const v = [];
+    for (let s = s0; s <= s1; s++) v.push(m.porSeg[c]?.[s] ?? 0);
+    return v.sort((a, b) => a - b);
+  });
   return {
     rotulo,
     rede: NOMES[porta] ?? porta,
     cameras: n,
     quadros_s_por_camera: +(fps.reduce((x, y) => x + y, 0) / n).toFixed(1),
     pior_camera_q_s: +Math.min(...fps).toFixed(1),
+    pior_segundo: Math.min(...porSegundo.map((v) => v[0] ?? 0)),
+    maior_segundo: Math.max(...porSegundo.map((v) => v[v.length - 1] ?? 0)),
+    segundo_p5: Math.min(...porSegundo.map((v) => v[Math.floor(v.length * 0.05)] ?? 0)),
+    segundos_abaixo_de_11: porSegundo.reduce((n, v) => n + v.filter((x) => x < 11).length, 0),
+    segundos_medidos: porSegundo.reduce((n, v) => n + v.length, 0),
+    q_s_por_camera: Object.fromEntries(canais.map((c, i) => [c, +fps[i].toFixed(1)])),
     atraso_ms_mediana: pct(m.atrasos, 0.5),
     atraso_ms_p95: pct(m.atrasos, 0.95),
     buracos_1s: m.buracos,

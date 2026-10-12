@@ -124,6 +124,40 @@ def test_largura_do_ao_vivo_so_na_camera_marcada():
         assert c._ultimo[0].shape[:2] == (360, 640)  # a foto de quando fecha fica inteira
 
 
+def test_cadencia_do_ao_vivo_recupera_atraso_sem_passar_do_teto():
+    # 15 quadros/s com a chegada que a câmera da chácara tem: a cada 2 s o quadro-chave
+    # atrasa 300 ms e os seguintes chegam juntos; no resto, o relógio balança ±20 ms.
+    import random
+
+    rnd = random.Random(7)
+    chegada, t = [], 0.0
+    for i in range(15 * 120):
+        t = i / 15 + rnd.uniform(-0.02, 0.02)
+        if i % 30 < 5:
+            t = max(t, (i - i % 30) / 15 + 0.30 + (i % 30) * 0.005)
+        chegada.append(t + 1000.0)
+
+    def por_segundo(hz: float, folga: float) -> list[int]:
+        cad = camera._Cadencia(hz, folga)
+        passou = [x for x in chegada if cad.pronto(x)]
+        return [sum(1 for x in passou if 1000 + s <= x < 1001 + s) for s in range(1, 119)]
+
+    antes, depois = por_segundo(12, 0.0), por_segundo(15, 2.0)
+    assert min(antes) < 11  # o que se via: caía para 9–10
+    assert min(depois) >= 11 and max(depois) <= 17
+    assert sum(depois) / len(depois) <= 15.0  # na média não passa do teto
+    # fonte mais rápida que o teto (a pilha de teste entrega 16,2/s): continua em 15
+    cad = camera._Cadencia(15, 2.0)
+    assert sum(cad.pronto(2000 + i / 16.2) for i in range(1620)) <= 15 * 100 + 3
+    # folga 0 (a detecção) continua exatamente como era: depois de parado passam 2 seguidos
+    c = camera._Cadencia(5)
+    assert c.pronto(10.0) and [c.pronto(13.0 + k * 0.001) for k in range(4)] == [True, True, False, False]
+    assert [c.pronto(x) for x in (13.2, 13.25, 13.4)] == [True, False, True]
+    # com folga 2, depois de parado saem no máximo 3 juntos (o da vez e os 2 da folga)
+    c = camera._Cadencia(12, 2.0)
+    assert c.pronto(100.0) and [c.pronto(103.0 + k * 0.001) for k in range(5)] == [True, True, True, False, False]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_") and callable(f):

@@ -21,8 +21,33 @@
   iguais no `.env`; `Config.subs`) e **ao vivo normal em 352×198** (`ZELO_VIVO_LARGURA_5`):
   16 KB e 0,57 ms por quadro contra 50 KB e 0,90 ms. O econômico repassa o H.264 de 640×360
   (~185 kbps, igual ao das Intelbras). Perde-se nitidez nas fotos de aviso dela.
-- [ ] Bateria controlada com 5 câmeras (gravações, A/B intercalado, 4G/5G) e abertura a frio:
-  não rodada. Precisão: nada mudou nesta rodada; falta gravação da chácara com gente e carro.
+- [x] **Mínimo de 11 quadros/s no ao vivo** (pedido: mínimo 11, máximo 15). A cadência
+  descartava o quadro seguinte a cada atraso; a câmera da chácara dava 9 em 8 de 31 segundos.
+  Agora teto 15 com folga de 2 quadros (`ZELO_DISPLAY_FPS=15`, `ZELO_VIVO_FOLGA=2`): produção
+  11,3–11,8 → 14,7–15,0 quadros/s no normal; pior segundo 8 → 10; econômico igual (15).
+- [x] **Bateria controlada** (5 câmeras, dia e noite, cabo/5G/4G bom/médio/ruim, normal e
+  econômico, antes × depois): seção 6 do relatório. Normal em cabo e 5G: 12,5 → 15,6 quadros/s
+  com menos banda (13,2 → 11,8 Mbps); econômico igual em todas as redes; CPU do detector
+  50,4% → 44,0% de um núcleo; avisos e alertas de zona iguais.
+- [ ] **Piorou, medido: atraso do ao vivo NORMAL em 4G bom** (8 Mbps): 274/483 → 380/736 ms
+  (mediana/p95), entregando mais quadros (5,9 → 7,2/s). Só para quem escolhe "Normal" no
+  celular em 4G. Fazer o controle de atraso do gateway (`fluxo.ts`) segurar o atraso também
+  com mais quadros oferecidos (ou limitar os quadros/s por painel quando ele está
+  descartando). Até lá: `ZELO_DISPLAY_FPS=12` desfaz metade.
+- [ ] **Apagões de 5–10 s do caminho do Tailscale** (3 em 20 min; 68 em 30 h no registro do
+  `monitor-rede.ps1`, desde antes da câmera nova): é o que ainda põe todas as câmeras a zero
+  por segundos. Teste a fazer com o usuário (mexe no Tailscale deste notebook, decisão dele):
+  forçar só relay por um dia e contar as quedas com `scripts/quedas.mjs`.
+- [ ] **`monitor-rede.ps1` neste notebook anuncia as rotas do DVR no Tailscale**
+  (`AnunciarCamerasTailscale=1`, `Cameras=10.0.0.30,10.0.0.31`): certo no PC ao lado do DVR,
+  errado aqui. Usuário: pôr `AnunciarCamerasTailscale=0` na configuração dele neste notebook
+  e tirar o anúncio (`tailscale set --advertise-routes=`).
+- [ ] Câmera da chácara lenta por minutos: acabou às 17h54 e não voltou. Descartado: resto de
+  conexão nossa (fechar direito ou matar à força não muda nada). Continua a pergunta do app
+  CareCam Pro. Vigiar com `scratchpad/describe_vigia.py` ou equivalente.
+- [ ] Precisão na câmera da chácara: 0 falsos com a cena vazia (dia e noite, dois modelos);
+  falta gravação com gente e carro (`gravacoes/chacara-sub.mkv`, `chacara-noite-sub.mkv` são
+  de cena vazia). Abertura a frio do ao vivo: não medida.
 - [ ] Usuário: apagar as duas rotas `/32` antigas da placa Wi-Fi deste notebook; ligar a "VPN
   sempre ativa" do Tailscale na TV box; reservar o IP da câmera no roteador da chácara; não
   deixar o painel aberto em aba de fundo do app do Claude (agora não derruba mais nada, mas

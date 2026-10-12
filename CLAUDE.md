@@ -293,7 +293,14 @@ uv run zelo-detector    # roda o detector standalone
   `node scripts/quedas.mjs`. **Busca de endereço** da câmera (`ZELO_BUSCA_<n>`, `busca.py`,
   botão "Procurar câmera"): pronta, desligada até a TV box anunciar a rede da chácara por
   4via6. Em aberto: a câmera da chácara alterna minutos bons e muito ruins de fora (túnel
-  limpo; ela mesma responde devagar). Rollback: `backup/2026-10-12-antes-otimiza-5`.
+  limpo; ela mesma responde devagar). **Ao vivo com mínimo de 11 quadros/s:** a cadência do
+  ao vivo tem folga (`camera._Cadencia`, "balde furado"; `ZELO_VIVO_FOLGA=2`) e o teto em uso
+  é 15 (`ZELO_DISPLAY_FPS=15`); a da detecção não mudou. Bateria de 5 câmeras:
+  `scratchpad g4/pilha5.mjs` + `scripts/medir4g.mjs` (agora com pior segundo) e perfil 5G no
+  `scripts/rede4g.mjs`. Piora conhecida: atraso do ao vivo NORMAL em 4G bom (+100 ms). O que
+  ainda zera as câmeras por segundos são os apagões do caminho do Tailscale (já existiam: ver
+  o registro do `monitor-rede.ps1` da Área de Trabalho, que também é quem anuncia as rotas do
+  DVR neste notebook). Rollback: `backup/2026-10-12-antes-otimiza-5`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

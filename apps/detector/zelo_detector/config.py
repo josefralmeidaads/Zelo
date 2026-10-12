@@ -203,6 +203,9 @@ class Config:
     # (a altura acompanha a proporção). Para câmera cujo stream menor é maior que o do DVR
     # (352 px). Não muda a detecção, a foto nem o ao vivo econômico (H.264 repassado).
     vivo_largura: dict[int, int]
+    # ZELO_VIVO_FOLGA (padrão 2): quadros de atraso que a cadência do ao vivo recupera
+    # (camera._Cadencia). 0 = como antes (quadro atrasado derruba o seguinte).
+    vivo_folga: float
     rtsp_port: int
     model: str
     model_noite: str  # vazio = mesmo modelo dia e noite. Ver dianoite.py
@@ -332,6 +335,7 @@ def load_config() -> Config:
         busca=busca,
         enderecos=_enderecos(busca),
         vivo_espera_s=max(0.0, _float("ZELO_VIVO_ESPERA_S", 8.0)),
+        vivo_folga=max(0.0, _float("ZELO_VIVO_FOLGA", 2.0)),
         vivo_largura={
             n: larg for n in cameras if (larg := _int(f"ZELO_VIVO_LARGURA_{n}", 0)) >= 160
         },

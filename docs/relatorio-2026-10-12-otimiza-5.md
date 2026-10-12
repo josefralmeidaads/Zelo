@@ -142,3 +142,146 @@ Painel: JavaScript inicial 91 KB (brotli), dentro do teto de 100 KB.
 Detector: 83 testes (4 novos em `test_vivo.py`, 6 em `test_busca.py`). Gateway 33, painel 10.
 Tipos do protocolo, gateway e painel conferidos. Vigia de quedas novo: `scripts/quedas.mjs`
 (liga-se ao gateway sem pedir vídeo e conta quedas por câmera).
+
+## 6. Segunda parte (12/10, noite): quadros por segundo, bateria completa e o que a rede faz
+
+### 6.1 Mínimo de 11 quadros/s no ao vivo
+
+Pedido do usuário: mínimo 11, máximo 15. A câmera da chácara caía para 9 mesmo com 15,5
+quadros chegando por segundo. Causa (medida gravando o instante de chegada de cada quadro,
+31 s, e simulando a regra): a cadência do ao vivo descartava o quadro seguinte toda vez que um
+chegava um pouco atrasado, e o quadro-chave dela (grande, pelo Wi-Fi e pelo túnel) atrasa até
+385 ms a cada 2 s.
+
+| Regra (simulada sobre a chegada real) | Câmera da chácara: média / pior segundo | Intelbras: média / pior segundo |
+|---|---|---|
+| Como era: teto 12, sem folga | 11,5 / 9 (8 de 31 segundos abaixo de 11) | 12,2 / 11 |
+| Teto 12, folga de 2 quadros | 12,0 / 10 | 12,4 / 12 |
+| **Teto 15, folga de 2 quadros (em uso)** | **14,7 / 12** | **15,4 / 14** |
+
+Mudança: `camera._Cadencia` ganhou folga (conta do "balde furado": na média nunca passa do
+teto; depois de um atraso saem no máximo 2 quadros juntos) e o teto subiu para 15
+(`ZELO_DISPLAY_FPS=15`, `ZELO_VIVO_FOLGA=2`; `0` = regra antiga). A detecção não usa folga e
+continua exatamente como era (teto de 5 por segundo).
+
+Na produção, 5 câmeras ao vivo, 60 s:
+
+| | Antes (teto 12, sem folga) | Depois (teto 15, folga 2) |
+|---|---|---|
+| Normal (JPEG), quadros/s por câmera | 11,3 a 11,8 | 14,7 a 15,0 |
+| Normal, pior segundo / segundos abaixo de 11 | 8 / 14 de 295 | 10 / 3 de 295 |
+| Normal, banda das 5 câmeras | 6,93 Mbps | 9,01 Mbps |
+| Econômico (H.264), quadros/s por câmera | 15,0 | 14,9 a 15,0 |
+| Econômico, pior segundo | 14 | 12 |
+
+Duas das cinco medidas do "depois" pegaram um apagão do caminho do Tailscale (todas as
+câmeras a zero por alguns segundos) e ficaram com 43–45 de 220 segundos abaixo de 11. Não
+entram na tabela, mas são o que ainda impede o "mínimo de 11 sempre": ver 6.4.
+
+### 6.2 Bateria controlada: 5 câmeras, dia e noite, 5 redes, dois modos
+
+Pilha de teste isolada (gravações do DVR de dia e de noite em laço; a câmera da chácara servida
+por uma câmera RTSP de mentira com a gravação dela; detectam 1, 2, 3 e 5; avisos e zonas
+ligados), com a produção rodando ao lado. "Antes" = teto 12 sem folga, fecha o ao vivo na hora,
+câmera da chácara em dois streams (2304×1296 + 640×360). "Depois" = teto 15 com folga, espera
+8 s, câmera da chácara em um stream de 640×360 e ao vivo normal em 352 px. 30 s por medida,
+antes e depois intercalados. Valores: antes → depois.
+
+**Ao vivo normal (JPEG)**
+
+| Rede | Quadros/s (dia) | Pior segundo (dia) | Mbps (dia) | Quadros/s (noite) | Pior segundo (noite) | Mbps (noite) |
+|---|---|---|---|---|---|---|
+| Cabo/Wi-Fi | 12,5 → 15,6 | 11 → 14 | 13,2 → 11,8 | 12,5 → 15,8 | 11 → 15 | 10,8 → 8,7 |
+| 5G (50 Mbps) | 12,4 → 15,5 | 11 → 15 | 13,2 → 11,7 | 12,4 → 15,6 | 12 → 14 | 10,6 → 8,7 |
+| 4G bom (8 Mbps) | 5,8 → 7,1 | 2 → 2 | 5,4 → 5,3 | 7,5 → 10,1 | 3 → 7 | 5,4 → 5,6 |
+| 4G médio (3 Mbps) | 2,6 → 2,5 | 0 → 0 | 1,9 → 1,9 | 3,6 → 3,7 | 0 → 0 | 1,9 → 1,9 |
+| 4G ruim (1 Mbps) | 0,6 → 0,7 | 0 → 0 | 0,5 → 0,5 | 1,1 → 1,2 | 0 → 0 | 0,5 → 0,6 |
+
+O ao vivo normal não cabe em 4G (precisa de 9–12 Mbps): é para cabo, Wi-Fi e 5G. No celular o
+padrão é o econômico.
+
+**Ao vivo econômico (H.264)**
+
+| Rede | Quadros/s (dia) | Pior segundo (dia) | Atraso mediano / p95 (dia) | Quadros/s (noite) | Pior segundo (noite) |
+|---|---|---|---|---|---|
+| Cabo/Wi-Fi | 15,6 → 15,6 | 15 → 15 | 1/2 → 1/2 ms | 15,9 → 15,6 | 15 → 15 |
+| 5G (50 Mbps) | 15,5 → 15,6 | 14 → 15 | 27/35 → 27/33 ms | 15,5 → 15,9 | 14 → 14 |
+| 4G bom (8 Mbps) | 15,7 → 15,5 | 15 → 14 | 49/57 → 47/56 ms | 15,6 → 15,6 | 14 → 14 |
+| 4G médio (3 Mbps, engasgos) | 15,6 → 15,6 | 12 → 9 | 84/272 → 83/284 ms | 15,7 → 15,7 | 12 → 9 |
+| 4G ruim (1 Mbps, engasgos) | 4,5 → 5,3 | 0 → 0 | 1.514/5.122 → 1.067/2.411 ms | 6,3 → 6,6 | 0 → 0 |
+
+O "12 → 9" do 4G médio parecia piora; o tira-teima (2 rodadas de 60 s de cada lado,
+intercaladas) mostrou que é o acaso dos engasgos da rede de mentira: segundos abaixo de 11 =
+17 e 8 de ~295 antes, 12 e 17 depois; pior segundo 8 e 6 antes, 8 e 5 depois. Igual.
+
+**CPU do detector** (média das 20 medidas de cada lado, produção rodando junto): 50,4% → 44,0%
+de um núcleo (normal 53,9 → 48,1; econômico 46,8 → 39,8). Gateway 3,0% → 3,2%. Medida única por
+célula, com variação grande entre células; o sentido é consistente, o tamanho não é exato.
+
+**Avisos na bateria** (mesmas gravações): de dia 107 → 110 avisos e 15 → 15 alertas de zona; de
+noite 44 → 48 e 5 → 5. Nada nas regras de detecção mudou.
+
+### 6.3 O que piorou, medido: atraso do ao vivo NORMAL em 4G bom
+
+| JPEG no 4G bom (8 Mbps) | Atraso mediano / p95 | Quadros/s |
+|---|---|---|
+| Antes (2 rodadas) | 256/435 e 292/531 ms | 5,9 |
+| Depois, teto 12 | 311/584 e 361/596 ms | 7,3 |
+| Depois, teto 13 | 346/749 e 404/695 ms | 7,1 |
+| Depois, teto 15 (em uso) | 409/725 e 352/746 ms | 7,2 |
+
+Com o link menor que o vídeo (8 Mbps para 9–12), a configuração nova entrega mais quadros
+(5,9 → 7,2) mas com ~100 ms a mais de atraso mediano e ~250 ms a mais no p95. Parte vem do
+teto (12 → 15), parte de a câmera da chácara ter passado a caber (quadros menores). Só afeta
+quem escolhe "Normal" num celular em 4G; no econômico (o padrão do celular) o atraso é 47/56 ms
+e não mudou. Fica desligável (`ZELO_DISPLAY_FPS=12`) e anotado no TODO: o controle de atraso do
+gateway deveria segurar o atraso também com mais quadros oferecidos.
+
+### 6.4 Apagões do caminho do Tailscale: já existiam
+
+Um monitor de rede que roda neste notebook desde 11/10 (`monitor-rede.ps1`, na Área de
+Trabalho) anota quando o DVR para de responder: 68 vezes em ~30 horas, de dia e de noite,
+antes da câmera nova. Meu vigia, mais fino, viu 3 apagões em 20 min (18h00, 18h02, 18h04), de
+5 a 10 s cada; em alguns somem os dois lados ao mesmo tempo (escritório e chácara), em outros
+só o escritório. A internet deste notebook não cai junto (220 pings de 220). O monitor não é
+a causa: o registro dele não mostra nenhum reparo de rede hoje.
+
+O mesmo monitor explica por que este notebook anuncia `10.0.0.30/32` e `10.0.0.31/32` no
+Tailscale (`AnunciarCamerasTailscale=1`): foi feito para o PC que fica ao lado do DVR. Neste
+notebook essas rotas não podem ser aprovadas (derrubam as Intelbras).
+
+### 6.5 Câmera da chácara lenta por minutos: o que foi testado
+
+O período ruim acabou sozinho às 17h54m25s (a resposta dela caiu de ~950 ms para ~160 ms) e
+não voltou até as 19h15. Testado com ela boa:
+
+- conexão de vídeo que fecha direito: nada muda (11,8 quadros/s, resposta em ~130 ms);
+- conexão de vídeo morta de repente (processo encerrado à força): nada muda (11,9 quadros/s).
+
+Então não é "resto" de conexão nossa. Continua em aberto; a suspeita que sobra é o uso pelo
+app CareCam Pro ou a própria câmera. À noite ela fica em cores (luz branca) e o vídeo é bom.
+
+Falsos positivos nela: 0 eventos nos dois modelos, com a cena vazia, de dia (13 s) e de noite
+(70 s). Não há gravação com gente ou carro, então acerto de detecção nela não foi medido.
+
+### 6.6 Pesquisa
+
+- Tailscale tenta direto, depois "peer relay" (se houver), depois o relay DERP; com NAT que
+  muda de porta por destino o caminho direto abre e cai. Peer relay precisa de um nó com porta
+  UDP alcançável, o que nenhuma das três redes tem ([peer relays](https://tailscale.com/blog/peer-relays-international-networks),
+  [firewalls](https://tailscale.com/docs/integrations/firewalls),
+  [pedido em aberto sobre CGNAT](https://github.com/tailscale/tailscale/issues/18658)).
+- Servidor RTSP com cliente TCP lento pode travar os outros clientes (documentado no
+  GStreamer; no LIVE555, que é o da câmera, não achei relato igual)
+  ([GStreamer #122](https://gitlab.freedesktop.org/gstreamer/gst-rtsp-server/-/issues/122)).
+- No Android, o Tailscale cai por economia de bateria; a saída relatada é a "VPN sempre
+  ativa" ([fórum do Tailscale](https://forum.tailscale.com/t/android-constantly-stopping/4689)).
+  A versão 1.104 traz ganho de desempenho para roteador de sub-rede
+  ([blog](https://tailscale.com/blog/making-tailscale-faster)).
+
+### 6.7 Testes
+
+Detector 84 testes (1 novo da cadência), gateway 33, painel 10. Novos scripts:
+`scripts/quedas.mjs` (quedas por câmera sem abrir vídeo); `scripts/medir4g.mjs` agora mostra
+o pior segundo, o 5º percentil e os segundos abaixo de 11 por câmera, e parou de inflar os
+quadros/s em 3–8%; `scripts/rede4g.mjs` ganhou o perfil 5G (porta 4904).

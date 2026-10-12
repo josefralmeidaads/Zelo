@@ -11,6 +11,7 @@ const PERFIS = {
   4901: { nome: "4G bom (8 Mbps, 40 ms)", kbps: 8000, ms: 40, cadaS: 0, paraMs: 0 },
   4902: { nome: "4G médio (3 Mbps, 70 ms, engasgos)", kbps: 3000, ms: 70, cadaS: 6, paraMs: 400 },
   4903: { nome: "4G ruim (1 Mbps, 120 ms, engasgos)", kbps: 1000, ms: 120, cadaS: 4, paraMs: 800 },
+  4904: { nome: "5G (50 Mbps, 20 ms)", kbps: 50000, ms: 20, cadaS: 0, paraMs: 0 },
 };
 // Fila do "caminho" (proxy do tailscale + buffers do sistema): o que já saiu do gateway e
 // ainda não chegou ao celular. De propósito grande, como na vida real: é onde o atraso se
