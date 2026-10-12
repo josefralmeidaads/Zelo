@@ -113,6 +113,90 @@ test("H.264: começa em quadro-chave e, se um pacote não couber, só volta no p
   assert.equal(video(f, 1, false, t + 96), true);
 });
 
+/**
+ * Várias câmeras em H.264 (15 q/s, quadro-chave de 30 KB a cada 2 s, defasadas) por um enlace
+ * de `kbps`. Devolve, por câmera, quadros entregues por segundo e o maior intervalo sem imagem.
+ */
+function rodaCameras(f: Fluxo, o: { cams: number; kbps: number; ms: number; seg: number }) {
+  const canais = Array.from({ length: o.cams }, (_, i) => i + 1);
+  f.assiste(canais, true, true);
+  let livreEm = 0;
+  const entregas: { em: number; n: number; enviado: number; ch: number }[] = [];
+  const acks: { em: number; n: number }[] = [];
+  const atrasos: number[] = [];
+  const porCam = new Map<number, { n: number; ultimo: number; buraco: number }>(canais.map((c) => [c, { n: 0, ultimo: 5000, buraco: 0 }]));
+  let env = 0;
+  let recebidos = 0;
+  let ultAck = -1e9;
+  for (let t = 0; t < o.seg * 1000; t++) {
+    while (acks.length && acks[0]!.em <= t) f.recebeu(acks.shift()!.n, t);
+    while (entregas.length && entregas[0]!.em <= t) {
+      const e = entregas.shift()!;
+      recebidos = e.n;
+      if (t > 5000) {
+        atrasos.push(t - e.enviado);
+        const c = porCam.get(e.ch)!;
+        c.n++;
+        c.buraco = Math.max(c.buraco, t - c.ultimo);
+        c.ultimo = t;
+      }
+    }
+    if (recebidos > (acks.at(-1)?.n ?? 0) && (recebidos <= 16 || t - ultAck >= 100)) {
+      ultAck = t;
+      acks.push({ em: t + o.ms, n: recebidos });
+    }
+    for (const ch of canais) {
+      const fase = Math.round(((ch - 1) * 2000) / o.cams);
+      const rel = t - fase;
+      if (rel < 0 || rel % 67 !== 0) continue;
+      const chave = (rel / 67) % 30 === 0;
+      const bytes = chave ? 30 * KB : 1.3 * KB;
+      if (f.passa(ch, true, chave, bytes, false, t)) {
+        env++;
+        livreEm = Math.max(livreEm, t) + (bytes * 8) / o.kbps;
+        entregas.push({ em: livreEm + o.ms, n: env, enviado: t, ch });
+      }
+    }
+  }
+  atrasos.sort((a, b) => a - b);
+  const seg = o.seg - 5;
+  return {
+    qps: canais.map((c) => +(porCam.get(c)!.n / seg).toFixed(1)),
+    piorBuraco: Math.max(...canais.map((c) => Math.max(porCam.get(c)!.buraco, o.seg * 1000 - porCam.get(c)!.ultimo))),
+    mediana: atrasos[atrasos.length >> 1] ?? 0,
+    p95: atrasos[Math.floor(atrasos.length * 0.95)] ?? 0,
+  };
+}
+
+test("H.264, rede que leva todas: 8 câmeras em 3 Mbps correm por inteiro", () => {
+  const r = rodaCameras(new Fluxo(), { cams: 8, kbps: 3000, ms: 70, seg: 40 });
+  console.log(`  8 câmeras em 3 Mbps: ${r.qps.join(" ")} q/s; atraso ${r.mediana}/${r.p95} ms; maior intervalo sem imagem ${r.piorBuraco} ms`);
+  assert.ok(Math.min(...r.qps) >= 14, `todas em vídeo corrido (${r.qps})`);
+  assert.ok(r.p95 <= 600);
+});
+
+test("H.264, rede fraca: em 1 Mbps nenhuma câmera fica sem imagem (4 e 8 câmeras)", () => {
+  for (const cams of [4, 8]) {
+    const r = rodaCameras(new Fluxo(), { cams, kbps: 1000, ms: 120, seg: 90 });
+    console.log(`  ${cams} câmeras em 1 Mbps: ${r.qps.join(" ")} q/s; atraso ${r.mediana}/${r.p95} ms; maior intervalo sem imagem ${r.piorBuraco} ms`);
+    assert.ok(Math.min(...r.qps) >= 1, `${cams} câmeras: todas se atualizam (${r.qps})`);
+    assert.ok(Math.min(...r.qps) >= Math.max(...r.qps) * 0.6, `${cams} câmeras: nenhuma fica para trás (${r.qps})`);
+    assert.ok(r.piorBuraco <= 9000, `${cams} câmeras: maior intervalo sem imagem ${r.piorBuraco} ms`);
+    assert.ok(r.p95 <= 3500, `${cams} câmeras: atraso p95 ${r.p95} ms`);
+  }
+});
+
+test("quadro-chave avulso (para quem entra) conta como vídeo em voo e não libera os pacotes comuns", () => {
+  const f = new Fluxo();
+  assert.deepEqual(f.assiste([1, 2], true, true), [1, 2], "as duas acabaram de entrar");
+  assert.equal(f.avulso(30 * KB, false, 0), true);
+  assert.equal(video(f, 1, false, 10), false, "depois do avulso, ainda espera o quadro-chave ao vivo");
+  assert.equal(video(f, 1, true, 20), true);
+  assert.equal(video(f, 1, false, 90), true);
+  assert.deepEqual(f.assiste([1, 2, 3], true, true), [3], "só a 3 entrou agora");
+  assert.equal(f.avulso(30 * KB, true, 100), false, "fila do Node cheia: não manda");
+});
+
 test("H.264: trocar as câmeras assistidas não interrompe as que já estavam passando", () => {
   const f = new Fluxo();
   f.assiste([1, 2], true);

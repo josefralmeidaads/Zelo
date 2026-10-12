@@ -36,6 +36,12 @@
  * descartado só volta no próximo quadro-chave (o DVR manda um a cada 2 s). Por isso o alvo
  * dele é maior — e o vídeo, 10 vezes menor.
  *
+ * Testado e tirado (11/10): "divisão justa" em rede que não leva todas as câmeras — a que
+ * perde a vez ficava só com quadros-chave até haver folga. Na simulação com engasgos rendeu
+ * menos quadros que esta regra simples em todos os casos (4 câmeras em 1 Mbps: 9,4 → 4,0
+ * q/s) sem diminuir o maior intervalo sem imagem; as câmeras já se revezam sozinhas, porque
+ * os quadros-chave de cada uma caem em instantes diferentes.
+ *
  * Painel antigo (não diz `confirma` no pedido nem manda `recebi`): vale só a regra do
  * `bufferedAmount`, como antes.
  */
@@ -66,6 +72,7 @@ const BASE_MAX_MS = 1_500;
 export class Fluxo {
   /** Este painel recebe o H.264 do DVR (true) ou JPEG (false). */
   h264 = false;
+
   #env = 0; // quadros mandados
   #rec: number | null = null; // quadros confirmados (null = painel que não confirma)
   #bytesEnv = 0;
@@ -89,7 +96,7 @@ export class Fluxo {
   descartados = 0;
 
   /** O painel passou a ver estas câmeras, neste formato. H.264 começa em quadro-chave. */
-  assiste(canais: Iterable<number>, h264: boolean, confirma = false): void {
+  assiste(canais: Iterable<number>, h264: boolean, confirma = false): number[] {
     if (confirma && this.#rec === null) this.#rec = 0; // painel que confirma: vale desde já
     const mudou = h264 !== this.h264;
     if (mudou || this.#env === 0) this.#janela = h264 ? INICIAL_H264 : INICIAL;
@@ -98,9 +105,23 @@ export class Fluxo {
     // Câmera que este painel já estava recebendo segue de onde está; só a que entrou agora
     // (ou todas, se o formato mudou) espera o próximo quadro-chave.
     for (const ch of this.#esperaChave) if (!novo.has(ch)) this.#esperaChave.delete(ch);
-    if (h264) for (const ch of novo) if (mudou || !this.#vendo.has(ch)) this.#esperaChave.add(ch);
-    if (!h264) this.#esperaChave.clear();
+    const entraram: number[] = [];
+    for (const ch of novo) if (mudou || !this.#vendo.has(ch)) entraram.push(ch);
+    if (h264) for (const ch of entraram) this.#esperaChave.add(ch);
+    else this.#esperaChave.clear();
     this.#vendo = novo;
+    return entraram;
+  }
+
+  /**
+   * Quadro-chave guardado, mandado a quem acabou de entrar para já ter imagem. Conta como
+   * vídeo em voo, mas a câmera continua esperando o próximo quadro-chave ao vivo (os pacotes
+   * entre um e outro não foram mandados).
+   */
+  avulso(bytes: number, filaCheia: boolean, agora: number): boolean {
+    if (filaCheia || this.cheio(bytes, agora)) return false;
+    this.#conta(bytes, agora);
+    return true;
   }
 
   /** `recebi` do painel: quantos quadros ele já recebeu nesta conexão. */
@@ -192,12 +213,17 @@ export class Fluxo {
         if (!chave || lento) return this.#fora();
         this.#esperaChave.delete(canal);
       } else if (lento) {
-        this.#esperaChave.add(canal); // perdeu um do meio: só volta no próximo quadro-chave
+        this.#esperaChave.add(canal); // perdeu um do meio: volta no próximo quadro-chave
         return this.#fora();
       }
     } else if (lento) {
       return this.#fora();
     }
+    this.#conta(bytes, agora);
+    return true;
+  }
+
+  #conta(bytes: number, agora: number): void {
     this.#env++;
     this.#bytesEnv += bytes;
     const emVoo = this.#bytesEnv - this.#bytesRec;
@@ -206,7 +232,6 @@ export class Fluxo {
     this.#quando[i] = agora;
     this.#acum[i] = this.#bytesEnv;
     this.#ultimoEnvio = agora;
-    return true;
   }
 
   #fora(): false {

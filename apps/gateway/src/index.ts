@@ -535,17 +535,27 @@ function atualizaAssistir(forcar = false): void {
   }
   const lista = [...jpeg].sort((x, y) => x - y);
   const economico = [...h264].sort((x, y) => x - y);
+  for (const ch of ultimaChave.keys()) if (!h264.has(ch)) ultimaChave.delete(ch);
   const chave = `${lista.join(",")}|${economico.join(",")}`;
   if (!forcar && chave === assistindoEnviado) return;
   assistindoEnviado = chave;
   detector.send({ type: "assistir", channels: lista, h264: economico });
 }
 
+// Último quadro-chave H.264 de cada câmera (10–32 KB). Quem entra no ao vivo econômico o
+// recebe na hora e já tem imagem, em vez de esperar até 2 s pelo próximo; o vídeo corrido
+// começa no quadro-chave seguinte. Só existe enquanto alguém assiste aquela câmera em H.264.
+// ZELO_CHAVE_GUARDADA=0 desliga (quem entra espera o próximo quadro-chave, como antes).
+const CHAVE_GUARDADA = process.env.ZELO_CHAVE_GUARDADA !== "0";
+const CHAVE_VALE_MS = 2_500;
+const ultimaChave = new Map<number, { bin: Buffer; em: number }>();
+
 // Quadro ao vivo: já chega do detector no formato binário do painel; só repassa, a quem
 // está vendo esta câmera, no formato que o painel pediu, e só se ele não está atrasado.
 detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
   const video = cab.type === "video";
   const agora = performance.now();
+  if (video && cab.key && CHAVE_GUARDADA) ultimaChave.set(cab.channel, { bin, em: agora });
   for (const [ws, vendo] of clients) {
     if (!vendo.has(cab.channel) || ws.readyState !== ws.OPEN) continue;
     const f = fluxos.get(ws);
@@ -597,7 +607,10 @@ detector.on("message", (msg: ServerMsg) => {
   } else {
     data = JSON.stringify(msg);
   }
-  for (const ws of clients.keys()) envia(ws, data, false);
+  for (const ws of clients.keys()) {
+    envia(ws, data, false);
+    if (msg.type === "snapshot") fotoMandada.get(ws)?.add(msg.channel);
+  }
 });
 
 // O detector sobe com o padrão; reaplica o estado salvo e o que está sendo visto.
@@ -625,6 +638,19 @@ if (process.env.ZELO_FLUXO_LOG === "1") {
       if (f && vendo.size) logHora(`[fluxo] ${quem.get(ws) ?? "?"} ${vendo.size} câm · ${f.resumo()} · fila do Node ${Math.round(ws.bufferedAmount / 1000)}KB`);
     }
   }, 2000).unref();
+}
+
+// Fotos já mandadas a cada painel. `todas`: inclusive as das câmeras que ele vê ao vivo.
+const fotoMandada = new WeakMap<WebSocket, Set<number>>();
+function mandaFotos(ws: WebSocket, todas: boolean): void {
+  const ja = fotoMandada.get(ws);
+  if (!ja || ws.readyState !== ws.OPEN) return;
+  const vendo = clients.get(ws);
+  for (const [ch, foto] of fotos) {
+    if (ja.has(ch) || (!todas && vendo?.has(ch))) continue;
+    ja.add(ch);
+    ws.send(foto);
+  }
 }
 
 // Pulso: painel que sumiu sem fechar a conexão (celular sem bateria, rede que caiu) sai em
@@ -665,7 +691,12 @@ wss.on("connection", (ws, req) => {
   quem.set(ws, aparelho(req.headers["user-agent"]));
   ws.on("pong", () => semResposta.set(ws, 0));
   ws.send(JSON.stringify(hello()));
-  for (const foto of fotos.values()) ws.send(foto);
+  // As fotos (~21 KB por câmera) esperam o primeiro "assistir", que o painel manda ao
+  // conectar: quem abre direto no ao vivo (toque na notificação, reconexão no meio do vídeo)
+  // não precisa das fotos das câmeras que vai ver, e em rede móvel elas chegavam na frente
+  // do vídeo. Painel que não mandar nada em 1 s recebe todas, como antes.
+  fotoMandada.set(ws, new Set());
+  setTimeout(() => mandaFotos(ws, true), 1000).unref();
   if (alarme) ws.send(JSON.stringify({ type: "alarme", ...alarme.estado }));
   if (agenda) ws.send(JSON.stringify(agenda.msg()));
   ws.send(JSON.stringify(msgAvisos()));
@@ -805,7 +836,18 @@ wss.on("connection", (ws, req) => {
       case "assistir": {
         const vendo = new Set(msg.channels.filter((c) => Number.isInteger(c) && c >= 1 && c <= config.channels));
         clients.set(ws, vendo);
-        fluxos.get(ws)?.assiste(vendo, h264Disponivel && msg.h264 === true, msg.confirma === true);
+        mandaFotos(ws, false); // as das câmeras que ele não está vendo (e as que deixou de ver)
+        const f = fluxos.get(ws);
+        const entraram = f?.assiste(vendo, h264Disponivel && msg.h264 === true, msg.confirma === true) ?? [];
+        if (f?.h264) {
+          const agora = performance.now();
+          for (const ch of entraram) {
+            const k = ultimaChave.get(ch);
+            if (k && agora - k.em <= CHAVE_VALE_MS && f.avulso(k.bin.length, ws.bufferedAmount > MAX_BUFFERED, agora)) {
+              ws.send(k.bin);
+            }
+          }
+        }
         atualizaAssistir();
         break;
       }

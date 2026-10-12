@@ -25,6 +25,10 @@ export interface CabecalhoQuadro {
   key?: boolean;
 }
 
+// Sem nenhum byte do detector por este tempo, ele é dado como travado. O sinal de vida vem
+// a cada 5 s; 75 s cobre a carga do modelo na partida (o sinal só começa depois dela).
+const SILENCIO_MS = 75_000;
+
 export class Detector extends EventEmitter {
   private proc: ChildProcess | null = null;
   private stopped = false;
@@ -33,6 +37,12 @@ export class Detector extends EventEmitter {
   // sobe (DLL bloqueada, .env errado) não vira um loop de Python a cada 2 s.
   private espera = 2000;
   private subiuEm = 0;
+  // Cão de guarda de fora: o detector manda um sinal de vida a cada 5 s. Em 11/10 ele ficou
+  // parado 16 min com o processo vivo e nada o religou. Calado por SILENCIO_MS = travado:
+  // mata o processo, e o "exit" abaixo o sobe de novo.
+  private ouvidoEm = 0;
+  private calado = 0; // conferências seguidas em silêncio (2 = travado; 1 pode ser o PC acordando)
+  private vigia: NodeJS.Timeout | undefined;
 
   start(): void {
     this.stopped = false;
@@ -62,7 +72,23 @@ export class Detector extends EventEmitter {
     // binário do painel (só o cabeçalho pequeno é lido, para saber o canal; o JPEG passa
     // direto). Registro de tipo desconhecido = fluxo dessincronizado: descarta o buffer.
     this.buf = Buffer.alloc(0);
+    this.ouvidoEm = Date.now();
+    clearInterval(this.vigia);
+    this.vigia = setInterval(() => {
+      if (this.proc !== proc) return;
+      if (Date.now() - this.ouvidoEm < SILENCIO_MS) {
+        this.calado = 0;
+        return;
+      }
+      if (++this.calado < 2) return;
+      this.calado = 0;
+      console.error(`[detector] calado há ${Math.round((Date.now() - this.ouvidoEm) / 1000)} s: encerrando para religar`);
+      this.ouvidoEm = Date.now();
+      proc.kill();
+    }, 15_000);
+    this.vigia.unref();
     proc.stdout?.on("data", (chunk: Buffer) => {
+      this.ouvidoEm = Date.now();
       this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
       while (this.buf.length >= 5) {
         const tipo = this.buf[0];
@@ -76,7 +102,8 @@ export class Detector extends EventEmitter {
           this.emit("quadro", JSON.parse(dados.toString("utf8", 4, 4 + cab)) as CabecalhoQuadro, dados);
         } else if (tipo === 0x4a /* J */) {
           try {
-            this.emit("message", JSON.parse(dados.toString("utf8")));
+            const msg = JSON.parse(dados.toString("utf8")) as { type?: string };
+            if (msg.type !== "vivo") this.emit("message", msg); // sinal de vida: só para o cão de guarda
           } catch {
             /* JSON torto: ignora */
           }
@@ -108,6 +135,7 @@ export class Detector extends EventEmitter {
 
   stop(): void {
     this.stopped = true;
+    clearInterval(this.vigia);
     this.proc?.kill();
     this.proc = null;
   }
