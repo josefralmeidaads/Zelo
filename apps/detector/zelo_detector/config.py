@@ -107,6 +107,12 @@ class Config:
     # entre as detecções e a inferência sai na hora; e quem acabou de aparecer é confirmado
     # na inferência seguinte logo depois, sem esperar o ritmo de 5/s. Ver camera.py.
     rapido: bool
+    # ZELO_ZONA_CEDO (padrão 1): quem já vinha sendo seguido alerta na 1ª inferência com os pés
+    # na zona, e com os pés junto da borda a inferência seguinte vem em 66 ms. 0 = como antes
+    # (2 inferências dentro). ZELO_FOTO_PERTO (padrão 3): fotos de perto por visita de pessoa
+    # (trocam a foto do aviso enquanto ela se aproxima, sem push a mais); 0 = desligado.
+    zona_cedo: bool
+    foto_perto: int
     # ZELO_RTSP_SONDA_MS (padrão 200): quanto o FFmpeg "sonda" o stream antes de entregá-lo.
     # O padrão dele (até 5 s) fazia o ao vivo levar 3,1–3,7 s para abrir; com 200 ms abre em
     # 0,7–0,9 s e o 1º quadro sai em 1,2–1,35 s (medido no MHDX em 11/10).
@@ -196,6 +202,8 @@ def load_config() -> Config:
         farol=_int("ZELO_FAROL", 0) == 1,
         histerese=_int("ZELO_HISTERESE", 1) == 1,
         rapido=_int("ZELO_RAPIDO", 1) == 1,
+        zona_cedo=_int("ZELO_ZONA_CEDO", 1) == 1,
+        foto_perto=max(0, _int("ZELO_FOTO_PERTO", 3)),
         rtsp_sonda_ms=max(0, _int("ZELO_RTSP_SONDA_MS", 200)),
         ignorar=_caixas_ignoradas(channels),
         zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},

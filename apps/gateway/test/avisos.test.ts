@@ -122,6 +122,37 @@ test("perfil: saída silenciosa, com som ou nenhuma", async () => {
   assert.deepEqual(saidas.map((p) => p.titulo), ["Pessoa em Canal 1", "Pessoa saiu de Canal 1"]);
 });
 
+test("foto de perto: troca o arquivo da foto do aviso, sem push a mais", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync, readFileSync, existsSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "zelo-ev-"));
+  const enviados: Record<string, unknown>[] = [];
+  const push = { aparelhos: 1, envia: async (p: Record<string, unknown>) => void enviados.push(p) };
+  let armado = true;
+  const av = new Avisos(push as never, dir, (ch) => `Canal ${ch}`, async () => armado, () => false, () => {});
+  const foto = (b: number) => Buffer.from([0xff, 0xd8, b, 0xff, 0xd9]).toString("base64");
+  const visita = (n: number, fase: "entrou" | "perto" | "saiu", b: number) => ({
+    type: "visita" as const, channel: 1, grupo: "pessoas" as const, fase,
+    visita: `1-p-179166000000${n}`, ts: 1791660000000 + n, contagem: { PESSOA: 1 }, jpeg: foto(b), duracaoS: 9,
+  });
+  const arquivo = (n: number) => join(dir, `1-p-179166000000${n}.jpg`);
+  await av.recebe(visita(1, "entrou", 1));
+  await av.recebe(visita(1, "perto", 2));
+  assert.equal(enviados.length, 1); // só o aviso da entrada
+  assert.equal(readFileSync(arquivo(1))[2], 2); // a foto guardada já é a de perto
+  await av.recebe(visita(1, "saiu", 3));
+  assert.equal(enviados.length, 2); // a saída troca a notificação como sempre
+  assert.match(String(enviados[1].corpo), /ficou 9 s/);
+  // visita que não avisou (alarme desarmado): a foto de perto não guarda nada
+  armado = false;
+  await av.recebe(visita(2, "entrou", 1));
+  await av.recebe(visita(2, "perto", 2));
+  assert.equal(enviados.length, 2);
+  assert.ok(!existsSync(arquivo(2)));
+});
+
 test("alarme: avisa só na mudança entre armado e desarmado", async () => {
   const { Avisos } = await import("../src/avisos.ts");
   const { mkdtempSync } = await import("node:fs");

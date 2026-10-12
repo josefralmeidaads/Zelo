@@ -32,8 +32,9 @@ def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0, ligado_ha=2.0, interva
     return evs
 
 
-def fases(evs):
-    return [e.get("fase") or e.get("zona") for e in evs]
+def fases(evs, perto=False):
+    """Fases dos eventos. As fotos "de perto" (não viram notificação) ficam de fora, salvo pedido."""
+    return [e.get("fase") or e.get("zona") for e in evs if perto or e.get("fase") != "perto"]
 
 
 def andando(base, extra=(), passo=0.02):
@@ -127,7 +128,19 @@ def test_saida_traz_a_melhor_foto_da_visita():
     # chega pequeno (longe) e cresce: o aviso sai na hora; a saída traz a foto maior
     cresce = lambda k: [P | {"w": 0.03 + 0.01 * min(k, 10), "h": 0.1 + 0.03 * min(k, 10)}]  # noqa: E731
     evs = roda([(cresce, 5), ([], 30)])
-    assert fases(evs) == ["entrou", "saiu"] and evs[1]["jpeg"]
+    assert fases(evs) == ["entrou", "saiu"] and evs[-1]["jpeg"]
+
+
+def test_foto_melhora_enquanto_a_pessoa_se_aproxima_sem_aviso_novo():
+    # chega pequeno e cresce 10x em área: fotos "de perto" saem no caminho (o gateway só troca
+    # o arquivo da foto), no máximo 3, cada uma com a pessoa bem maior que na anterior
+    cresce = lambda k: [P | {"w": 0.03 + 0.01 * min(k, 10), "h": 0.1 + 0.03 * min(k, 10)}]  # noqa: E731
+    evs = roda([(cresce, 5), ([], 30)])
+    perto = [e for e in evs if e.get("fase") == "perto"]
+    assert 1 <= len(perto) <= 3 and all(e["jpeg"] and e["visita"] == evs[0]["visita"] for e in perto)
+    assert fases(evs, perto=True)[0] == "entrou" and fases(evs, perto=True)[-1] == "saiu"
+    # parado do mesmo tamanho: nenhuma foto a mais
+    assert not [e for e in roda([([P], 20), ([], 30)]) if e.get("fase") == "perto"]
 
 
 def test_teto():
@@ -304,19 +317,152 @@ def test_intervalo_nao_atrasa_a_zona():
 
 
 def test_pendente_so_quando_falta_uma_inferencia_para_o_alerta_de_zona():
+    # quem APARECE já com os pés na zona precisa da 2ª inferência (protege do quadro falso)
     a = AvisosCamera(1)
-    a.define({"pessoas"}, {"invasao": ZONA}, 998.0)
-    a.atualiza([P], 1000.2, IMG)  # pessoa nova fora da zona: aviso comum não adianta nada
-    assert not a.pendente(1000.2)
-    a.atualiza([P_ZONA | {"x": 0.12}], 1000.4, IMG)  # pés na zona pela 1ª vez
-    assert a.pendente(1000.4)
-    evs = a.atualiza([P_ZONA | {"x": 0.12}], 1000.466, IMG)  # a confirmação adiantada
-    assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
-    assert not a.pendente(1000.466)  # já alertou: nada pendente
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    assert a.atualiza([P_ZONA | {"conf": 0.4}], 1000.2, IMG) == [{"type": "aquece", "channel": 1}]
+    assert a.pendente(1000.2) and a.apressa(1000.2)
+    evs = a.atualiza([P_ZONA | {"conf": 0.4}], 1000.266, IMG)  # a confirmação adiantada
+    assert [e["type"] for e in evs] == ["zona"]
+    assert not a.pendente(1000.266)  # já alertou: nada pendente
     sem_zona = AvisosCamera(1)
     sem_zona.define({"pessoas"}, {}, 998.0)
     sem_zona.atualiza([P_ZONA], 1000.2, IMG)
     assert not sem_zona.pendente(1000.2)
+
+
+def test_zona_quem_vinha_andando_alerta_no_primeiro_quadro_com_os_pes_dentro():
+    # anda da direita para a esquerda; a zona começa em x = 0,35 (pés = x + 0,05)
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    t, alertou_em, x_alerta = 1000.0, None, None
+    for k in range(20):
+        t += 0.2
+        x = 0.49 - 0.03 * k  # o 1º quadro dentro fica a 0,02 da linha (fora da folga)
+        evs = a.atualiza([P | {"x": x}], t, IMG)
+        if any(e["type"] == "zona" for e in evs):
+            alertou_em, x_alerta = k, x
+            break
+    assert alertou_em is not None
+    assert x_alerta + 0.05 <= 0.35, "só alerta com os pés dentro"
+    assert x_alerta + 0.05 + 0.03 > 0.35, "e no primeiro quadro em que estão dentro (sem esperar o segundo)"
+
+
+def test_zona_perto_da_borda_pede_ritmo_rapido_e_pes_longe_nao():
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)  # pés em (0,45; 0,70): a 0,10 da borda
+    assert not a.apressa(1000.2)
+    a.atualiza([P | {"x": 0.34}], 1000.4, IMG)  # pés em 0,39: a 0,04 da borda, ainda fora
+    assert a.apressa(1000.4)
+    evs = a.atualiza([P | {"x": 0.27}], 1000.466, IMG)  # cruzou (0,03 para dentro): alerta já
+    assert [e["type"] for e in evs] == ["zona"]
+    assert not a.apressa(1000.466)  # já alertou nesta zona: acabou a pressa
+
+
+def test_zona_rente_a_borda_espera_a_segunda_inferencia():
+    # a zona vai até x = 0,35; pés = x + 0,05
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)
+    evs = a.atualiza([P | {"x": 0.295}], 1000.4, IMG)  # pés em 0,345: dentro, a 0,005 da linha
+    assert not [e for e in evs if e["type"] == "zona"]
+    assert a.pendente(1000.4) and a.confirmar(1000.4)  # a 2ª inferência vem em 66 ms
+    evs = a.atualiza([P | {"x": 0.31}], 1000.466, IMG)  # o tremor devolveu os pés para fora
+    assert not [e for e in evs if e["type"] == "zona"]
+    b = AvisosCamera(1)
+    b.define(set(), {"invasao": ZONA}, 998.0)
+    b.atualiza([P], 1000.2, IMG)
+    b.atualiza([P | {"x": 0.295}], 1000.4, IMG)
+    evs = b.atualiza([P | {"x": 0.29}], 1000.466, IMG)  # continuou dentro: alerta
+    assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
+
+
+def test_primeira_vista_dentro_da_zona_pede_a_inferencia_de_confirmacao_mesmo_ja_alertada():
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)
+    evs = a.atualiza([P | {"x": 0.2}], 1000.4, IMG)  # entrou fundo: alerta na hora
+    assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
+    assert a.confirmar(1000.4) and not a.pendente(1000.4)
+    a.atualiza([P | {"x": 0.19}], 1000.466, IMG)
+    assert not a.confirmar(1000.466)  # só uma vez por entrada
+
+
+def test_zona_ate_a_borda_de_baixo_pega_quem_tem_os_pes_cortados_pela_imagem():
+    # zona desenhada "até embaixo" (o clique para em 0,985) e pessoa perto da câmera, com a
+    # caixa cortada pela borda de baixo (pés em y = 1,0)
+    zona = [(0.0, 0.6), (0.5, 0.6), (0.5, 0.985), (0.0, 0.985)]
+    perto = {"cls": "PESSOA", "x": 0.2, "y": 0.4, "w": 0.2, "h": 0.6, "conf": 0.8}
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": zona}, 998.0)
+    a.atualiza([perto], 1000.2, IMG)
+    evs = a.atualiza([perto], 1000.266, IMG)
+    assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
+    # o lado da zona que é a própria borda da imagem não pede ritmo rápido: fora da zona,
+    # andando rente à borda de baixo, só o lado de verdade (x = 0,5) conta
+    b = AvisosCamera(1)
+    b.define(set(), {"invasao": zona}, 998.0)
+    b.atualiza([perto | {"x": 0.7}], 1000.2, IMG)  # pés em (0,80; 1,0): longe do lado x = 0,5
+    assert not b.apressa(1000.2)
+    b.atualiza([perto | {"x": 0.44}], 1000.4, IMG)  # pés em (0,54; 1,0): a 0,04 do lado
+    assert b.apressa(1000.4)
+
+
+def test_zona_descansando_nao_pede_ritmo_rapido():
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)
+    assert [e["type"] for e in a.atualiza([P | {"x": 0.2}], 1000.4, IMG)] == ["zona"]
+    # a 1ª fica parada lá dentro; outra chega junto da borda 5 s depois: a zona descansa por
+    # REARMA_S, não há alerta que a pressa adiante
+    outra = P | {"x": 0.34, "y": 0.35}
+    t = 1000.4
+    while t < 1004.9:
+        t += 0.2
+        a.atualiza([P | {"x": 0.2}], t, IMG)
+    a.atualiza([P | {"x": 0.2}, outra], t + 0.2, IMG)
+    assert not a.apressa(t + 0.2)
+    # passado o descanso, a pressa volta
+    while t < 1061.0:
+        t += 0.2
+        a.atualiza([P | {"x": 0.2}, outra], t, IMG)
+    assert a.apressa(t)
+
+
+def test_chaves_desligam_a_zona_cedo_e_a_foto_de_perto():
+    a = AvisosCamera(1, zona_cedo=False, foto_perto=0)
+    a.define({"pessoas"}, {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)
+    a.atualiza([P | {"x": 0.34}], 1000.4, IMG)  # junto da borda: sem pressa
+    assert not a.apressa(1000.4)
+    evs = a.atualiza([P | {"x": 0.29}], 1000.6, IMG)  # 1ª inferência dentro: ainda não alerta
+    assert not [e for e in evs if e["type"] == "zona"] and a.pendente(1000.6)
+    evs = a.atualiza([P | {"x": 0.27}], 1000.666, IMG, adiantada=True)  # a 2ª (adiantada) alerta
+    assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
+    cresce = lambda k: [P | {"w": 0.03 + 0.01 * min(k, 10), "h": 0.1 + 0.03 * min(k, 10)}]  # noqa: E731
+    b = AvisosCamera(1, foto_perto=0)
+    b.define({"pessoas"}, {}, 998.0)
+    t, evs = 1000.0, []
+    for k in range(25):
+        t += 0.2
+        evs += b.atualiza(cresce(k), t, IMG)
+    assert not [e for e in evs if e.get("fase") == "perto"]
+
+
+def test_aviso_comum_nao_pede_pressa_e_inferencia_adiantada_nao_mexe_nos_veiculos():
+    a = AvisosCamera(1)
+    a.define({"pessoas", "veiculos"}, {}, 998.0)
+    a.atualiza([P, NOVO], 1000.2, IMG)  # pessoa de confiança alta e carro, vistos pela 1ª vez
+    assert not a.apressa(1000.2)  # sem zona não há o que adiantar
+    # inferência adiantada (por causa de uma zona): só o rastreio de pessoas a usa
+    antes = a._rastreio["veiculos"].trilhas[0].vistas
+    evs = a.atualiza([P, NOVO | {"x": 0.58}], 1000.266, IMG, adiantada=True)
+    assert a._rastreio["veiculos"].trilhas[0].vistas == antes
+    # ...e sem contar para o aviso comum: duas vistas a 66 ms confirmam o que pisca
+    p = a._rastreio["pessoas"].trilhas[0]
+    assert (p.vistas, p.hits, p.todas) == (1, 1, 2) and not fases(evs)
+    assert fases(a.atualiza([P, NOVO], 1000.4, IMG)) == ["entrou"]  # a regular confirma
 
 
 def test_zona_e_aviso_juntos():

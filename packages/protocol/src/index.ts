@@ -305,7 +305,9 @@ export interface VisitaMsg {
   type: "visita";
   channel: number;
   grupo: "pessoas" | "veiculos";
-  fase: "entrou" | "saiu";
+  // "perto": a pessoa chegou mais perto da câmera; só a foto guardada do aviso é trocada
+  // (nenhuma notificação a mais). Quem tocar no aviso vê a foto de perto.
+  fase: "entrou" | "perto" | "saiu";
   visita: string; // "<câmera>-<p|v>-<epoch ms do início>"; vira a tag da notificação
   ts: number; // início da visita (epoch ms)
   contagem?: Record<string, number>; // entrou: por classe na foto ({CARRO: 1, MOTO: 1})

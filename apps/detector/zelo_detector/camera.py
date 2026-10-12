@@ -180,7 +180,9 @@ class ChannelState:
 # - com a cena parada, o movimento é olhado a cada ACORDA_CADA quadros (miniatura de 0,03 ms)
 #   e a inferência sai nesse quadro, sem esperar a vez no ritmo de 5/s;
 # - quem acabou de pôr os pés numa ZONA é confirmado CONFIRMA_S depois (2 quadros), no máximo
-#   uma vez a cada CONFIRMA_FOLGA_S por câmera para o ritmo não disparar com gente na borda.
+#   uma vez a cada CONFIRMA_FOLGA_S por câmera para o ritmo não disparar com gente na borda;
+# - (12/10) com alguém junto da borda de uma zona, até RAJADA_MAX inferências a mais, de 2 em
+#   2 quadros, para ver o pé cruzar a linha sem esperar a vez (ZELO_ZONA_CEDO).
 ACORDA_CADA = 3
 # Só acorda quem está parado de verdade (PARADA_TICKS detecções seguidas sem movimento, ~1 s):
 # em cena que mexe e para o tempo todo (planta ao vento) acordar a cada vez somava até 23%
@@ -188,6 +190,7 @@ ACORDA_CADA = 3
 PARADA_TICKS = 5
 CONFIRMA_S = 0.066
 CONFIRMA_FOLGA_S = 0.4
+RAJADA_MAX = 8  # ~0,5 s no ritmo rápido; depois, ritmo normal até a situação mudar
 
 # Sobreposição mínima com uma caixa ignorada para descartar a detecção. Alta o
 # bastante para um veículo real passando na frente da placa (caixa bem menor)
@@ -244,9 +247,12 @@ class Canal:
         self._parada = 0  # detecções seguidas sem inferir (cena parada)
         self._salto = 0  # quadros desde a última olhada no movimento
         self._forca = False  # a próxima detecção infere mesmo sem movimento (confirmação)
+        self._rajada = 0  # inferências seguidas no ritmo rápido (ver RAJADA_MAX)
         self._confirmou_em = -1e9
+        self._grade: float | None = None  # vez regular guardada enquanto uma adiantada roda
+        self._so_zona = False  # a adiantada pendente veio da borda da zona (não conta no aviso)
         # Avisos (grupos marcados) e zonas desenhadas desta câmera (comandos do gateway).
-        self._avisos = AvisosCamera(channel)
+        self._avisos = AvisosCamera(channel, cfg.zona_cedo, cfg.foto_perto)
         self._grupos_aviso: set[str] = set()
         self._zonas: dict[str, list[tuple[float, float]]] = {}
         # Botão de teste do painel: (zona, pontos, prazo). O próximo quadro vira a foto.
@@ -368,6 +374,10 @@ class Canal:
             if mini is None:
                 mini = mini_luma(frame) if self._portao or self._farol or self._zoom else None
             forca, self._forca = self._forca, False
+            if forca and self._grade is not None:
+                if self._grade > now:
+                    self._det_cad.proximo = self._grade  # a vez regular continua na grade
+                self._grade = None
             # Cena parada: mantém as caixas da última inferência e nem converte o quadro.
             if (
                 forca
@@ -390,10 +400,14 @@ class Canal:
                         for d in self.model.infer(img, FICA if self._andando is None else PISO)
                         if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
                     ]
-                    dets = self._histerese.filtra([d for d in todas if d.conf >= FICA])
-                    self._fracas = [d for d in todas if d.conf < ENTRA]
+                    so_zona = forca and self._so_zona  # adiantada pela borda: não deixa rastro
+                    dets = self._histerese.filtra([d for d in todas if d.conf >= FICA], not so_zona)
+                    if not so_zona:
+                        self._fracas = [d for d in todas if d.conf < ENTRA]
                 if self._zoom is not None and mini is not None:
-                    dets = self._com_zoom(img, mini, now, dets, forca)
+                    # Adiantada só pela borda da zona: o zoom segue a regra de sempre (olha
+                    # de novo se algo mexeu na região dele); só a confirmação o obriga.
+                    dets = self._com_zoom(img, mini, now, dets, forca and not self._so_zona)
                 if self._andando is not None:
                     dets = dets + self._andando.filtra(self._fracas + self._zoom_fracas, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000
@@ -410,19 +424,44 @@ class Canal:
                 ]
             if self._avisos.ativo:
                 # img só existe quando inferiu agora (cena parada não vira foto nova).
-                for evento in self._avisos.atualiza(st.boxes.lista, now, img):
+                so_zona = forca and self._so_zona
+                for evento in self._avisos.atualiza(st.boxes.lista, now, img, so_zona):
                     emit(evento)
-                if (
-                    self._rapido
-                    and CONFIRMA_S > 0
-                    and img is not None
-                    and now - self._confirmou_em >= CONFIRMA_FOLGA_S
-                    and self._avisos.pendente(now)
-                ):
-                    # Pés na zona pela 1ª vez: a inferência que confirma vem em 2 quadros.
-                    self._confirmou_em = now
-                    self._forca = True
-                    self._det_cad.proximo = min(self._det_cad.proximo, now + CONFIRMA_S)
+                if self._rapido and CONFIRMA_S > 0 and img is not None:
+                    # A próxima inferência vem em 2 quadros, não em 200 ms, em dois casos:
+                    # - confirmação: alguém foi visto agora pela 1ª vez com os pés dentro de
+                    #   uma zona. É como sempre foi: puxa a vez seguinte (o ritmo segue dali),
+                    #   conta como regular e sai no máximo uma a cada CONFIRMA_FOLGA_S;
+                    # - borda: alguém ainda não alertado está com os pés junto de uma zona
+                    #   que pode alertar. É inferência A MAIS e não deixa rastro: a vez
+                    #   regular fica onde estava (_grade), o aviso comum e a histerese não a
+                    #   contam (ver avisos.py). No máximo RAJADA_MAX seguidas (quem fica
+                    #   parado na borda não deixa a câmera no ritmo rápido); a conta volta a
+                    #   zero quando a situação passa.
+                    # Orçamentos separados: quem esperava junto da linha gastava as da borda
+                    # e, ao entrar, ficava sem a confirmação (medido em 12/10: um alerta
+                    # perdido e dois 133 ms mais tarde).
+                    if (
+                        self._avisos.confirmar(now)
+                        and now - self._confirmou_em >= CONFIRMA_FOLGA_S
+                    ):
+                        self._confirmou_em = now
+                        self._forca = True
+                        self._so_zona = False
+                        self._grade = None
+                        self._det_cad.proximo = min(self._det_cad.proximo, now + CONFIRMA_S)
+                    elif not self._avisos.apressa(now):
+                        self._rajada = 0
+                    elif (
+                        self._rajada < RAJADA_MAX
+                        and now + CONFIRMA_S < self._det_cad.proximo - 0.02
+                    ):
+                        # (se a vez regular já vem em seguida, ela mesma serve)
+                        self._rajada += 1
+                        self._forca = True
+                        self._so_zona = True
+                        self._grade = self._det_cad.proximo
+                        self._det_cad.proximo = now + CONFIRMA_S
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):

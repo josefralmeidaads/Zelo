@@ -87,7 +87,11 @@ export class Avisos {
       });
       if (temFoto) this.#guardaFoto(m.visita, m.jpeg as string);
       await envio;
-    } else {
+    } else if (m.fase === "perto") {
+      // A pessoa chegou mais perto: troca só o arquivo da foto. Nenhum push — o aviso já
+      // aponta para ela, e o aparelho busca a foto ao mostrar/tocar (sem cache).
+      if (m.jpeg && this.#avisadas.has(m.visita)) this.#guardaFoto(m.visita, m.jpeg);
+    } else if (m.fase === "saiu") {
       const antes = this.#avisadas.get(m.visita);
       if (!antes) return; // a entrada não foi avisada (alarme desarmado): saída também não
       this.#avisadas.delete(m.visita);

@@ -18,9 +18,10 @@ Avisos (por grupo marcado no painel):
   10 s em média) — pedido do usuário: "passa muita coisa sem ser notificado".
 
 Zonas (invasão e campainha, desenhadas por câmera): pessoa cujos **pés** (base da caixa)
-ficam dentro do polígono por NA_ZONA inferências seguidas dispara o alerta na entrada; parada
-dentro não repete, saiu e voltou alerta de novo depois de REARMA_S; e a zona descansa REARMA_S
-(quem some atrás de algo e volta vira trilha nova: sem o descanso, a campainha repetiria em
+entram no polígono dispara o alerta na entrada — na 1ª inferência com os pés dentro para quem
+já vinha sendo seguido, na 2ª (NA_ZONA) para quem aparece já dentro ou toca rente à borda;
+parada dentro não repete, saiu e voltou alerta de novo depois de REARMA_S; e a zona descansa
+REARMA_S (quem some atrás de algo e volta vira trilha nova: sem o descanso, a campainha repetiria em
 menos de um minuto). Quem entra durante o descanso e continua dentro alerta quando ele acaba.
 Teto: 1 alerta por zona a cada REARMA_S. Foto **de perto** da pessoa, ampliada e realçada.
 (Pés e não centro, e alerta na transição: o mesmo que Frigate e Intel DL Streamer.)
@@ -57,6 +58,31 @@ PARADO_S = 60.0
 RAJADA_S = {"pessoas": 3.0, "veiculos": 5.0}
 NA_ZONA = 2  # inferências seguidas com os pés na zona (~0,4 s)
 REARMA_S = 60.0
+# Alerta de zona mais cedo (12/10). Medido nas gravações: docs/relatorio-2026-10-12-ultra.md.
+# - ZONA_NA_HORA: quem JÁ vinha sendo seguido fora da zona (visto em inferência anterior)
+#   alerta na 1ª inferência com os pés dentro. A 2ª inferência só protege contra a caixa
+#   que nasce do nada dentro da zona (um quadro falso); para a pessoa que veio andando ela
+#   era só espera. Quem aparece já dentro continua precisando das NA_ZONA.
+# - MARGEM_ZONA: com os pés a menos disso da borda (fração do quadro), a câmera detecta no
+#   ritmo rápido por um instante: a inferência que vê o pé cruzar a linha chega em ~66 ms,
+#   não em até 200. 0 = desligado.
+# - NA_HORA_FOLGA: o alerta na 1ª inferência exige os pés dentro com essa folga da borda.
+#   Rente à borda (o tremor da caixa de quem está parado é ~1% do quadro) vale a regra das
+#   NA_ZONA inferências, e a 2ª vem em 66 ms: quem só passa junto da linha não dispara.
+ZONA_NA_HORA = True
+MARGEM_ZONA = 0.06
+NA_HORA_FOLGA = 0.015
+# A inferência adiantada pela BORDA (camera.CONFIRMA_S) serve só à zona. A confirmação do
+# aviso comum (2 vistas, andar, confiança, PARADA_VISTAS) não a conta: duas vistas a 66 ms uma
+# da outra confirmam o que pisca. Medido em 12/10 com elas contando: +2 avisos de "pessoa" em
+# 8 min no canal 1, os dois de motorista dentro de carro passando. (A de confirmação de quem
+# aparece já dentro da zona conta, como sempre contou.)
+# A foto do aviso melhora enquanto a pessoa se aproxima: quando ela ocupa PERTO_FATOR vezes
+# mais área que na última foto, o detector manda outra (o gateway só troca o arquivo; nenhum
+# push a mais). No máximo PERTO_MAX por visita, com PERTO_S entre uma e outra.
+PERTO_FATOR = 1.6
+PERTO_MAX = 3
+PERTO_S = 0.8
 # Dica "aquece": apareceu alguém numa câmera que pode avisar. O gateway abre a conexão com o
 # serviço de push enquanto a trilha se confirma (abrir custa ~380 ms na Apple, medido). No
 # máximo uma dica por câmera a cada AQUECE_PUSH_S.
@@ -117,8 +143,46 @@ def _nota(t: _Trilha, c: dict, agora: float) -> float:
     return max(0.0, 1.0 - d / raio)
 
 
+# Borda da imagem. Quem está bem perto da câmera tem a caixa cortada embaixo: os "pés" caem
+# em y = 1,0, exatamente na última linha, onde nenhum polígono os contém (o teste de ponto em
+# polígono não conta a própria aresta) — e a zona desenhada "até embaixo" para em 0,98–0,99,
+# porque ninguém clica na última linha. A pessoa mais perto da câmera era a que não alertava
+# (medido em 12/10 no canal 2: alertava ou não conforme o arredondamento da caixa). Então:
+# vértice a menos de _ENCOSTA da borda vai para a borda, e os pés nunca passam de _PES_MAX.
+_ENCOSTA = 0.025
+_PES_MAX = 0.999
+
+
+def _encosta(p: tuple[float, float]) -> tuple[float, float]:
+    x, y = p
+    x = 0.0 if x <= _ENCOSTA else 1.0 if x >= 1 - _ENCOSTA else x
+    y = 0.0 if y <= _ENCOSTA else 1.0 if y >= 1 - _ENCOSTA else y
+    return x, y
+
+
 def _pes(d: dict) -> tuple[float, float]:
-    return d["x"] + d["w"] / 2, d["y"] + d["h"]
+    return d["x"] + d["w"] / 2, min(d["y"] + d["h"], _PES_MAX)
+
+
+def _perto_da_borda(p: tuple[float, float], poligono: list[tuple[float, float]], m: float) -> bool:
+    """O ponto está a menos de `m` de algum lado do polígono? (coordenadas normalizadas)
+    Lado que corre pela borda da imagem não conta: ninguém chega por ali."""
+    x, y = p
+    for i in range(len(poligono)):
+        (x1, y1), (x2, y2) = poligono[i], poligono[i - 1]
+        if (
+            (x1 <= 0 and x2 <= 0)
+            or (x1 >= 1 and x2 >= 1)
+            or (y1 <= 0 and y2 <= 0)
+            or (y1 >= 1 and y2 >= 1)
+        ):
+            continue
+        dx, dy = x2 - x1, y2 - y1
+        t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy + 1e-12)
+        t = 0.0 if t < 0 else 1.0 if t > 1 else t
+        if abs(x - (x1 + t * dx)) <= m and abs(y - (y1 + t * dy)) <= m:
+            return True
+    return False
 
 
 def dentro(p: tuple[float, float], poligono: list[tuple[float, float]]) -> bool:
@@ -147,6 +211,7 @@ class _Trilha:
         "primeiro",
         "revivida",
         "saiu_zona",
+        "todas",
         "ultimo",
         "vel",
         "vistas",
@@ -160,8 +225,9 @@ class _Trilha:
         self.andou = False
         self.estacionado = False
         self.limiar = ANDOU_AQUECE if aquecendo else ANDOU
-        self.hits = 1  # inferências em que foi vista (até 3)
-        self.vistas = 1  # inferências em que foi vista (sem teto)
+        self.hits = 1  # inferências regulares em que foi vista (até 3)
+        self.vistas = 1  # inferências regulares em que foi vista (sem teto)
+        self.todas = 1  # todas, com as adiantadas (só a zona usa)
         self.certa = caixa["conf"] >= CONF_CERTA
         self.espera = espera  # sumiço normal do grupo; além disso a trilha é "fantasma"
         self.revivida = False  # voltou depois de sumir mais que o normal (parada que pisca)
@@ -183,8 +249,11 @@ class Rastreio:
         self.trilhas: list[_Trilha] = []
         self.criou = False  # nasceu trilha nesta chamada (quem lê zera)
 
-    def atualiza(self, caixas: list[dict], agora: float) -> list[_Trilha]:
+    def atualiza(self, caixas: list[dict], agora: float, regular: bool = True) -> list[_Trilha]:
         """Associa as caixas às trilhas (única, pela melhor nota); devolve as vistas.
+
+        regular=False (inferência adiantada por causa de uma zona): a trilha anda para a
+        posição nova, mas nada do que confirma um aviso comum é contado.
 
         Nota = sobreposição (IoU) ou, se pouca, proximidade da posição **prevista** pela
         velocidade (estilo SORT). Sem a previsão, um carro rápido (a caixa anda mais que a
@@ -214,6 +283,9 @@ class Rastreio:
             t = dono.get(ci)
             if t is None:
                 t = _Trilha(c, agora, aquecendo, _PERDE_S[self.grupo])
+                if not regular:
+                    t.hits = t.vistas = 0
+                    t.certa = False
                 self.trilhas.append(t)
                 self.criou = True
             else:
@@ -228,6 +300,10 @@ class Rastreio:
                     0.5 * t.vel[1] + 0.5 * (ny - ay) / dt,
                 )
                 t.caixa, t.ultimo = c, agora
+                t.todas += 1
+                if not regular:
+                    vistas.append(t)
+                    continue
                 t.hits = min(3, t.hits + 1)
                 t.vistas += 1
                 t.certa = t.certa or c["conf"] >= CONF_CERTA
@@ -329,8 +405,12 @@ def foto_teste(img: np.ndarray, zona: str, pontos: list[tuple[float, float]]) ->
 class AvisosCamera:
     """Tudo de avisos de uma câmera: grupos marcados e zonas desenhadas."""
 
-    def __init__(self, canal: int) -> None:
+    def __init__(self, canal: int, zona_cedo: bool = True, foto_perto: int | None = None) -> None:
         self._canal = canal
+        # Chaves do .env (ZELO_ZONA_CEDO, ZELO_FOTO_PERTO); os valores são os deste módulo.
+        self._na_hora = ZONA_NA_HORA and zona_cedo
+        self._margem = MARGEM_ZONA if zona_cedo else 0.0
+        self._perto_max = PERTO_MAX if foto_perto is None else foto_perto
         self.grupos: set[str] = set()
         self.zonas: dict[str, list[tuple[float, float]]] = {}
         self._rastreio: dict[str, Rastreio] = {}
@@ -340,6 +420,8 @@ class AvisosCamera:
         # aviso -> (área dos objetos, quadro, caixas) do melhor momento da visita. Guarda só a
         # referência do quadro (o decodificador entrega um novo a cada inferência).
         self._melhor: dict[str, tuple[float, np.ndarray, list[dict], float]] = {}
+        # aviso -> (área da última foto mandada, quando, quantas "de perto" já foram)
+        self._fotos: dict[str, tuple[float, float, int]] = {}
         self._zona_ultima: dict[str, float] = {}  # zona -> último alerta
         # Intervalo mínimo entre avisos da mesma câmera e grupo (perfil escolhido no painel);
         # 0 = só a rajada de sempre (RAJADA_S).
@@ -360,17 +442,24 @@ class AvisosCamera:
         if intervalo is not None:
             self.intervalo = max(0.0, float(intervalo))
         self.grupos = set(grupos)
-        self.zonas = {k: v for k, v in zonas.items() if len(v) >= 3}
+        self.zonas = {k: [_encosta(p) for p in v] for k, v in zonas.items() if len(v) >= 3}
         precisa = self.grupos | ({"pessoas"} if self.zonas else set())
         for g in precisa - set(self._rastreio):
             self._rastreio[g] = Rastreio(g, agora)
         for g in set(self._rastreio) - precisa:
             del self._rastreio[g]
 
-    def atualiza(self, lista: list[dict], agora: float, img: np.ndarray | None) -> list[dict]:
+    def atualiza(
+        self, lista: list[dict], agora: float, img: np.ndarray | None, adiantada: bool = False
+    ) -> list[dict]:
+        """adiantada: inferência fora do ritmo regular porque alguém está com os pés junto da
+        borda de uma zona. Só a zona a usa: o rastreio de veículos nem a vê e o de pessoas não
+        conta nada dela para o aviso comum, que continua saindo como se ela não existisse."""
         eventos: list[dict] = []
         for g, r in self._rastreio.items():
-            vistas = r.atualiza([d for d in lista if d["cls"] in GRUPOS[g]], agora)
+            if adiantada and g != "pessoas":
+                continue
+            vistas = r.atualiza([d for d in lista if d["cls"] in GRUPOS[g]], agora, not adiantada)
             if r.criou:
                 r.criou = False
                 if agora - self._aqueceu >= AQUECE_PUSH_S:
@@ -378,14 +467,57 @@ class AvisosCamera:
                     eventos.append({"type": "aquece", "channel": self._canal})
             if g == "pessoas" and self.zonas:
                 eventos.extend(self._zonas(vistas, agora, img))
-            if g in self.grupos:
+            if g in self.grupos and not adiantada:
                 ev = self._novos(g, r, vistas, agora, img)
                 if ev:
                     eventos.append(ev)
         if img is not None and self._abertos:
-            self._guarda_melhor(agora, img)
+            eventos.extend(self._guarda_melhor(agora, img))
         eventos.extend(self._saidas(agora))
         return eventos
+
+    def apressa(self, agora: float) -> bool:
+        """Vale a pena a próxima inferência vir logo? Sim quando falta só ela para um alerta
+        de zona sair (pés na zona pela 1ª vez) ou quando alguém ainda não alertado está com
+        os pés junto da borda de uma zona."""
+        if self.pendente(agora):
+            return True
+        r = self._rastreio.get("pessoas")
+        if r is None or self._margem <= 0 or not self.zonas:
+            return False
+        for t in r.trilhas:
+            if t.ultimo != agora:
+                continue
+            pes = _pes(t.caixa)
+            for zona, poligono in self.zonas.items():
+                if (
+                    zona not in t.zona_alerta
+                    and not t.na_zona.get(zona)
+                    # zona descansando não alerta agora: correr não adianta nada (em rua
+                    # movimentada ela descansa quase o tempo todo; com esta condição as
+                    # inferências a mais caíram de +6,5% para +2,7%, medido em 12/10)
+                    and agora - self._zona_ultima.get(zona, -1e9) >= REARMA_S
+                    and _perto_da_borda(pes, poligono, self._margem)
+                ):
+                    return True
+        return False
+
+    def confirmar(self, agora: float) -> bool:
+        """Alguém foi visto agora pela 1ª vez com os pés dentro de uma zona (tenha o alerta
+        saído já ou não)? A inferência seguinte vem logo e conta como regular: é a
+        confirmação de sempre. Ficou mesmo quando o alerta já saiu na hora para o aviso comum e os veículos
+        verem as mesmas inferências de antes (com ela, os avisos das gravações ficaram iguais:
+        140 de pessoa e 255 de veículo dos dois lados, medido em 12/10)."""
+        r = self._rastreio.get("pessoas")
+        if r is None or not self.zonas:
+            return False
+        return any(
+            t.ultimo == agora
+            and any(
+                n == 1 and t.zona_alerta.get(z, agora) == agora for z, n in t.na_zona.items()
+            )
+            for t in r.trilhas
+        )
 
     def pendente(self, agora: float) -> bool:
         """Alguém acabou de pôr os pés numa zona e só falta a próxima inferência para o alerta
@@ -400,14 +532,32 @@ class AvisosCamera:
             for t in r.trilhas
         )
 
-    def _guarda_melhor(self, agora: float, img: np.ndarray) -> None:
-        for visita, (_, _, trilhas) in self._abertos.items():
+    def _guarda_melhor(self, agora: float, img: np.ndarray) -> list[dict]:
+        eventos = []
+        for visita, (g, inicio, trilhas) in self._abertos.items():
             vistas = [t.caixa for t in trilhas if t.ultimo == agora]
             if not vistas:
                 continue
             area = sum(c["w"] * c["h"] for c in vistas)
             if area > self._melhor.get(visita, (0.0,))[0]:
                 self._melhor[visita] = (area, img, [dict(c) for c in vistas], agora)
+            # Pessoa chegando mais perto: a foto guardada do aviso é trocada já (quem tocar
+            # na notificação vê a de perto), sem esperar a saída e sem push a mais.
+            ultima, quando, n = self._fotos.get(visita, (0.0, inicio, 0))
+            if (
+                g == "pessoas"
+                and agora > inicio
+                and n < self._perto_max
+                and ultima > 0
+                and area >= ultima * PERTO_FATOR
+                and agora - quando >= PERTO_S
+            ):
+                self._fotos[visita] = (area, agora, n + 1)
+                foto = self._foto(g, img, vistas)
+                eventos.append(
+                    self._evento("visita", visita, inicio, grupo=g, fase="perto", jpeg=foto)
+                )
+        return eventos
 
     def _novos(
         self, g: str, r: Rastreio, vistas: list[_Trilha], agora: float, img: np.ndarray | None
@@ -448,6 +598,7 @@ class AvisosCamera:
         for t in novas:
             contagem[t.caixa["cls"]] = contagem.get(t.caixa["cls"], 0) + 1
         foto = self._foto(g, img, [t.caixa for t in novas])
+        self._fotos[visita] = (sum(t.caixa["w"] * t.caixa["h"] for t in novas), agora, 0)
         # As caixas vão junto só para o log do gateway: aviso falso num ponto fixo (telhado,
         # prateleira) vira ZELO_IGNORAR_<canal> copiando daqui, sem caçar a caixa ao vivo.
         caixas = [[t.caixa[k] for k in ("x", "y", "w", "h")] for t in novas]
@@ -481,7 +632,16 @@ class AvisosCamera:
                         t.saiu_zona.add(zona)
                     continue
                 t.na_zona[zona] = t.na_zona.get(zona, 0) + 1
-                if t.na_zona[zona] < NA_ZONA or img is None:
+                # quem já vinha sendo seguido alerta na 1ª inferência dentro (longe da
+                # borda); quem nasce dentro ou toca rente à linha, na 2ª
+                precisa = (
+                    1
+                    if self._na_hora
+                    and t.todas > t.na_zona[zona]
+                    and not _perto_da_borda(pes, poligono, NA_HORA_FOLGA)
+                    else NA_ZONA
+                )
+                if t.na_zona[zona] < precisa or img is None:
                     continue
                 if zona in t.zona_alerta and not (
                     zona in t.saiu_zona and agora - t.zona_alerta[zona] >= REARMA_S
@@ -506,6 +666,7 @@ class AvisosCamera:
         for visita, (g, inicio, trilhas) in list(self._abertos.items()):
             if all(agora - t.ultimo >= SAI_S for t in trilhas):
                 del self._abertos[visita]
+                self._fotos.pop(visita, None)
                 fim = max(t.ultimo for t in trilhas)
                 melhor = self._melhor.pop(visita, None)
                 # Só manda foto nova se a melhor não for a do próprio aviso (instante inicial).

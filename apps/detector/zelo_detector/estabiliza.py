@@ -34,14 +34,20 @@ class Histerese:
     def __init__(self) -> None:
         self._antes: list[Detection] = []
 
-    def filtra(self, dets: list[Detection]) -> list[Detection]:
-        """dets inferidas com limiar FICA; devolve as que ficam na tela."""
+    def filtra(self, dets: list[Detection], lembra: bool = True) -> list[Detection]:
+        """dets inferidas com limiar FICA; devolve as que ficam na tela.
+
+        lembra=False (inferência a mais, fora do ritmo regular): usa a memória sem trocá-la.
+        Um objeto fraco só continua na tela se aparecer em TODA inferência seguida; cada
+        inferência a mais era uma chance a mais de ele falhar uma vez e sumir (medido em
+        12/10: −3 avisos de veículo em 78 com as adiantadas mexendo na memória)."""
         fica = [
             d
             for d in dets
             if d.conf >= ENTRA or any(a.cls == d.cls and _iou(a, d) >= MESMO for a in self._antes)
         ]
-        self._antes = fica
+        if lembra:
+            self._antes = fica
         return fica
 
     def reinicia(self) -> None:
