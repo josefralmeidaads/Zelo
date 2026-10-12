@@ -57,6 +57,16 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 - **Pessoa de confiança média só entra com movimento na caixa** (11/10, contra falso fixo
   como o telhado do canal 4): em 14 gravações esconderia 16 pessoas de verdade paradas
   (limiar 10%) ou 5 (limiar 2%, que já deixa o telhado passar). Fica `ZELO_IGNORAR_<canal>`.
+- **Contar as inferências adiantadas (borda da zona) no aviso comum** (12/10): duas vistas a
+  66 ms confirmam o que pisca — +2 avisos de "pessoa" em 8 min no canal 1, os dois de
+  motorista dentro de carro. E **deixá-las mexer na memória da histerese**: −3 avisos de
+  veículo em 78. Ficaram sem deixar rastro.
+- **Carregar só o 26s quando o modo já começa nele** (12/10): carregar os dois e liberar o
+  26n custa 5–6 MB a mais que carregar só o 26s (229–230 contra 223–225 MB): não paga o risco
+  de a 1ª inferência esperar a carga.
+- **Não decodificar o substream de quem só assiste em H.264** (12/10): 0,65% de um núcleo por
+  câmera; mexe na foto de fechar o ao vivo e na entrada de um painel em JPEG. Fica para
+  quando houver mais de 8 câmeras.
 - **Confirmar em 66 ms também o aviso comum** e **acordar no movimento a cada pausa**
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
@@ -80,6 +90,18 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 | abrir o stream do DVR (`ZELO_RTSP_SONDA_MS=200`) | ao vivo 3,1–3,7 s; detecção 1,2–1,35 s | 0,7–0,9 s; 0,7 s |
 | entrar no ao vivo H.264 (quadro-chave guardado, fotos depois) | 3 Mbps: 1,6 s até a 1ª imagem | 0,29 s |
 | atalho sem turbo (`build-se-mudou.mjs`) | turbo ~1 s para conferir o cache (e bloqueado pelo Windows desde 15h04) | 0,09 s quando nada mudou |
+
+## Adotado em 12/10, manhã (medido; detalhes em `docs/relatorio-2026-10-12-ultra.md`)
+
+| mudança | antes | depois |
+|---|---|---|
+| alerta de zona na 1ª inferência com os pés dentro + ritmo rápido na borda (`ZELO_ZONA_CEDO`) | 2 inferências dentro; quem cruzava depressa ou estava colado na câmera podia não alertar | nenhum alerta perdido em 3 desenhos de zona, 44 → 49 alertas (os 5 a mais são gente de verdade), os mesmos 67–285 ms antes em média; avisos comuns iguais (140 e 255); **+0,3% a +2,6% de inferências**, zero com a cena sem ninguém junto de zona |
+| foto de perto (`ZELO_FOTO_PERTO`, até 3 por visita) | a foto do aviso era a do 1º instante até a pessoa sair | trocada enquanto ela se aproxima; 2–4 ms por foto, nenhum push a mais |
+| criação de InferRequest sem ninguém inferindo (`model._Passagem`) | detector travava em 4 de 25 partidas no modo 26s (Python inteiro congelado) | 0 em 80 partidas e 120 trocas de modelo; 1,2 µs por inferência |
+
+Limites desta rodada: no máximo 8 inferências a mais por aproximação (`camera.RAJADA_MAX`),
+só para zona que pode alertar (zona descansando não acelera); 1 confirmação a cada 0,4 s por
+câmera (como antes); 3 fotos de perto por visita com 0,8 s entre elas.
 
 Ao vivo, com a cena parada, os dois primeiros não aparecem (o portão de movimento quase não
 infere); valem quando há movimento. Teste de carga com vídeo de verdade:

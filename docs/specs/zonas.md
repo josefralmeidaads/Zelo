@@ -94,6 +94,33 @@ Corrigido no caminho, com as gravações e a olho:
   quadro (pior 61 ms), mais 0,2 s de confirmação.
 - **Som no celular**: ver `apps/panel/src/lib/som.ts`. Falta conferir no aparelho.
 
+## 12/10: alerta no toque, zona até a borda da imagem e foto de perto
+
+Pedido: "somente quando a pessoa tocar a área disparar o alarme das zonas", com o push e a foto
+de perto imediatos, e menos atraso. Relatório: `docs/relatorio-2026-10-12-ultra.md`.
+
+- **Alerta na 1ª inferência com os pés dentro** para quem já vinha sendo seguido fora da zona
+  (`avisos.ZONA_NA_HORA`). A 2ª inferência só protegia da caixa que nasce do nada dentro da
+  zona; para quem veio andando era espera. Continua valendo a regra das 2 inferências para
+  quem **aparece já dentro** e para o toque **rente à borda** (pés a menos de 1,5% do quadro
+  da linha, `NA_HORA_FOLGA`: o tremor da caixa de quem está parado é ~1%); nesses casos a 2ª
+  vem em 66 ms.
+- **Ritmo rápido junto da borda** (`MARGEM_ZONA` = 6% do quadro): com alguém ainda não
+  alertado chegando perto de uma zona que pode alertar, a inferência seguinte vem em 2 quadros
+  em vez de 200 ms. É inferência a mais e **não deixa rastro**: a vez regular não muda de
+  lugar, o aviso comum e a histerese não a contam. No máximo 8 seguidas
+  (`camera.RAJADA_MAX`); zona descansando (acabou de alertar) não acelera.
+- **Zona até a borda da imagem**: vértice a menos de 2,5% da borda vai para a borda, e os pés
+  cortados pela borda de baixo contam como dentro. Antes, quem estava mais perto da câmera
+  (caixa cortada embaixo, pés em y = 1,0) só alertava por acaso do arredondamento.
+- **Foto de perto**: enquanto a pessoa se aproxima (1,6× a área da última foto, no máximo 3
+  por visita, 0,8 s entre elas), o detector manda outra foto (`fase: "perto"`); o gateway só
+  troca o arquivo — nenhuma notificação a mais. Quem toca no aviso vê a foto de perto.
+- **Desligar:** `ZELO_ZONA_CEDO=0` (volta à regra das 2 inferências) e `ZELO_FOTO_PERTO=0`.
+- **Medido** (código anterior × novo, as mesmas gravações, 3 desenhos de zona): ver o relatório.
+  Nenhum alerta perdido; todo alerta a mais conferido a olho é pessoa de verdade com os pés na
+  zona (quem cruza depressa e quem está colado na câmera).
+
 Fontes: [RFC 8292, VAPID](https://datatracker.ietf.org/doc/html/rfc8292),
 [FCM: limites por aparelho](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas),
 [Apple: mesmo token por ~1 h](https://developer.apple.com/forums/thread/86288),

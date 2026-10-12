@@ -241,6 +241,21 @@ uv run zelo-detector    # roda o detector standalone
   produção, conferir que o detector gasta CPU e que chega quadro**, não só a porta 4800.
   Rejeitados (medidos): divisão justa entre câmeras, alvo de atraso menor, H.264 padrão no PC.
   Rollback: `backup/2026-10-11-antes-rede-4g-2`.
+- **Branch `feat/ultra-8-cameras` (12/10, manhã; relatório
+  `docs/relatorio-2026-10-12-ultra.md`):** **alerta de zona no toque** (`ZELO_ZONA_CEDO`): quem
+  já vinha sendo seguido alerta na 1ª inferência com os pés dentro (rente à borda espera a 2ª,
+  em 66 ms); junto da borda de uma zona que pode alertar, até 8 inferências a mais de 2 em 2
+  quadros, **sem deixar rastro** (a vez regular não muda, aviso comum e histerese não as
+  contam); zona até a borda da imagem e pés cortados pela borda de baixo contam como dentro.
+  **Foto de perto** (`ZELO_FOTO_PERTO`, `fase: "perto"`): o gateway só troca o arquivo, sem
+  push. Painel mostra **Econômico/Normal** junto do ao vivo. **Detector parado na partida:
+  causa achada** — `create_infer_request()` ao mesmo tempo que outra thread infere congela o
+  Python (GIL × memória da GPU); `model._Passagem` cria/solta InferRequest sem ninguém
+  inferindo (4 travadas em 25 partidas → 0 em 80). Comparar regras de aviso: rodar o `Canal`
+  do runtime sobre as gravações com o relógio do vídeo, **código do commit × código novo**
+  (cópia do HEAD em outra pasta via `git archive`), e conferir a olho o que só um lado fez.
+  Rollback: `backup/2026-10-12-antes-ultra`; aprovado pelo usuário no celular:
+  `aprovado/2026-10-12-4g-no-celular`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

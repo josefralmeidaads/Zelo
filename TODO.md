@@ -1,5 +1,37 @@
 # TODO
 
+## Branch feat/ultra-8-cameras (12/10/2026, manhã) — relatório em docs/relatorio-2026-10-12-ultra.md
+
+- [x] **Alerta de zona no toque**: quem já vinha sendo seguido alerta na 1ª inferência com os
+  pés dentro (rente à borda espera a 2ª, em 66 ms); junto da borda a detecção acelera (até 8
+  inferências a mais). Nas gravações: nenhum alerta perdido, 44 → 49 alertas (os 5 a mais são
+  gente de verdade que cruza depressa ou está colada na câmera), avisos comuns iguais (140
+  de pessoa e 255 de veículo dos dois lados), +0,3% a +2,6% de inferências.
+- [x] **Zona até a borda da imagem** e pés cortados pela borda de baixo: quem está mais perto
+  da câmera passa a alertar sempre (antes dependia do arredondamento da caixa).
+- [x] **Foto de perto**: a foto do aviso é trocada enquanto a pessoa se aproxima (até 3 por
+  visita), sem notificação a mais.
+- [x] **Painel mostra "Econômico" ou "Normal"** junto do ao vivo (toque leva aos Ajustes).
+- [x] Bateria de 8 câmeras repetida (4 com tudo + 4 só ao vivo): igual à rodada 2.
+- [x] **Detector parado na partida/troca de modelo: causa achada e corrigida.** Travava quando
+  várias câmeras faziam a 1ª inferência num modelo recém-carregado (4 de 25 partidas no modo
+  26s; o mesmo da parada de 16 min de 11/10). Depois da correção: 0 em 80 partidas e 120 trocas.
+- [x] Desligar: `ZELO_ZONA_CEDO=0`, `ZELO_FOTO_PERTO=0`.
+- [ ] Usuário: conferir no local um alerta de zona de verdade (as zonas salvas estão
+  **desligadas** nas câmeras 3 e 4) e a foto de perto ao tocar no aviso no iPhone.
+- [ ] No Android a imagem da notificação continua sendo a primeira foto (a de perto aparece
+  ao tocar). Trocar a notificação em silêncio custaria até 3 pushes a mais por visita: não fiz.
+- [ ] **Modelo FP32 640×384 do 26s**: no formato quadrado ele viu +2 a +4 pessoas pequenas por
+  gravação que o INT8 não vê, com o dobro do tempo. Exportar em 640×384 precisa de outra
+  máquina (o Smart App Control bloqueia a DLL do torch nesta) e depois medir.
+- [ ] **Não decodificar o substream de quem só assiste em H.264** (0,65% de um núcleo por
+  câmera, ~5% com 8 no celular): mexe na foto de fechar e na entrada de um painel em JPEG;
+  avaliado e deixado para quando houver mais de 8 câmeras.
+- [ ] **Última pendência (usuário): portas.** O site continua chegando por relay ("sao").
+  Opções, da mais simples à mais trabalhosa: abrir a UDP 41641 no roteador do site ou deste
+  PC; ligar UPnP/NAT-PMP no roteador do site; Tailscale Peer Relay numa máquina com porta
+  UDP aberta (precisa de administrador da tailnet).
+
 ## Branch feat/rede-4g-2 (12/10/2026, madrugada) — relatório em docs/relatorio-2026-10-12.md
 
 - [x] **Abrir o stream do DVR mais rápido** (sondagem de 200 ms): ao vivo 3,1–3,7 s → 0,7–0,9 s.
@@ -32,9 +64,9 @@
 - [x] **Cão de guarda do detector**: stream aberto 45 s sem sinal = despeja as threads no
   registro e reinicia sozinho (o gateway religa). Feito depois de o detector ficar parado
   16 min na produção (18h59–19h15).
-- [ ] **Causa do detector parado na partida** (2 vezes em ~35 partidas com o código novo; não
-  reproduzido em 19 seguidas): procurar `Timeout` + `Thread 0x…` no registro do gateway — é o
-  despejo do cão de guarda dizendo onde travou.
+- [x] **Causa do detector parado na partida** — achada e corrigida em 12/10
+  (`model._Passagem`): criar um InferRequest do OpenVINO ao mesmo tempo que outra câmera
+  inferia travava o Python inteiro. Reproduzido em 4 de 25 partidas; depois, 0 em 80.
 
 ## Branch feat/painel-celular (11/10/2026, tarde) — spec em docs/specs/painel-celular.md
 
