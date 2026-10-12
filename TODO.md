@@ -15,15 +15,27 @@
     (6688), telnet (23) e a porta de comando (1300) estão **fechados** nesta câmera. As 5
     câmeras entregam quadro; com a 5ª cadastrada e fechada o custo é o mesmo (detector 40,4% →
     38,8% de um núcleo, dentro do ruído).
-  - [ ] **Ponte para ver a câmera sem o notebook na chácara.** Medido lá: a internet é
-    **CGNAT** (2º salto 100.72.0.1; NAT que muda de porta por destino) e o roteador é um
-    Intelbras residencial (sem VPN): **não existe redirecionamento de porta nem VPN no
-    roteador**. Só um aparelho ligado lá com túnel de saída resolve. Escolha do usuário: a TV
-    box que já está lá (TouroBox, Android sem Play Store, risco aceito por ele), com o
-    Tailscale anunciando **só `10.0.0.137/32`**. Depois: aprovar a rota no painel do
-    Tailscale, desligar a expiração da chave da TV box, limitar o que ela alcança (ACL) e,
-    **antes de levar o notebook embora, apagar as duas rotas `/32` locais** (senão o endereço
-    da câmera continua saindo pelo Wi-Fi).
+  - [x] **Ponte para ver a câmera sem o notebook na chácara (12/10, 16h30): TV box com
+    Tailscale.** Medido lá: a internet é **CGNAT** (2º salto 100.72.0.1; NAT que muda de porta
+    por destino; tem IPv6) e o roteador é um Intelbras residencial: não existe redirecionamento
+    de porta nem VPN no roteador. A TV box (TouroBox, Android 10, Tailscale 1.104.1 pelo APK
+    oficial, risco aceito pelo usuário) anuncia **só `10.0.0.137/32`** na rede Tailscale **do
+    Mateus** (a mesma do notebook e do PC do escritório; na rede do usuário não serve, porque
+    compartilhamento não leva sub-rede). Três tropeços, para não repetir:
+    1. na TV box, **"Use Tailscale subnets" desligado** (Settings → Subnet routing): ligada,
+       ela aceitava o `10.0.0.0/24` do escritório e não repassava nada à câmera ao lado dela;
+    2. **nunca aprovar as rotas `10.0.0.30/32` e `10.0.0.31/32` que o notebook ("iluminar")
+       anuncia** (configuração antiga): aprovadas, o PC do escritório devolve o tráfego do DVR
+       ao notebook e as 4 Intelbras caem (aconteceu às 16h10; desmarcar resolveu na hora);
+    3. com a rota da TV box aprovada o notebook passa a ir à câmera pelo Tailscale mesmo
+       estando na chácara (a rota `/32` do Tailscale ganha da local).
+    Medido pela ponte: principal 15,4 quadros/s, abre em 1,2 s; secundário abre em 0,8 s; as 5
+    câmeras a 11,3–11,8 quadros/s no Zelo.
+  - [ ] Ponte, o que falta: testar **de fora da chácara** (relay ou IPv6 direto); reiniciar a
+    TV box e ver se o Tailscale volta sozinho (VPN "sempre ativa" no Android); tirar do
+    notebook o anúncio antigo (`tailscale set --advertise-routes=`, o usuário roda); limitar no
+    painel do Tailscale o que a TV box alcança (ACL); apagar as duas rotas `/32` locais do
+    notebook; reserva de DHCP da câmera no roteador da chácara.
   - [ ] **Stream da detecção desta câmera:** hoje é o `/main` (2304×1296). O `/sub` já vem em
     640×360, quase o tamanho da entrada do modelo (640×384), com 1/7 do custo de decodificar
     e 1/5 da banda (importa quando ela vier pelo relay do Tailscale). Gravar gente e carro nos
