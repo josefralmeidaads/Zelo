@@ -78,7 +78,7 @@ export interface VideoHeader {
   ts: number; // epoch ms
   key: boolean;
   codec?: string; // "avc1.PPCCLL"
-  boxes: Box[];
+  boxes?: Box[]; // só quando mudam e em todo quadro-chave; ausente = as mesmas de antes
   stats?: ChannelStats;
 }
 

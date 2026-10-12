@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 
-from .camera import Canal, ChannelState
+from .camera import Canal, ChannelState, emit
 from .config import load_config
 from .dianoite import Dia, Seletor, SobDemanda
 from .model import MODELS_DIR
@@ -35,11 +35,15 @@ VIGIA_S = 45.0
 _VIGIA_CADA_S = 5.0
 
 
-def _vigia(canais: dict[int, Canal], limite: float = VIGIA_S) -> None:
+def _vigia(canais: dict[int, Canal], limite: float = VIGIA_S, arma: bool = True) -> None:
     while True:
-        if not any(c.travado(time.time(), limite) for c in canais.values()):
+        if arma and not any(c.travado(time.time(), limite) for c in canais.values()):
             # tudo andando: rearma (cada chamada troca o prazo anterior)
             faulthandler.dump_traceback_later(limite, exit=True, file=sys.stderr)
+        # Sinal de vida para o gateway, que tem o cão de guarda dele do lado de fora: se a
+        # saída daqui entupir, este envio fica preso, o prazo acima não é rearmado e o
+        # processo sai; e se nem isso acontecer, o gateway vê o silêncio e mata o processo.
+        emit({"type": "vivo"})
         time.sleep(_VIGIA_CADA_S)
 
 
@@ -157,8 +161,10 @@ def main() -> int:
 
     # Roda enquanto o gateway estiver vivo: stdin fechado = gateway saiu, então
     # encerra junto em vez de ficar órfão segurando conexões com o DVR.
-    if os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0":
-        threading.Thread(target=_vigia, args=(canais,), daemon=True).start()
+    # A thread roda sempre (é ela que manda o sinal de vida ao gateway); a variável só
+    # desliga a saída forçada daqui de dentro.
+    arma = os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0"
+    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma), daemon=True).start()
     cmd = threading.Thread(target=_read_commands, args=(canais, noite), daemon=True)
     cmd.start()
     try:
