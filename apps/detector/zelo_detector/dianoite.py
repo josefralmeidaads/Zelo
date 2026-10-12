@@ -195,7 +195,18 @@ class Seletor:
 
     def infer_extra(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         """Inferência extra (zoom) com o modelo em uso, sem decidir dia/noite nem medir."""
-        return (self._modelo_noite or self._dia.get()).infer(frame, conf_th)
+        return self._modelo().infer(frame, conf_th)
+
+    def _modelo(self) -> Model:
+        """Modelo a usar agora. Se o modo virou "26s sempre" entre a decisão deste canal e a
+        inferência, pega o 26s em vez de pedir o do dia: pedir recarregava o 26n que acabou
+        de ser liberado, e ele ficava na memória à toa até o próximo reinício (visto em 2 de
+        12 partidas em 12/10; os dois carregados custam ~65 MB a mais)."""
+        m = self._modelo_noite
+        if m is None and self._noite is not None and self._noite.sempre:
+            self._decide(True)
+            m = self._modelo_noite
+        return m or self._dia.get()
 
     def _infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         noite = self._noite
@@ -216,8 +227,7 @@ class Seletor:
         if noite is not None and not noite.ativo and self._modelo_noite is not None:
             with sozinho():
                 self._modelo_noite = None  # solta a referência para o modelo sair da memória
-        m = self._modelo_noite
-        return (m or self._dia.get()).infer(frame, conf_th)
+        return self._modelo().infer(frame, conf_th)
 
     def _decide(self, quer_noite: bool) -> None:
         assert self._noite is not None
