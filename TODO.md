@@ -9,7 +9,7 @@
     (`python -m zelo_detector.sonda`); câmera RTSP de mentira para teste; bateria de 8
     câmeras com duas delas por esse caminho.
   - [ ] **O PC do Zelo vai para a chácara, como central (decidido em 12/10, fim da tarde):**
-    passo a passo em `docs/specs/camera-rtsp-propria.md`. Manter o `accept-routes` ligado e
+    passo a passo em `docs/passo-a-passo-chacara.md` (conferidor: `scripts/chacara-confere.ps1`). Manter o `accept-routes` ligado e
     criar duas rotas `/32` pela placa de rede local (câmera 10.0.0.137 e roteador 10.0.0.1);
     reservar o IP da câmera no roteador; medir a internet de lá (as Intelbras passam a vir
     por ela); decidir se o PC sobe o Zelo sozinho depois de queda de energia.

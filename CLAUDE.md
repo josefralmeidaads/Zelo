@@ -274,6 +274,10 @@ uv run zelo-detector    # roda o detector standalone
   (`som.ts`); testes do painel em `apps/panel/test` (`pnpm --filter panel test`).
   `dianoite.Seletor._modelo` não recarrega o 26n liberado. Cuidado pedido: **não mexer no DVR
   nem na rede Intelbras** (nada de varredura; só o endereço pedido).
+  **Decidido depois:** o PC do Zelo vai para a chácara como central (a câmera de lá na rede
+  local, as Intelbras pelo Tailscale). As duas redes são 10.0.0.x: manter `accept-routes`
+  ligado e criar rotas `/32` pela placa local. Roteiro: `docs/passo-a-passo-chacara.md`;
+  conferidor (só lê): `scripts/chacara-confere.ps1`.
   Rollback: `backup/2026-10-12-antes-camera-carecam`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
