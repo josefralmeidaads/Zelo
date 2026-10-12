@@ -44,6 +44,15 @@ function cameras(dvrCanais: number): Record<number, string> {
 }
 
 const nomes = cameras(num(process.env.DVR_CHANNELS, 4));
+// Câmeras de endereço próprio com busca (ZELO_BUSCA_<n> = a rede dela; ver detector/busca.py).
+// O gateway só precisa saber quais são, para o painel mostrar o botão.
+const busca = Object.keys(nomes)
+  .map(Number)
+  .filter(
+    (n) =>
+      /^rtsps?:\/\//i.test(process.env[`ZELO_RTSP_${n}`]?.trim() ?? "") &&
+      Boolean(process.env[`ZELO_BUSCA_${n}`]?.trim()),
+  );
 
 export const config = {
   port: num(process.env.ZELO_PORT, 4800),
@@ -52,6 +61,7 @@ export const config = {
   host: process.env.ZELO_HOST?.trim() || "127.0.0.1",
   channels: Object.keys(nomes).length,
   nomes,
+  busca,
   model: process.env.ZELO_MODEL ?? "yolo26n",
   // Opcional: modelo usado por canal quando a câmera entra em IR (ver detector/dianoite.py).
   modelNoite: process.env.ZELO_MODEL_NOITE?.trim() || undefined,

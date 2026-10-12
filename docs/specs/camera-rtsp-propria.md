@@ -287,6 +287,48 @@ passo 1 e não testa nada, para não bater na rede do escritório.
 - **Alternativa mais limpa** às duas rotas: mudar a faixa do roteador da chácara (ex.:
   192.168.50.x). Acaba o conflito de vez; precisa da senha de administrador do roteador.
 
+## Ligada em 12/10 (15h) e ponte pela TV box (16h30)
+
+- **Vídeo:** a senha de fábrica da família abre o RTSP, mas neste firmware os caminhos são
+  **`/main`** (H.264 2304×1296, 15 quadros/s, ~1.170 kbps, 3,1 ms para decodificar um
+  quadro) e **`/sub`** (H.264 640×360, 15 quadros/s, ~250 kbps, 0,46 ms). Uma lente só,
+  quadro inteiro. A câmera confere a senha antes do caminho (401 = senha, 404 = caminho).
+  ONVIF, telnet e a porta 1300 estão fechados nela.
+- **Rede da chácara:** CGNAT (2º salto 100.72.0.1), NAT que muda de porta por destino, IPv6
+  disponível; roteador Intelbras residencial. Não há redirecionamento de porta possível nem
+  VPN no roteador: só um aparelho lá dentro com túnel de saída.
+- **Ponte:** a TV box (Android 10, Tailscale 1.104.1 pelo APK oficial) na rede Tailscale **do
+  Mateus**, anunciando só `10.0.0.137/32`. Precisa de "Use Tailscale subnets" **desligado**
+  nela (senão aceita o `10.0.0.0/24` do escritório e não repassa nada). Pela ponte: principal
+  a 15,4 quadros/s, abre em 1,2 s; secundário abre em 0,8 s.
+- **Cuidado:** as rotas `10.0.0.30/32` e `10.0.0.31/32` que o notebook anuncia nunca podem
+  ser aprovadas no painel do Tailscale (o PC do escritório devolve o tráfego do DVR ao
+  notebook e as Intelbras caem). A TV box não liga o Tailscale sozinha depois de reiniciar
+  sem a "VPN sempre ativa" do Android.
+
+## Busca da câmera que mudou de endereço (12/10, fim da tarde)
+
+Câmera Wi-Fi sem reserva no roteador troca de IP quando o roteador reinicia. Com
+`ZELO_BUSCA_<n>="<rede dela em CIDR>"` (até 256 endereços) a câmera ganha:
+
+- **busca automática:** 3 tentativas seguidas sem vídeo → o detector percorre a faixa (porta
+  primeiro, em paralelo; depois um `DESCRIBE` do RTSP com a senha e o caminho dela, só em
+  quem tem a porta aberta). No máximo uma a cada 10 min. Parado = custo zero;
+- **botão "Procurar câmera"** no painel, quando ela está sem sinal;
+- achou uma só → troca o endereço das duas URLs (guardado em `.zelo-enderecos.json`, fora do
+  `.env`) e o stream religa na tentativa seguinte. Achou no endereço de sempre → avisa que o
+  problema é outro. Achou duas iguais → não troca.
+
+O MAC não entra na conta: de fora da rede da câmera ele não aparece (só dentro, por ARP).
+**A faixa tem de ser só da câmera.** Como a chácara e o escritório usam `10.0.0.x`, uma busca
+em `10.0.0.0/24` iria para a rede do DVR. Por isso a faixa da chácara é a do **4via6** do
+Tailscale (`fd7a:115c:a1e0:b1a:0:2:a00:0/120` = `10.0.0.0/24` do "site 2"), que a TV box
+precisa anunciar além do `/32`. **Pendente:** essa rota ainda não foi criada na TV box, e o
+caminho 4via6 pelo Android não foi testado; sem ela a busca não tem onde procurar. A saída
+mais simples continua sendo a reserva de DHCP no roteador da chácara.
+
+Testes: `apps/detector/tests/test_busca.py` (câmera RTSP de mentira com senha em 127.0.0.x).
+
 ## O que foi medido sem a câmera (12/10)
 Bateria de 8 câmeras com as câmeras 1 (detectando, com avisos e zonas) e 5 (só ao vivo) como
 câmeras de endereço próprio, servidas por RTSP pela câmera de mentira com as mesmas gravações

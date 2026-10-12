@@ -6,6 +6,7 @@ import {
   type AvisosMsg,
   type AlarmeMsg,
   type ChannelPhase,
+  type BuscaMsg,
   type ChannelStats,
   type ClientMsg,
   decodeFrameBin,
@@ -39,6 +40,8 @@ export interface ZeloState {
   alarmeDisponivel: boolean;
   h264Disponivel: boolean; // o gateway pode mandar o ao vivo em H.264 (econômico)
   nomes: Record<number, string>; // nome de cada câmera (do .env, via gateway)
+  comBusca: number[]; // câmeras com o botão "Procurar câmera"
+  busca: Record<number, BuscaMsg>; // último estado da busca de cada uma
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
   agenda: AgendaMsg | null; // agenda do alarme (do gateway)
   avisos: AvisosMsg | null; // avisos no celular: câmeras marcadas e chave VAPID
@@ -80,6 +83,8 @@ export function useZeloSocket() {
     maxDeteccoes: 4,
     grupos: {},
     nomes: {},
+    comBusca: [],
+    busca: {},
     alarmeDisponivel: false,
     h264Disponivel: false,
     alarme: null,
@@ -182,7 +187,10 @@ export function useZeloSocket() {
                 alarmeDisponivel: msg.alarme,
                 h264Disponivel: msg.h264 === true,
                 nomes: msg.nomes ?? {},
+                comBusca: msg.busca ?? [],
               };
+            case "busca":
+              return { ...s, busca: { ...s.busca, [msg.channel]: msg } };
             case "modo":
               return { ...s, modo: msg.modo };
             case "estado":

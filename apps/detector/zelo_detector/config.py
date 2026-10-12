@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
+import json
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from dotenv import load_dotenv
 
@@ -103,6 +105,55 @@ def _senhas(urls: dict[int, tuple[str, str]]) -> tuple[str, ...]:
     return tuple(sorted(achadas, key=len, reverse=True))
 
 
+def troca_host(url: str, host: str) -> str:
+    """A mesma URL (usuário, senha, porta e caminho) em outro endereço."""
+    p = urlsplit(url)
+    onde = f"[{host}]" if ":" in host else host
+    if p.port:
+        onde += f":{p.port}"
+    return urlunsplit((p.scheme, f"{p.netloc.rpartition('@')[0]}@{onde}" if "@" in p.netloc else onde, p.path, p.query, p.fragment))
+
+
+def _busca(urls: dict[int, tuple[str, str]]) -> dict[int, str]:
+    """ZELO_BUSCA_<n>="<faixa>": onde procurar a câmera n (de endereço próprio) quando ela
+    some — a rede DELA, em CIDR, com até 256 endereços (ver busca.py). Faixa inválida ou
+    maior é ignorada: sem faixa a câmera não tem busca."""
+    out: dict[int, str] = {}
+    for n in urls:
+        faixa = os.environ.get(f"ZELO_BUSCA_{n}", "").strip()
+        if not faixa:
+            continue
+        try:
+            if ipaddress.ip_network(faixa, strict=False).num_addresses <= 256:
+                out[n] = faixa
+        except ValueError:
+            continue
+    return out
+
+
+def arquivo_enderecos() -> Path:
+    """Endereços achados pela busca. Fica com os outros dados (ZELO_DADOS ou a raiz), fora
+    do .env: o .env continua sendo só do usuário."""
+    env = _find_env()
+    return Path(os.environ.get("ZELO_DADOS", "").strip() or (env.parent if env else Path.cwd())) / ".zelo-enderecos.json"
+
+
+def _enderecos(busca: dict[int, str]) -> dict[int, str]:
+    try:
+        lido = json.loads(arquivo_enderecos().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out: dict[int, str] = {}
+    for n, faixa in busca.items():
+        host = lido.get(str(n)) if isinstance(lido, dict) else None
+        try:  # só vale endereço que continua dentro da faixa configurada
+            if isinstance(host, str) and ipaddress.ip_address(host) in ipaddress.ip_network(faixa, strict=False):
+                out[n] = host
+        except ValueError:
+            continue
+    return out
+
+
 # usuário:senha@ de qualquer URL RTSP que apareça num texto (erro do FFmpeg, por exemplo)
 _CREDENCIAL = re.compile(r"(rtsps?://[^\s:/@]+:)[^\s@]+@")
 
@@ -132,6 +183,8 @@ class Config:
     cameras: dict[int, tuple[int, str]]  # câmera -> (canal do DVR, nome)
     urls: dict[int, tuple[str, str]]  # câmera fora do DVR -> (url da detecção, url do ao vivo)
     segredos: tuple[str, ...]  # senhas das URLs próprias (só para mascarar)
+    busca: dict[int, str]  # câmera -> faixa onde procurá-la se mudar de endereço (busca.py)
+    enderecos: dict[int, str]  # câmera -> endereço achado pela busca (muda com o Zelo no ar)
     rtsp_port: int
     model: str
     model_noite: str  # vazio = mesmo modelo dia e noite. Ver dianoite.py
@@ -197,7 +250,9 @@ class Config:
         Câmera com endereço próprio (ZELO_RTSP_<n>): subtype 0 = a 1ª URL, outro = a 2ª."""
         propria = self.urls.get(channel)
         if propria:
-            return propria[0] if subtype == 0 else propria[1]
+            url = propria[0] if subtype == 0 else propria[1]
+            achado = self.enderecos.get(channel)
+            return troca_host(url, achado) if achado else url
         auth = f"{self.user}:{self.password}@" if self.password else ""
         canal_dvr = self.cameras.get(channel, (channel, ""))[0]
         return (
@@ -237,6 +292,7 @@ def load_config() -> Config:
     urls = _urls()
     cameras = _cameras(_int("DVR_CHANNELS", 4), urls)
     urls = {n: u for n, u in urls.items() if n in cameras}
+    busca = _busca(urls)
     channels = len(cameras)
     return Config(
         host=os.environ.get("DVR_HOST", ""),
@@ -246,6 +302,8 @@ def load_config() -> Config:
         cameras=cameras,
         urls=urls,
         segredos=_senhas(urls),
+        busca=busca,
+        enderecos=_enderecos(busca),
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
         model_noite=os.environ.get("ZELO_MODEL_NOITE", "").strip(),

@@ -36,6 +36,14 @@
     notebook o anúncio antigo (`tailscale set --advertise-routes=`, o usuário roda); limitar no
     painel do Tailscale o que a TV box alcança (ACL); apagar as duas rotas `/32` locais do
     notebook; reserva de DHCP da câmera no roteador da chácara.
+  - [x] **Busca da câmera que mudou de endereço** (`ZELO_BUSCA_<n>`, `busca.py`): automática
+    depois de 3 falhas seguidas (uma a cada 10 min) e botão "Procurar câmera" no painel;
+    reconhece pelo vídeo com a senha dela, guarda o endereço em `.zelo-enderecos.json`.
+    Testada com câmera de mentira.
+  - [ ] Busca, o que falta: a TV box anunciar a rede da chácara por 4via6
+    (`fd7a:115c:a1e0:b1a:0:2:a00:0/120`), aprovar no painel do Tailscale, pôr
+    `ZELO_BUSCA_5` no `.env` e testar com a câmera de verdade (o 4via6 no Android não foi
+    testado). Enquanto isso a busca fica desligada.
   - [ ] **Stream da detecção desta câmera:** hoje é o `/main` (2304×1296). O `/sub` já vem em
     640×360, quase o tamanho da entrada do modelo (640×384), com 1/7 do custo de decodificar
     e 1/5 da banda (importa quando ela vier pelo relay do Tailscale). Gravar gente e carro nos

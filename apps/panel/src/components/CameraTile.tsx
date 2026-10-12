@@ -1,5 +1,5 @@
-import type { Box, Ponto } from "@zelo/protocol";
-import { Loader2, Lock, Maximize2, VideoOff } from "lucide-react";
+import type { Box, BuscaMsg, Ponto } from "@zelo/protocol";
+import { Loader2, Lock, Maximize2, Search, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { type Camadas, desenha } from "@/lib/desenho";
@@ -13,6 +13,24 @@ const PHASE_LABEL: Record<string, string> = {
   erro: "Sem sinal",
   parado: "Parado",
 };
+
+// Busca da câmera que mudou de endereço (só câmeras com ZELO_BUSCA_<n>).
+function textoBusca(b: BuscaMsg): string {
+  switch (b.estado) {
+    case "procurando":
+      return "Procurando a câmera na rede dela…";
+    case "achou":
+      return `Achei a câmera em ${b.endereco}. Reconectando…`;
+    case "igual":
+      return "A câmera responde no endereço de sempre.";
+    case "varias":
+      return "Achei mais de uma câmera igual; não troquei o endereço.";
+    case "nao_achou":
+      return "Não achei a câmera. Confira se ela e a ponte da rede estão ligadas.";
+    default:
+      return "A busca falhou.";
+  }
+}
 
 interface Props {
   channel: number;
@@ -37,6 +55,9 @@ interface Props {
   onIgnorar?: (acao: { caixa?: number[]; indice?: number }) => void;
   // Ao vivo econômico: este aparelho não conseguiu decodificar o H.264 (volta ao JPEG).
   onSemH264?: () => void;
+  // Câmera com busca de endereço: o botão aparece quando ela está sem sinal.
+  onBuscar?: () => void;
+  busca?: BuscaMsg;
 }
 
 /** Toque na tela -> ponto normalizado da imagem (o canvas usa object-contain). */
@@ -86,6 +107,8 @@ export function CameraTile({
   onPontos,
   onIgnorar,
   onSemH264,
+  onBuscar,
+  busca,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [temQuadro, setTemQuadro] = useState(false);
@@ -287,6 +310,26 @@ export function CameraTile({
               <span className="text-sm font-medium">{PHASE_LABEL[view?.phase ?? "parado"] || "Abrindo…"}</span>
               {view?.detail && view.phase === "erro" && (
                 <span className="max-w-full truncate text-xs text-white/70">{view.detail}</span>
+              )}
+              {onBuscar && busca && (
+                <span className="text-center text-xs text-white/85" aria-live="polite">
+                  {textoBusca(busca)}
+                </span>
+              )}
+              {onBuscar && view?.phase === "erro" && (
+                <button
+                  type="button"
+                  onClick={onBuscar}
+                  disabled={busca?.estado === "procurando"}
+                  className="pointer-events-auto mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-white/15 px-4 text-sm font-medium text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:cursor-default disabled:opacity-60"
+                >
+                  {busca?.estado === "procurando" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Search className="h-4 w-4" aria-hidden />
+                  )}
+                  Procurar câmera
+                </button>
               )}
             </div>
           </div>

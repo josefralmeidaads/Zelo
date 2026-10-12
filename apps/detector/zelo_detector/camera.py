@@ -30,6 +30,7 @@ import numpy as np
 from av.bitstream import BitStreamFilterContext
 from av.codec.hwaccel import HWAccel
 
+from . import busca
 from .avisos import _LETRA, AvisosCamera, foto_teste
 from .config import Caixa, Config
 from .dianoite import Seletor
@@ -678,6 +679,7 @@ class _Stream(threading.Thread):
         self.sub = sub
         self._parar = threading.Event()
         self._transmitiu = False  # a tentativa atual chegou a receber quadros
+        self._falhas = 0  # tentativas seguidas sem vídeo (ver busca.py)
         # Último sinal de vida desta thread (pacote lido, tentativa, erro, espera). Stream
         # aberto que fica muito tempo sem sinal está travado: ver __main__._vigia.
         self.sinal = time.time()
@@ -704,6 +706,12 @@ class _Stream(threading.Thread):
             except Exception as err:  # noqa: BLE001
                 if self._parar.is_set():
                     break
+                # Câmera com busca (ZELO_BUSCA_<n>) que não abre várias vezes seguidas pode
+                # ter mudado de endereço: procura em segundo plano. Quem não tem busca, ou
+                # buscou há pouco, não faz nada aqui.
+                self._falhas = 0 if self._transmitiu else self._falhas + 1
+                if self._falhas >= busca.FALHAS_PARA_BUSCAR:
+                    busca.pede(self.canal.channel)
                 if self._transmitiu and time.time() - inicio >= _ESTAVEL_S:
                     backoff = _ESPERA_MIN_S
                 self.sinal = time.time()

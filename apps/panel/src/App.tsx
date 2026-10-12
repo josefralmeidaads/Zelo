@@ -244,6 +244,8 @@ export function App() {
         setSemH264(true);
       }}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+      onBuscar={state.comBusca.includes(ch) ? () => send({ type: "buscarCamera", channel: ch }) : undefined}
+      busca={state.busca[ch]}
       onAbrir={sozinha ? undefined : () => abrir(ch)}
       camadas={{
         zonas: state.zonas[ch],

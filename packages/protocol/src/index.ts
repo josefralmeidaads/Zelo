@@ -159,6 +159,24 @@ export interface HelloMsg {
   alarme: boolean; // central de alarme configurada (ALARME_MAC/ALARME_SENHA no .env)
   nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
   h264?: boolean; // o ao vivo pode ir em H.264 (o stream de exibição é o substream do DVR)
+  busca?: number[]; // câmeras que podem ser procuradas se mudarem de endereço (ZELO_BUSCA_<n>)
+}
+
+/**
+ * Busca de uma câmera de endereço próprio que mudou de IP (detector/busca.py): o detector
+ * percorre a rede dela e a reconhece pelo vídeo. "igual" = está no endereço de sempre;
+ * "varias" = mais de uma igual, não troca. Automática depois de falhas seguidas ou pelo botão.
+ */
+export type EstadoBusca = "procurando" | "achou" | "igual" | "nao_achou" | "varias" | "erro";
+
+export interface BuscaMsg {
+  type: "busca";
+  channel: number;
+  estado: EstadoBusca;
+  manual?: boolean; // pedida pelo botão do painel
+  endereco?: string; // onde a câmera respondeu (achou/igual)
+  quantas?: number;
+  detalhe?: string;
 }
 
 /** Troca de modo: painel → gateway → detector, e gateway → todos os painéis. */
@@ -394,7 +412,8 @@ export type ServerMsg =
   | IgnorarMsg
   | ZonasMsg
   | ZonaEventoMsg
-  | AlertaMsg;
+  | AlertaMsg
+  | BuscaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -449,6 +468,12 @@ export interface AlarmePedidoMsg {
   pedido: "armar" | "desarmar" | "atualizar" | "ver" | "sai";
 }
 
+/** Botão "Procurar câmera": só vale para câmera com busca (HelloMsg.busca). */
+export interface BuscarCameraMsg {
+  type: "buscarCamera";
+  channel: number;
+}
+
 export type ClientMsg =
   | ToggleMsg
   | ModoMsg
@@ -463,7 +488,8 @@ export type ClientMsg =
   | IgnorarCaixaMsg
   | ZonaSalvarMsg
   | ZonaLigarMsg
-  | ZonaTestarMsg;
+  | ZonaTestarMsg
+  | BuscarCameraMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

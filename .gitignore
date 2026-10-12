@@ -35,4 +35,6 @@ kernel.errors.txt
 gravacoes/
 medicoes/
 .zelo-push.json
+# endereço achado pela busca de câmera (detector/busca.py)
+.zelo-enderecos.json
 .zelo-eventos/

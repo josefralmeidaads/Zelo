@@ -344,6 +344,7 @@ const hello = (): HelloMsg => ({
   alarme: alarme !== undefined,
   nomes: config.nomes,
   h264: h264Disponivel,
+  busca: config.busca,
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -599,6 +600,10 @@ detector.on("message", (msg: ServerMsg) => {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
     return;
   }
+  if (msg.type === "busca") {
+    const onde = msg.endereco ? ` em ${msg.endereco}` : "";
+    logHora(`[busca] câmera ${msg.channel}: ${msg.estado}${onde}${msg.manual ? " (pelo painel)" : ""}`);
+  }
   let data: string;
   if (msg.type === "snapshot") {
     salvaFoto(msg.channel, JSON.stringify(msg));
@@ -819,6 +824,9 @@ wss.on("connection", (ws, req) => {
         logHora(`[painel] zona ${msg.zona} da câmera ${ch} -> ${msg.ligada ? "ligada" : "desligada"}`);
         break;
       }
+      case "buscarCamera":
+        if (config.busca.includes(msg.channel)) detector.send({ type: "buscar", channel: msg.channel });
+        break;
       case "zonaTestar":
         if (!Number.isInteger(msg.channel) || msg.channel < 1 || msg.channel > config.channels) break;
         if (TIPOS_ZONA.includes(msg.zona)) testaZona(msg.channel, msg.zona);

@@ -9,8 +9,9 @@ import sys
 import threading
 import time
 
+from . import busca
 from .camera import Canal, ChannelState, emit
-from .config import load_config
+from .config import arquivo_enderecos, load_config
 from .dianoite import Dia, Seletor, SobDemanda
 from .model import MODELS_DIR
 
@@ -48,7 +49,7 @@ def _vigia(canais: dict[int, Canal], limite: float = VIGIA_S, arma: bool = True)
 
 
 def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
-    """Linhas JSON do stdin (do gateway): toggle, modo, detectar, assistir, avisos e zonas."""
+    """Linhas JSON do stdin (do gateway): toggle, modo, detectar, assistir, avisos, zonas e buscar."""
     for line in sys.stdin:
         try:
             msg = json.loads(line)
@@ -105,6 +106,9 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
             if canal and zona in ("invasao", "campainha"):
                 pts = msg.get("pontos") or []
                 canal.pede_teste(zona, [(float(p[0]), float(p[1])) for p in pts])
+        elif tipo == "buscar":
+            # Botão do painel: procurar de novo a câmera que mudou de endereço (busca.py).
+            busca.pede(msg.get("channel"), manual=True)
         elif tipo == "assistir":
             vendo = set(msg.get("channels", []))
             economico = set(msg.get("h264", []))  # painéis que recebem o H.264 do DVR
@@ -150,6 +154,8 @@ def main() -> int:
         file=sys.stderr,
     )
 
+    if cfg.busca:
+        busca.ativo = busca.Buscador(cfg, emit, arquivo_enderecos())
     canais: dict[int, Canal] = {}
     for ch in range(1, cfg.channels + 1):
         # Padrão até o gateway mandar o estado salvo: detecção nas primeiras 4.
