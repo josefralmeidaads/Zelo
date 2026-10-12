@@ -261,6 +261,26 @@ export function App() {
     { id: "ajustes", texto: "Ajustes", Icone: SlidersHorizontal },
   ];
   const armado = state.alarme?.situacao === "armado";
+  // Qual ao vivo este aparelho está recebendo agora. Aparece só com vídeo correndo; o toque
+  // leva aos Ajustes, onde se troca. Texto além da cor (não depende de enxergar o verde).
+  const chipVideo = (
+    <button
+      type="button"
+      onClick={() => setAba("ajustes")}
+      aria-label={`Vídeo ao vivo no modo ${economico ? "econômico" : "normal"}: abrir os ajustes`}
+      title={
+        economico
+          ? "Ao vivo econômico: o vídeo do DVR como ele é (H.264), cerca de 10× menos dados"
+          : "Ao vivo normal: uma imagem por quadro (JPEG)"
+      }
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs md:min-h-8 ${
+        economico ? "border-[color:var(--color-ok)] text-[color:var(--color-ok)]" : "text-muted-foreground"
+      }`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+      {economico ? "Econômico" : "Normal"}
+    </button>
+  );
 
   return (
     // Áreas seguras (PWA em tela cheia): entalhe na horizontal; em cima e embaixo, o
@@ -369,6 +389,7 @@ export function App() {
                       </button>
                     ))}
                   </div>
+                  {chipVideo}
                 </>
               ) : (
                 <>
@@ -382,9 +403,11 @@ export function App() {
                     ]}
                   />
                   <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={ativos || undefined}>
-                    detecção {detectar.size}/{state.maxDeteccoes}
+                    <span className="sm:hidden">det.</span>
+                    <span className="hidden sm:inline">detecção</span> {detectar.size}/{state.maxDeteccoes}
                     <span className="hidden md:inline">{ativos && ` · ${ativos}`}</span>
                   </span>
+                  {vista === "todas" && chipVideo}
                   <button
                     type="button"
                     onClick={trocaGrade}
