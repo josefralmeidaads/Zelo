@@ -41,7 +41,8 @@ PORTAS_DE_RISCO = {
     1300: "serviço de comando que aceita ordens sem senha (CVE-2026-31077)",
 }
 CAMINHOS = {
-    8554: ("/profile0", "/profile1", "/profile2", "/profile3"),
+    # /main e /sub: firmware ZJ_CG32-2201 (câmera da chácara), que não tem /profileN
+    8554: ("/main", "/sub", "/profile0", "/profile1", "/profile2", "/profile3"),
     554: ("/live/ch00_0", "/live/ch00_1", "/onvif1", "/onvif2", "/11", "/12"),
 }
 _CRED = re.compile(r"(rtsps?://[^\s:/@]+:)[^\s@]+@")

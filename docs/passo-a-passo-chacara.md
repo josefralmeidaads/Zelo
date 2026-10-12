@@ -51,6 +51,9 @@ Dados da câmera: endereço `10.0.0.137`, MAC `48:8F:4C:C6:08:D7`, Wi-Fi "Imicro
 
    Depois troque o final para `/profile1`. Guarde um print de cada imagem.
 
+   **Resultado em 12/10:** nesta câmera os caminhos são `/main` e `/sub` (o `/profile0` não
+   existe e o VLC só diz "não pode ser aberta"). Trocar o final do endereço por `/main`.
+
 7. **Abra o Zelo pelo atalho** e confira no painel que as 4 câmeras Intelbras aparecem como
    sempre.
 
@@ -91,6 +94,11 @@ Remove-NetRoute -DestinationPrefix 10.0.0.1/32 -Confirm:$false
 
 Para tirar a câmera do Zelo: apagar `ZELO_RTSP_5` e `ZELO_CAMERA_5` do `.env` e reiniciar.
 Para voltar o Zelo a como estava antes desta rodada: tag `backup/2026-10-12-antes-camera-carecam`.
+
+## Antes de levar o notebook embora
+
+Apagar as duas rotas (seção "Para desfazer"). Elas ficam gravadas no Windows: fora da chácara,
+o endereço da câmera continuaria saindo pelo Wi-Fi e ela não seria achada pelo Tailscale.
 
 ## Para decidir se o notebook fica lá
 

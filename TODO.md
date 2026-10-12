@@ -8,7 +8,31 @@
   - [x] O Zelo aceita câmera de endereço RTSP próprio (`ZELO_RTSP_<n>`); sonda
     (`python -m zelo_detector.sonda`); câmera RTSP de mentira para teste; bateria de 8
     câmeras com duas delas por esse caminho.
-  - [ ] **O PC do Zelo vai para a chácara, como central (decidido em 12/10, fim da tarde):**
+  - [x] **Ligada em 12/10, 15h, com o notebook na chácara.** A senha de fábrica abre o vídeo, mas
+    neste firmware (`ZJ_CG32-2201_V8.57.83`) os caminhos são **`/main`** (H.264 2304×1296,
+    15 quadros/s, ~1.170 kbps, 3,1 ms para decodificar um quadro) e **`/sub`** (H.264 640×360,
+    15 quadros/s, ~250 kbps), não `/profile0`. Uma lente só no vídeo, quadro inteiro. ONVIF
+    (6688), telnet (23) e a porta de comando (1300) estão **fechados** nesta câmera. As 5
+    câmeras entregam quadro; com a 5ª cadastrada e fechada o custo é o mesmo (detector 40,4% →
+    38,8% de um núcleo, dentro do ruído).
+  - [ ] **Ponte para ver a câmera sem o notebook na chácara.** Medido lá: a internet é
+    **CGNAT** (2º salto 100.72.0.1; NAT que muda de porta por destino) e o roteador é um
+    Intelbras residencial (sem VPN): **não existe redirecionamento de porta nem VPN no
+    roteador**. Só um aparelho ligado lá com túnel de saída resolve. Escolha do usuário: a TV
+    box que já está lá (TouroBox, Android sem Play Store, risco aceito por ele), com o
+    Tailscale anunciando **só `10.0.0.137/32`**. Depois: aprovar a rota no painel do
+    Tailscale, desligar a expiração da chave da TV box, limitar o que ela alcança (ACL) e,
+    **antes de levar o notebook embora, apagar as duas rotas `/32` locais** (senão o endereço
+    da câmera continua saindo pelo Wi-Fi).
+  - [ ] **Stream da detecção desta câmera:** hoje é o `/main` (2304×1296). O `/sub` já vem em
+    640×360, quase o tamanho da entrada do modelo (640×384), com 1/7 do custo de decodificar
+    e 1/5 da banda (importa quando ela vier pelo relay do Tailscale). Gravar gente e carro nos
+    dois ao mesmo tempo (`chacara-main.mkv`/`chacara-sub.mkv` em `gravacoes/`) e comparar por
+    eventos antes de trocar. Pedido do usuário: ficar no padrão das outras (640×360 no ao
+    vivo, 640×384 no modelo).
+  - [ ] Bateria completa com a câmera de verdade (A/B com e sem ela detectando, 8 câmeras,
+    avisos conferidos a olho) e relatório — ainda não feita.
+  - [x] **O PC do Zelo foi para a chácara (12/10):**
     passo a passo em `docs/passo-a-passo-chacara.md` (conferidor: `scripts/chacara-confere.ps1`). Manter o `accept-routes` ligado e
     criar duas rotas `/32` pela placa de rede local (câmera 10.0.0.137 e roteador 10.0.0.1);
     reservar o IP da câmera no roteador; medir a internet de lá (as Intelbras passam a vir
