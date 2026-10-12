@@ -12,6 +12,10 @@ const CHAVE = "zelo.video";
 const CHAVE_FALHOU = "zelo.video.semH264";
 
 export function lerModoVideo(): ModoVideo {
+  // ?video=economico|normal no endereço vale só para aquela abertura (medir um modo contra o
+  // outro no mesmo aparelho sem mexer no que está salvo).
+  const pedido = new URLSearchParams(location.search).get("video");
+  if (pedido === "economico" || pedido === "normal") return pedido;
   try {
     const v = localStorage.getItem(CHAVE);
     return v === "economico" || v === "normal" ? v : "auto";
@@ -144,6 +148,7 @@ export class DecodificadorH264 {
   #pronto = false; // já passou por um quadro-chave desde a última (re)configuração
   #seq = -1;
   readonly #caixas = new Map<number, Box[]>();
+  #ultimas: Box[] = []; // o cabeçalho só traz as caixas quando mudam
   #saiu = false;
   #vigia: ReturnType<typeof setTimeout> | undefined;
 
@@ -153,7 +158,8 @@ export class DecodificadorH264 {
     private readonly aoFalhar: () => void,
   ) {}
 
-  pacote(h: { seq: number; key: boolean; codec?: string; boxes: Box[] }, dados: Uint8Array): void {
+  pacote(h: { seq: number; key: boolean; codec?: string; boxes?: Box[] }, dados: Uint8Array): void {
+    if (h.boxes) this.#ultimas = h.boxes;
     const buraco = this.#seq >= 0 && h.seq !== this.#seq + 1;
     this.#seq = h.seq;
     if (buraco && !h.key) this.#pronto = false;
@@ -174,7 +180,7 @@ export class DecodificadorH264 {
     }
     const ts = h.seq * 1000;
     if (this.#caixas.size > 60) this.#caixas.clear();
-    this.#caixas.set(ts, h.boxes);
+    this.#caixas.set(ts, this.#ultimas);
     try {
       dec.decode(new EncodedVideoChunk({ type: h.key ? "key" : "delta", timestamp: ts, data: quadro }));
     } catch {

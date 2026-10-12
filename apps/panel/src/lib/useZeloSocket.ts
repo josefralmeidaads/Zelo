@@ -94,6 +94,9 @@ export function useZeloSocket() {
   const wsRef = useRef<WebSocket | null>(null);
   const ouvintes = useRef(new Map<number, Set<Ouvinte>>());
   const statsEm = useRef(new Map<number, number>());
+  // Quadros que chegaram por câmera desde a última legenda: o "fps" mostrado é o que este
+  // aparelho de fato recebeu (em rede fraca o gateway descarta), não o que a câmera manda.
+  const chegaram = useRef(new Map<number, number>());
 
   useEffect(() => {
     let closed = false;
@@ -124,12 +127,18 @@ export function useZeloSocket() {
       if (recebidos <= 16 || agora - confirmadoEm >= RECEBI_MS) confirma();
       else confirmaDepois ??= setTimeout(confirma, RECEBI_MS);
       for (const cb of ouvintes.current.get(ch) ?? []) cb(q);
+      const n = (chegaram.current.get(ch) ?? 0) + 1;
+      chegaram.current.set(ch, n);
       const stats = q.header.stats; // no H.264 só vem nos quadros-chave
-      if (!stats || agora - (statsEm.current.get(ch) ?? 0) < STATS_MS) return;
+      const antes = statsEm.current.get(ch) ?? 0;
+      if (!stats || agora - antes < STATS_MS) return;
       statsEm.current.set(ch, agora);
+      chegaram.current.set(ch, 0);
+      // 1ª legenda (ou volta depois de parado): ainda sem intervalo para medir
+      const fps = antes && agora - antes < 5000 ? Math.round((n / (agora - antes)) * 10000) / 10 : stats.fps;
       setState((s) => {
         const views = new Map(s.views);
-        views.set(ch, { ...views.get(ch), phase: "streaming", stats });
+        views.set(ch, { ...views.get(ch), phase: "streaming", stats: { ...stats, fps } });
         return { ...s, views };
       });
     };

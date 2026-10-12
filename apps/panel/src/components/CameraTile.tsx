@@ -146,9 +146,10 @@ export function CameraTile({
       try {
         const blob = new Blob([q.jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" });
         const bmp = await createImageBitmap(blob);
-        if (vivo && canvasRef.current) desenha(canvasRef.current, bmp, q.header.boxes, camadasRef.current);
+        const boxes = q.header.boxes ?? [];
+        if (vivo && canvasRef.current) desenha(canvasRef.current, bmp, boxes, camadasRef.current);
         ultimo.current?.bmp.close();
-        ultimo.current = { bmp, boxes: q.header.boxes };
+        ultimo.current = { bmp, boxes };
         if (vivo && primeiro) {
           primeiro = false;
           setTemQuadro(true);
