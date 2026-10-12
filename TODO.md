@@ -1,5 +1,36 @@
 # TODO
 
+## Branch feat/camera-carecam (12/10/2026, meio-dia) — relatório em docs/relatorio-2026-10-12-camera.md
+
+- [ ] **Câmera "Chácara Rodrigues" (app CareCam Pro) no Zelo**, com o mesmo padrão das
+  Intelbras (detecção, avisos, zonas, ao vivo econômico, mesma latência), sem PTZ. Mantidos:
+  no máximo 4 detectando e 8 câmeras. Passo a passo em `docs/specs/camera-rtsp-propria.md`.
+  - [x] O Zelo aceita câmera de endereço RTSP próprio (`ZELO_RTSP_<n>`); sonda
+    (`python -m zelo_detector.sonda`); câmera RTSP de mentira para teste; bateria de 8
+    câmeras com duas delas por esse caminho.
+  - [ ] **Depende do local:** a câmera (10.0.0.137) está na rede da chácara, que este PC não
+    alcança (o DVR, na do escritório, alcança). Rodar a sonda lá para saber se este firmware
+    (`ZJ_CG32-2201_V8.57.83`) serve RTSP (porta 8554) ou ONVIF (6688).
+  - [ ] **Depende de você:** um computador sempre ligado na chácara com Tailscale (as duas
+    redes usam 10.0.0.x: 4via6, ou mudar a faixa do roteador de lá).
+  - [ ] Duas lentes: se o stream vier com as duas empilhadas, fazer o recorte por lente
+    (cada lente = uma câmera do Zelo) e medir a precisão.
+  - [ ] Com a câmera de verdade: custo de decodificar (a sonda mede), A/B com e sem ela,
+    avisos conferidos a olho por um dia.
+  - [ ] Trocar a senha da conta do CareCam Pro (foi escrita no chat; não foi usada nem gravada).
+- [x] **"Automático" ficava em "Normal" no 4G.** Causa: uma única falha passageira do
+  decodificador H.264 (o iPhone toma o decodificador do app que sai da frente) era gravada
+  para sempre no aparelho. Agora uma falha recomeça no próximo quadro-chave; só 3 seguidas
+  levam ao normal, por 5 min e só naquela abertura. A marca antiga some sozinha.
+  - [ ] Usuário: conferir no iPhone (abrir no 4G em Automático; sair do app e voltar).
+- [x] **Teste de campainha/invasão às vezes sem som no painel aberto.** Causas no código: o
+  som desistia em 0,4 s com o áudio ainda ligando, e nada o retomava quando o som da própria
+  notificação o interrompia. Agora fica pendente até 4 s, toca de novo ao voltar de uma
+  interrupção e o áudio é religado quando o app volta para a frente.
+  - [ ] Usuário: conferir no iPhone (não dá para reproduzir a interrupção fora do aparelho).
+- [x] 26n recarregado logo depois de liberado no modo 26s (2 de 12 partidas; ficava ~65 MB na
+  memória à toa): `dianoite.Seletor._modelo`.
+
 ## Branch feat/ultra-8-cameras (12/10/2026, manhã) — relatório em docs/relatorio-2026-10-12-ultra.md
 
 - [x] **Alerta de zona no toque**: quem já vinha sendo seguido alerta na 1ª inferência com os

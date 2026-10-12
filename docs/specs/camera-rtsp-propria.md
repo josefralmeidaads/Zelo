@@ -1,0 +1,123 @@
+# Câmera fora do DVR (endereço RTSP próprio) — e a câmera do app CareCam Pro
+
+Pedido (12/10/2026): ligar ao Zelo a câmera "Chácara Rodrigues", que hoje só aparece no app
+CareCam Pro, com o mesmo padrão das câmeras Intelbras (detecção, avisos, zonas, ao vivo
+econômico, mesma latência) e sem piorar nada. Sem PTZ. Regras que continuam valendo: **no
+máximo 4 câmeras detectando ao mesmo tempo** e **no máximo 8 câmeras** no painel.
+
+## O que o Zelo passou a aceitar
+
+Qualquer câmera que entregue **RTSP** entra como câmera de endereço próprio, no `.env`:
+
+```
+ZELO_RTSP_5="rtsp://usuario:SENHA@endereco:porta/caminho-da-deteccao|rtsp://usuario:SENHA@endereco:porta/caminho-do-ao-vivo"
+ZELO_CAMERA_5="|Chácara Rodrigues"
+```
+
+- A 1ª URL faz o papel do stream principal do DVR (**detecção**: o de mais definição); a 2ª,
+  o do substream (**ao vivo**: o menor, de preferência H.264). Uma URL só = a mesma para os dois.
+- O número é a posição no painel, contínua (com 4 canais do DVR, a próxima é a 5).
+- Dali para a frente é o mesmo caminho das outras: portão de movimento, modelo, zoom, avisos,
+  zonas, foto de perto, ao vivo econômico (se o ao vivo for H.264), reconexão, cães de guarda.
+  As câmeras do DVR não mudam (o endereço delas é montado como sempre; há teste disso).
+- **Parada, custa zero**: como qualquer câmera, só abre conexão se estiver entre as que
+  detectam ou se alguém abrir o ao vivo dela.
+- A senha fica só no `.env`. Em log e no painel a URL sai como `rtsp://usuario:***@…`.
+- Caractere especial na senha vai escapado na URL (`@` = `%40`, `#` = `%23`, `:` = `%3A`).
+
+Ferramentas:
+
+- **Sonda** (não altera nada na câmera; a senha é perguntada, não vai na linha de comando):
+  ```
+  cd apps\detector
+  .venv\Scripts\python -m zelo_detector.sonda <endereço da câmera>
+  .venv\Scripts\python -m zelo_detector.sonda --camera 5      (confere a ZELO_RTSP_5 do .env)
+  ```
+  Pergunta os streams por ONVIF (portas 6688, 80, 8899, 2020) e, sem ONVIF, tenta os caminhos
+  comuns (porta 8554: `/profile0`, `/profile1`). Para cada stream diz codec, tamanho,
+  quadros/s, kbps, intervalo entre quadros-chave, tempo para abrir e custo de decodificar, e
+  imprime as duas linhas do `.env` com `<SENHA>` no lugar da senha.
+- **Câmera RTSP de mentira** (`scripts/rtsp-teste.py`): serve gravações por RTSP em 127.0.0.1,
+  para testar esse caminho sem a câmera. Foi com ela que a bateria de 12/10 rodou.
+
+## A câmera "Chácara Rodrigues" (dos prints)
+
+| | |
+|---|---|
+| App | CareCam Pro |
+| Firmware | `ZJ_CG32-2201_V8.57.83` (SDK 3252000), modelo "Test0001" |
+| Rede | Wi-Fi "Imicro Chacara Rodrigues", IP **10.0.0.137**, modo P2P / Encaminhar |
+| Tipo | duas lentes ("Modo de Ecrã Dividido"), com PTZ (que não será usado) |
+
+### O que foi verificado daqui (12/10, 11h50)
+- **10.0.0.137 não responde deste PC** (nem ping, nem as portas 8554, 6688, 554, 80, 8080,
+  8899, 5000), enquanto o DVR (10.0.0.30) responde. A câmera está em **outra rede** — a da
+  chácara — que por acaso usa a mesma faixa 10.0.0.x do escritório. O Tailscale de hoje só
+  leva este PC até a rede do escritório.
+- Não entrei na conta do CareCam Pro (derrubaria quem está usando, e senha de conta não é
+  coisa para o Zelo guardar). A senha que veio na conversa não foi usada nem gravada em
+  lugar nenhum; **vale trocá-la**, já que ficou escrita num chat.
+
+### O que a pesquisa indica (precisa ser conferido na câmera)
+Câmeras desta família costumam ter, na rede local, sem depender da nuvem:
+- **RTSP na porta 8554**: `/profile0` (principal) e `/profile1` (secundário);
+- **ONVIF na porta 6688**, usuário `admin` e uma senha de fábrica conhecida (está nas fontes
+  abaixo; não a repito aqui).
+
+Isso vem de relatos de donos de câmeras CareCam, não de documentação do fabricante, e varia
+com o firmware. **Não há confirmação para o `ZJ_CG32-2201_V8.57.83`.** Se esta câmera não
+servir RTSP nem ONVIF, ela não entra no Zelo sem trocar o firmware — e isso eu não
+recomendo (risco de perder a câmera). O caminho pela nuvem/P2P do app fica fora por regra do
+projeto: não dá a mesma latência e exigiria a conta.
+
+### Duas lentes
+O app mostra duas imagens, uma em cima da outra. Câmeras assim costumam mandar no RTSP **um
+quadro só com as duas lentes empilhadas**. Se for o caso, a detecção perde precisão (cada
+lente fica com metade da altura na entrada do modelo) e o certo é tratar cada lente como
+uma câmera, com recorte. Isso **ainda não está feito**: só dá para acertar vendo o stream de
+verdade. A sonda avisa quando a imagem vem mais alta que 4:3.
+
+## Passo a passo para você
+
+1. **Na chácara, com um notebook no Wi-Fi de lá** (com este repositório, ou só a pasta
+   `apps/detector` com a `.venv`): rode a sonda no IP da câmera.
+   ```
+   cd apps\detector
+   .venv\Scripts\python -m zelo_detector.sonda 10.0.0.137
+   ```
+   Na senha, tente a de fábrica do ONVIF dessa família (fontes abaixo). Me mande a saída —
+   ela não mostra senha. Se não abrir nada, veja no app CareCam Pro se existe alguma opção
+   de ONVIF/RTSP/NVR em "Configurações do dispositivo" ou "Outro" e me diga o que aparece.
+2. **Se abriu:** troque a senha de fábrica (se o app deixar) e me diga se na chácara existe
+   algum computador que fique sempre ligado. É ele que leva o vídeo até este PC:
+   - instalar o Tailscale nele, na mesma conta do escritório;
+   - como as duas redes usam 10.0.0.x, anunciar a rede da chácara pelo **4via6** do Tailscale
+     (ele dá a cada local um endereço próprio, sem conflito) — ou mudar a faixa do roteador
+     da chácara para outra (ex.: 10.0.50.x) e anunciar como sub-rede comum;
+   - aprovar a rota no painel de administração do Tailscale.
+   São mudanças de rede/Tailscale: quem faz é você (ou o administrador da conta). Eu acompanho
+   e confiro daqui com `tailscale ping` e com a sonda.
+3. **No `.env` deste PC** (eu ajudo com as linhas exatas quando houver o endereço):
+   `ZELO_RTSP_5=...` e `ZELO_CAMERA_5="|Chácara Rodrigues"`. Reiniciar pelo atalho.
+4. **No painel:** a câmera aparece como a 5ª. Para ela detectar, marque-a em Ajustes — como o
+   teto é de 4 detectando, a que estava há mais tempo sai (o painel avisa qual). Avisos e
+   zonas se configuram nela como nas outras.
+5. **Medir antes de deixar** (eu faço): `sonda --camera 5`, linha de base e A/B com e sem a
+   câmera, e os avisos dela conferidos a olho por um dia.
+
+## O que foi medido sem a câmera (12/10)
+Bateria de 8 câmeras com as câmeras 1 (detectando, com avisos e zonas) e 5 (só ao vivo) como
+câmeras de endereço próprio, servidas por RTSP pela câmera de mentira com as mesmas gravações
+das outras baterias. Números em `docs/relatorio-2026-10-12-camera.md`.
+
+O que essa bateria **não** diz: quanto custa decodificar o stream desta câmera de verdade
+(depende da resolução, do codec e dos quadros por segundo dela — a sonda mede) nem como a
+rede da chácara se comporta.
+
+## Fontes
+- [CareCam Pro and Onvif (F1ATB)](https://f1atb.fr/carecam-pro-and-onvif/) — ONVIF pelo ONVIF Device Manager, usuário, senha de fábrica e a porta 6688.
+- [ipcamtalk: câmera "Care Cam" Wi-Fi/ONVIF](https://ipcamtalk.com/threads/need-help-for-wi-fi-ethernet-onvif-2-4-complaint-chinese-pan-tilt-ip-camera-care-cam.75265) — porta 6688 e `rtsp://…:8554/profile0`.
+- [ipcamtalk: ONVIF/RTSP em câmera "V360 Pro"](https://ipcamtalk.com/threads/how-to-enable-onvif-rtsp-etc-on-alliexpress-v360-pro-camera.75308/) — `/profile0` e `/profile1` na porta 8554.
+- [ipcamtalk: câmera de duas lentes, como pegar uma lente só](https://ipcamtalk.com/threads/chinese-camera-2-lens-how-to-fetch-only-one-len.73842/) e [duas lentes com RTSP](https://ipcamtalk.com/threads/dual-lens-china-camera-with-rtsp-access.66731/).
+- [Elektroda: firmware só atualiza pelo app CareCamPro](https://www.elektroda.com/rtvforum/topic3724699.html).
+- [Tailscale: 4via6 (duas redes com a mesma faixa)](https://tailscale.com/kb/1201/4via6-subnets), [sub-redes sobrepostas](https://tailscale.com/kb/1092/overlapping-ip-ranges), [site a site](https://tailscale.com/docs/features/site-to-site), [tailscale serve](https://tailscale.com/kb/1242/serve).

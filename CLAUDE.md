@@ -256,6 +256,25 @@ uv run zelo-detector    # roda o detector standalone
   (cópia do HEAD em outra pasta via `git archive`), e conferir a olho o que só um lado fez.
   Rollback: `backup/2026-10-12-antes-ultra`; aprovado pelo usuário no celular:
   `aprovado/2026-10-12-4g-no-celular`.
+- **Branch `feat/camera-carecam` (12/10, meio-dia; relatório
+  `docs/relatorio-2026-10-12-camera.md`, spec `docs/specs/camera-rtsp-propria.md`):** câmera
+  **fora do DVR** por `ZELO_RTSP_<n>="<url da detecção>|<url do ao vivo>"` +
+  `ZELO_CAMERA_<n>="|<nome>"` (a 1ª URL = stream principal, a 2ª = substream; senha só no
+  `.env`, mascarada em todo log por `Config.mascara`); teto de **8 câmeras**
+  (`config.MAX_CAMERAS`, espelhado no gateway) e de **4 detectando** (pedido do usuário:
+  continuam valendo). **Sonda:** `python -m zelo_detector.sonda <endereço>` (ONVIF + caminhos
+  RTSP comuns; mede codec, quadros/s, kbps, custo de decodificar; imprime o `.env` sem senha).
+  **Câmera RTSP de mentira:** `scripts/rtsp-teste.py` (bateria com `RTSP=1,5` na pilha de
+  teste: igual ao arquivo). A câmera "Chácara Rodrigues" (app CareCam Pro, 10.0.0.137,
+  firmware `ZJ_CG32-2201`, duas lentes) **ainda não está ligada**: fica na rede da chácara, que
+  este PC não alcança (mesma faixa 10.0.0.x do escritório → 4via6 do Tailscale); falta rodar a
+  sonda lá. **Nunca entrar na conta do app** (derruba os usuários) nem guardar a senha dela.
+  Painel: falha do H.264 não é mais definitiva (`video.ts`: 3 seguidas → JPEG por 5 min, em
+  `sessionStorage`); som do alerta pendente até o áudio ligar e retomado se interrompido
+  (`som.ts`); testes do painel em `apps/panel/test` (`pnpm --filter panel test`).
+  `dianoite.Seletor._modelo` não recarrega o 26n liberado. Cuidado pedido: **não mexer no DVR
+  nem na rede Intelbras** (nada de varredura; só o endereço pedido).
+  Rollback: `backup/2026-10-12-antes-camera-carecam`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
