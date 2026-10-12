@@ -228,6 +228,59 @@ CareCam Pro, e o compartilhamento de dispositivo do app serve para pessoas, não
 | redirecionar uma porta do roteador para a 8554 da câmera | nada | senha do roteador, IP público e filtro pelo IP deste PC (a senha do vídeo é fixa de fábrica) |
 | VPN do próprio roteador | nada | o modelo ter esse recurso |
 
+## Decidido em 12/10 (fim da tarde): o PC do Zelo vai para a chácara, como central
+
+O usuário vai levar **este PC** para a chácara: ele passa a ler a câmera de lá direto na rede
+local e as 4 Intelbras do escritório pelo Tailscale, como hoje. Isso dispensa ponte, celular
+velho e redirecionamento de porta. (O roteiro de "ida com o notebook" acima vale só para uma
+visita de teste; **não** desligar o `accept-routes` neste cenário, senão o DVR some.)
+
+### O nó: as duas redes são 10.0.0.x
+Na chácara este PC fica com um endereço 10.0.0.x na placa de rede **e** com a rota 10.0.0.0/24
+do escritório pelo Tailscale. No Windows, com prefixos iguais, a rota do Tailscale ganha: tudo
+que é 10.0.0.x vai para o escritório e a câmera, ali do lado, não responde. A rota mais
+específica sempre vence, então a saída é **uma rota só para a câmera** (e outra para o
+roteador de lá), pela placa de rede local. O DVR (10.0.0.30/.31) continua indo pelo Tailscale.
+
+### Passo a passo
+**Antes de sair**
+1. Fechar o Zelo e desligar o PC normalmente. Levar carregador e um cabo de rede.
+
+**Na chácara**
+2. Ligar o PC **por cabo** no roteador (Wi-Fi só se não houver jeito) e conferir a internet.
+3. Conferir que o Tailscale está ligado e que o DVR responde: `ping 10.0.0.30` (ou `.31`).
+4. PowerShell **como administrador** (troque `Ethernet` por `Wi-Fi` se for sem fio):
+   ```
+   New-NetRoute -DestinationPrefix 10.0.0.137/32 -InterfaceAlias "Ethernet" -NextHop 0.0.0.0
+   New-NetRoute -DestinationPrefix 10.0.0.1/32   -InterfaceAlias "Ethernet" -NextHop 0.0.0.0
+   ```
+   A 1ª é a câmera; a 2ª é o roteador da chácara (se o endereço dele for outro, usar o que
+   aparece em "Gateway Padrão" no `ipconfig`). Ficam gravadas e sobrevivem a reinício.
+   Desfazer: `Remove-NetRoute -DestinationPrefix 10.0.0.137/32 -Confirm:$false` (e a outra).
+5. VLC → Mídia → Abrir Fluxo de Rede: `rtsp://admin:<senha de fábrica>@10.0.0.137:8554/profile0`
+   e depois `/profile1`.
+6. Abrir o Zelo pelo atalho e conferir as 4 câmeras Intelbras no painel.
+7. Chamar o Claude: sonda na câmera, `ZELO_RTSP_5` e `ZELO_CAMERA_5` no `.env`, reinício,
+   conferência das 5 câmeras, medição (linha de base, A/B com e sem a 5ª, avisos a olho).
+8. No roteador da chácara, **reservar o IP 10.0.0.137 para a câmera** (reserva de DHCP pelo
+   MAC `48:8F:4C:C6:08:D7`). Se o IP dela mudar, a rota e o `.env` deixam de valer.
+
+### O que muda com o PC lá (medir no local)
+- **A internet da chácara passa a carregar as Intelbras:** ~3,5 Mbps de descida o tempo todo
+  (4 streams de detecção) e a subida para os celulares (até ~2 Mbps com 8 câmeras em
+  econômico; até ~13 em normal). Se o link for fraco, as Intelbras caem mais. Fazer um teste
+  de velocidade lá antes de decidir que ele fica.
+- **O PC do escritório (o que leva até o DVR) continua precisando ficar ligado**; hoje é
+  desligado à noite, e nesse horário as Intelbras somem, como já acontece.
+- **PC sozinho num lugar sem ninguém:** já está configurado para nunca suspender, mas o Zelo
+  sobe pelo atalho, à mão. Para voltar sozinho depois de uma queda de energia falta: entrar
+  no Windows sem senha e o atalho na inicialização (decisão sua; hoje não está assim).
+- **Segurança:** o PC fica na mesma rede de uma câmera com telnet e serviço de comando sem
+  senha. O gateway do Zelo só escuta em 127.0.0.1 e o firewall do Windows fica ligado; não
+  compartilhar pastas nessa rede.
+- **Alternativa mais limpa** às duas rotas: mudar a faixa do roteador da chácara (ex.:
+  192.168.50.x). Acaba o conflito de vez; precisa da senha de administrador do roteador.
+
 ## O que foi medido sem a câmera (12/10)
 Bateria de 8 câmeras com as câmeras 1 (detectando, com avisos e zonas) e 5 (só ao vivo) como
 câmeras de endereço próprio, servidas por RTSP pela câmera de mentira com as mesmas gravações
@@ -248,4 +301,5 @@ rede da chácara se comporta.
 - [ipcamtalk: câmera de duas lentes, como pegar uma lente só](https://ipcamtalk.com/threads/chinese-camera-2-lens-how-to-fetch-only-one-len.73842/) e [duas lentes com RTSP](https://ipcamtalk.com/threads/dual-lens-china-camera-with-rtsp-access.66731/).
 - [Elektroda: firmware só atualiza pelo app CareCamPro](https://www.elektroda.com/rtvforum/topic3724699.html).
 - [GL.iNet: Tailscale no roteador (acesso remoto à LAN)](https://docs.gl-inet.com/router/en/4/interface_guide/tailscale), [Tailscale: roteador de sub-rede, inclusive Android na tomada](https://tailscale.com/kb/1019/subnets).
+- [Tailscale: tráfego da rede local com sub-redes sobrepostas (a rota mais específica vence)](https://tailscale.com/docs/reference/troubleshooting/network-configuration/lan-traffic-overlapping-subnets), [relato: no Windows a rota do Tailscale ganha da rede local](https://github.com/tailscale/tailscale/issues/12248).
 - [Tailscale: 4via6 (duas redes com a mesma faixa)](https://tailscale.com/kb/1201/4via6-subnets), [sub-redes sobrepostas](https://tailscale.com/kb/1092/overlapping-ip-ranges), [site a site](https://tailscale.com/docs/features/site-to-site), [tailscale serve](https://tailscale.com/kb/1242/serve).

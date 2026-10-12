@@ -8,7 +8,12 @@
   - [x] O Zelo aceita câmera de endereço RTSP próprio (`ZELO_RTSP_<n>`); sonda
     (`python -m zelo_detector.sonda`); câmera RTSP de mentira para teste; bateria de 8
     câmeras com duas delas por esse caminho.
-  - [ ] **Ida à chácara com o notebook (decidido em 12/10):** roteiro em
+  - [ ] **O PC do Zelo vai para a chácara, como central (decidido em 12/10, fim da tarde):**
+    passo a passo em `docs/specs/camera-rtsp-propria.md`. Manter o `accept-routes` ligado e
+    criar duas rotas `/32` pela placa de rede local (câmera 10.0.0.137 e roteador 10.0.0.1);
+    reservar o IP da câmera no roteador; medir a internet de lá (as Intelbras passam a vir
+    por ela); decidir se o PC sobe o Zelo sozinho depois de queda de energia.
+  - [ ] Só para visita de teste (superado se o PC for ficar lá) — **ida com o notebook:** roteiro em
     `docs/specs/camera-rtsp-propria.md` — `tailscale set --accept-routes=false` no Wi-Fi de
     lá; VLC/sonda em 10.0.0.137 (RTSP na 8554?); foto da etiqueta do roteador; IP público?;
     teste completo com o notebook anunciando só `10.0.0.137/32`.
