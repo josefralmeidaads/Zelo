@@ -126,7 +126,7 @@ export function Ajustes({
               ? "Em uso agora: econômico."
               : video.decodifica
                 ? "Em uso agora: normal."
-                : "Este aparelho não mostrou o vídeo econômico: fica no normal."}
+                : "Este aparelho não mostrou o vídeo econômico agora: fica no normal por uns minutos e tenta de novo."}
           </p>
         </section>
       )}

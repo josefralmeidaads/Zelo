@@ -10,6 +10,11 @@
  *   suspender o contexto quando o app sai da frente. Por isso TODO toque religa o contexto
  *   (não só o primeiro) e o primeiro toca um quadro de silêncio, que é o que destrava o iOS.
  * Sem toque nenhum ainda, `toca` devolve false e o painel mostra "tocar som".
+ * - (12/10) O som às vezes não saía com o painel aberto. Duas causas no código: `toca`
+ *   desistia em 0,4 s com o áudio ainda ligando (o 1º toque da sessão, ou a volta do app
+ *   para a frente, leva mais que isso no iPhone), e nada retomava o som quando o contexto
+ *   caía no meio — no iPhone o som da própria notificação interrompe o do painel. Agora o
+ *   som fica pendente e sai quando o áudio liga; interrompido, toca de novo ao voltar.
  *
  * Com o app fechado, quem soa é a notificação do sistema (som padrão do aparelho):
  * a web não permite som personalizado em push.
@@ -30,8 +35,50 @@ function contexto(): AudioContext | null {
       /* navegador sem a API: segue como está */
     }
     ctx = new C();
+    ctx.addEventListener("statechange", aoMudar);
   }
   return ctx;
+}
+
+type Tipo = "invasao" | "campainha";
+const DURA_MS: Record<Tipo, number> = { invasao: 3050, campainha: 2700 };
+// Som esperando o áudio ligar (ou voltar de uma interrupção), até `ate`.
+let pendente: { tipo: Tipo; ate: number; vez: number; promessa?: Promise<boolean>; resolve?: (ok: boolean) => void } | null =
+  null;
+// Som que está saindo agora: se o contexto cair antes de `fim`, toca de novo ao voltar.
+let tocando: { tipo: Tipo; fim: number; vez: number } | null = null;
+
+function dispara(c: AudioContext, tipo: Tipo, vez: number): void {
+  if (tipo === "invasao") sirene(c);
+  else campainha(c);
+  tocando = { tipo, fim: Date.now() + DURA_MS[tipo], vez };
+}
+
+/** O contexto de áudio mudou de estado (ligou, foi suspenso ou interrompido). Só evento: nada roda parado. */
+function aoMudar(): void {
+  const c = ctx;
+  if (!c) return;
+  const agora = Date.now();
+  if ((c.state as string) === "running") {
+    const p = pendente;
+    pendente = null;
+    if (p && agora < p.ate) {
+      dispara(c, p.tipo, p.vez);
+      p.resolve?.(true);
+    } else p?.resolve?.(false);
+    return;
+  }
+  // Caiu no meio do som: fica pendente para tocar de novo (no máximo 2 retomadas por alerta).
+  if (tocando && agora < tocando.fim && tocando.vez < 2 && !pendente) {
+    pendente = { tipo: tocando.tipo, ate: agora + 8000, vez: tocando.vez + 1 };
+  }
+  tocando = null;
+  if (pendente || !document.hidden) void c.resume().catch(() => {});
+}
+
+/** O app voltou para a frente: tenta religar o áudio sem esperar o próximo toque. */
+export function religaSom(): void {
+  if (ctx && (ctx.state as string) !== "running") void ctx.resume().catch(() => {});
 }
 
 /**
@@ -109,15 +156,28 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   }
   const c = contexto();
   if (!c) return false;
-  // o estado muda por fora (resume), então é lido de novo a cada vez
-  const ligado = () => (c.state as AudioContextState) === "running";
-  if (!ligado()) {
-    // Suspenso (nenhum toque ainda, ou o iOS suspendeu ao sair da frente): tenta religar,
-    // sem ficar esperando para sempre se o navegador exigir um toque.
-    await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
-    if (!ligado()) return false;
+  if ((c.state as string) === "running") {
+    dispara(c, tipo, 0);
+    return true;
   }
-  if (tipo === "invasao") sirene(c);
-  else campainha(c);
-  return true;
+  // Áudio desligado (nenhum toque ainda, ainda ligando depois do 1º toque, ou o celular o
+  // suspendeu): o som fica pendente e sai assim que o contexto ligar (aoMudar). Quem já
+  // tocou na página espera até 4 s; sem toque nenhum o navegador não liga sozinho, então
+  // desiste em 0,4 s. O painel mostra "tocar som" enquanto isso.
+  if (pendente?.tipo === tipo && pendente.promessa) return pendente.promessa; // o mesmo pedido
+  pendente?.resolve?.(false);
+  const paciencia = navigator.userActivation?.hasBeenActive === false ? 400 : 4000;
+  let resolve!: (ok: boolean) => void;
+  const promessa = new Promise<boolean>((r) => (resolve = r));
+  const meu = { tipo, ate: Date.now() + paciencia, vez: 0, promessa, resolve };
+  pendente = meu;
+  setTimeout(() => {
+    if (pendente === meu) pendente = null;
+    resolve(false); // já resolvida com true se o som saiu: aí isto não faz nada
+  }, paciencia);
+  void c
+    .resume()
+    .then(aoMudar)
+    .catch(() => {});
+  return promessa;
 }

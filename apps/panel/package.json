@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "echo 'no lint'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --no-warnings --test test/som.test.ts test/video.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.1",

@@ -28,16 +28,27 @@ export function salvarModoVideo(m: ModoVideo): void {
   try {
     localStorage.setItem(CHAVE, m);
     // escolher de novo é pedir para tentar de novo
-    localStorage.removeItem(CHAVE_FALHOU);
+    sessionStorage.removeItem(CHAVE_FALHOU);
   } catch {
     /* sem armazenamento: vale só nesta sessão */
   }
 }
 
-/** Este aparelho já tentou o H.264 e não conseguiu mostrar (fica no JPEG até escolherem de novo). */
+/**
+ * Este aparelho tentou o H.264 há pouco e não conseguiu mostrar: fica no JPEG por
+ * TENTA_DE_NOVO_MS e depois tenta outra vez sozinho.
+ *
+ * Até 12/10 a marca era definitiva (localStorage) e bastava UMA falha passageira — o iPhone
+ * tira o decodificador de vídeo do app que sai da frente — para o "Automático" ficar no
+ * normal para sempre, até alguém escolher "Econômico" na mão. Agora vale só por um tempo e
+ * só nesta abertura do app (sessionStorage).
+ */
+const TENTA_DE_NOVO_MS = 5 * 60_000;
 export function h264Falhou(): boolean {
   try {
-    return localStorage.getItem(CHAVE_FALHOU) === "1";
+    localStorage.removeItem(CHAVE_FALHOU); // a marca definitiva antiga: some na 1ª abertura
+    const quando = Number(sessionStorage.getItem(CHAVE_FALHOU));
+    return quando > 0 && Date.now() - quando < TENTA_DE_NOVO_MS;
   } catch {
     return false;
   }
@@ -45,7 +56,7 @@ export function h264Falhou(): boolean {
 
 export function marcaH264Falhou(): void {
   try {
-    localStorage.setItem(CHAVE_FALHOU, "1");
+    sessionStorage.setItem(CHAVE_FALHOU, String(Date.now()));
   } catch {
     /* sem armazenamento */
   }
@@ -134,6 +145,7 @@ export function paraAvcc(pacote: Uint8Array): { dados: Uint8Array; descricao?: U
 }
 
 const iguais = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
+const FALHAS_MAX = 3;
 
 /**
  * Decodificador de uma câmera. Recebe os pacotes na ordem em que chegam e entrega cada
@@ -151,6 +163,9 @@ export class DecodificadorH264 {
   #ultimas: Box[] = []; // o cabeçalho só traz as caixas quando mudam
   #saiu = false;
   #vigia: ReturnType<typeof setTimeout> | undefined;
+  // Falhas seguidas sem nenhum quadro no meio. Uma falha solta é passageira (o navegador
+  // tomou o decodificador de volta, o app saiu da frente): recomeça no próximo quadro-chave.
+  #falhas = 0;
 
   constructor(
     private readonly aoQuadro: (quadro: VideoFrame, boxes: Box[]) => void,
@@ -205,6 +220,7 @@ export class DecodificadorH264 {
         this.#dec = new VideoDecoder({
           output: (q) => {
             this.#saiu = true;
+            this.#falhas = 0;
             const boxes = this.#caixas.get(q.timestamp) ?? [];
             this.#caixas.delete(q.timestamp);
             this.aoQuadro(q, boxes);
@@ -217,12 +233,13 @@ export class DecodificadorH264 {
       this.#falha();
       return false;
     }
-    // Chegou quadro-chave e em 5 s não saiu imagem nenhuma: este aparelho não decodifica.
+    // Chegou quadro-chave e em 4 s não saiu imagem nenhuma: conta como falha (com a página
+    // escondida o navegador não decodifica: aí não conta).
     if (!this.#saiu && !this.#vigia) {
       this.#vigia = setTimeout(() => {
         this.#vigia = undefined;
-        if (!this.#saiu) this.#falha();
-      }, 5000);
+        if (!this.#saiu && !document.hidden) this.#falha();
+      }, 4000);
     }
     return true;
   }
@@ -237,7 +254,19 @@ export class DecodificadorH264 {
   }
 
   #falha(): void {
+    // Larga o decodificador e recomeça do zero no próximo quadro-chave (≤ 2 s). Só depois
+    // de FALHAS_MAX seguidas, com a página na frente, desiste e avisa (o painel passa para
+    // o JPEG por alguns minutos).
     this.fecha();
-    this.aoFalhar();
+    this.#config = null;
+    this.#descricao = null;
+    this.#pronto = false;
+    this.#saiu = false;
+    if (document.hidden) return;
+    this.#falhas++;
+    if (this.#falhas >= FALHAS_MAX) {
+      this.#falhas = 0;
+      this.aoFalhar();
+    }
   }
 }

@@ -19,7 +19,7 @@ import { AvisosControle } from "@/components/AvisosControle";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
-import { destravaSom } from "@/lib/som";
+import { destravaSom, religaSom } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
 import { ehCelular, h264Falhou, lerModoVideo, marcaH264Falhou, type ModoVideo, salvarModoVideo, suportaH264 } from "@/lib/video";
 
@@ -142,7 +142,13 @@ export function App() {
   // Janela minimizada/oculta: não pede vídeo nenhum (o navegador congela a página e o
   // vídeo seria só custo de rede e CPU sem ninguém olhando).
   useEffect(() => {
-    const onVis = () => setVisivel(!document.hidden);
+    const onVis = () => {
+      setVisivel(!document.hidden);
+      if (!document.hidden) {
+        setSemH264(h264Falhou()); // passou o prazo: o econômico volta a ser tentado
+        religaSom(); // o celular suspende o áudio de quem sai da frente
+      }
+    };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
@@ -234,7 +240,7 @@ export function App() {
       compacto={sozinha ? false : "celular"}
       assinar={assinarQuadros}
       onSemH264={() => {
-        marcaH264Falhou(); // este aparelho fica no JPEG até escolherem de novo em Ajustes
+        marcaH264Falhou(); // JPEG por alguns minutos; depois o econômico é tentado de novo
         setSemH264(true);
       }}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}

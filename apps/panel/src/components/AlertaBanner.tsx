@@ -1,7 +1,7 @@
 import type { AlertaMsg } from "@zelo/protocol";
 import { Bell, Siren, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { destravaSom, toca } from "@/lib/som";
+import { destravaSom, somLiberado, toca } from "@/lib/som";
 
 interface Props {
   alerta: AlertaMsg | null;
@@ -28,7 +28,8 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
   useEffect(() => {
     if (!alerta) return;
     setVisivel(alerta);
-    setSemSom(false);
+    // Áudio ainda ligando: o botão "tocar som" aparece já e some quando o som sair.
+    setSemSom(!somLiberado());
     void toca(alerta.zona).then((ok) => setSemSom(!ok));
     if (alerta.zona === "campainha" || alerta.teste) {
       // Campainha some sozinha em 60 s; teste em 15 s. Invasão de verdade fica até fechar.
