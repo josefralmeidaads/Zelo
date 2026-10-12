@@ -186,6 +186,48 @@ lá, `rtsp://admin:<senha de fábrica>@10.0.0.137:8554/profile0`; (2) se abrir, 
 aparelho da ponte; (3) daqui eu confiro com `tailscale ping` e a sonda e ponho a câmera no `.env`.
 Portas abertas no roteador da chácara para a internet: não (senha fixa de fábrica + telnet).
 
+## Decidido em 12/10 (tarde): ida à chácara com o notebook
+
+O usuário vai levar o notebook. O mini-roteador foi descartado. Entrar na conta do app para
+o Zelo pegar o vídeo **não é caminho**: não existe API nem programa aberto para a nuvem do
+CareCam Pro, e o compartilhamento de dispositivo do app serve para pessoas, não para o Zelo.
+
+### Antes de sair
+- No notebook: Tailscale instalado e ligado na conta do escritório (a mesma deste PC).
+- Se for um notebook que não tem o Zelo: basta o Tailscale e o VLC (a sonda eu rodo daqui,
+  pelo passo 4). Se tiver a pasta `apps/detector` com a `.venv`, dá para rodar a sonda lá.
+- Se o notebook for **este PC do Zelo**: enquanto ele estiver fora, as câmeras Intelbras ficam
+  sem detecção e sem avisos. Combinar o horário.
+
+### Na chácara (uma ida só)
+0. Conectar no Wi-Fi "Imicro Chacara Rodrigues" e rodar, num PowerShell de administrador:
+   ```
+   tailscale set --accept-routes=false
+   ```
+   Sem isso o notebook manda tudo o que é 10.0.0.x para o escritório (pela rota do Tailscale)
+   e a câmera, que está ali do lado, não responde. **Ao voltar: `--accept-routes=true`.**
+1. **A câmera tem RTSP?** No VLC: `rtsp://admin:<senha de fábrica>@10.0.0.137:8554/profile0`
+   e depois `/profile1`. Ou a sonda: `.venv\Scripts\python -m zelo_detector.sonda 10.0.0.137`.
+   Guardar um print de cada stream e a saída da sonda (ela não mostra senha).
+2. **Roteador:** foto da etiqueta (marca e modelo); há senha de administrador?
+3. **IP público?** Comparar o IP "WAN" do painel do roteador com o de um site "qual é meu IP".
+   Diferentes = o provedor não dá IP público (redirecionar porta não funciona).
+4. **Teste completo pelo Tailscale** (se o passo 1 abriu), com o notebook como ponte:
+   ```
+   tailscale set --advertise-routes=10.0.0.137/32
+   ```
+   e aprovar essa rota no painel de administração do Tailscale. É `/32`, só a câmera: a faixa
+   inteira derrubaria as câmeras Intelbras. Daí o PC do Zelo alcança a câmera e eu rodo a
+   sonda, ligo a câmera como a 5ª, meço detecção, avisos e custo, e confiro que o DVR segue
+   normal. Ao sair: `tailscale set --advertise-routes=` (vazio) e remover a rota no painel.
+
+### Depois da ida: o que fica na chácara
+| caminho | fica lá | depende de |
+|---|---|---|
+| celular Android velho ou TV box na tomada, com Tailscale anunciando `10.0.0.137/32` (preferido) | um aparelho barato | nada do provedor |
+| redirecionar uma porta do roteador para a 8554 da câmera | nada | senha do roteador, IP público e filtro pelo IP deste PC (a senha do vídeo é fixa de fábrica) |
+| VPN do próprio roteador | nada | o modelo ter esse recurso |
+
 ## O que foi medido sem a câmera (12/10)
 Bateria de 8 câmeras com as câmeras 1 (detectando, com avisos e zonas) e 5 (só ao vivo) como
 câmeras de endereço próprio, servidas por RTSP pela câmera de mentira com as mesmas gravações

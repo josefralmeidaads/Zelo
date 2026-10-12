@@ -8,11 +8,16 @@
   - [x] O Zelo aceita câmera de endereço RTSP próprio (`ZELO_RTSP_<n>`); sonda
     (`python -m zelo_detector.sonda`); câmera RTSP de mentira para teste; bateria de 8
     câmeras com duas delas por esse caminho.
-  - [ ] **Depende do local:** a câmera (10.0.0.137) está na rede da chácara, que este PC não
-    alcança (o DVR, na do escritório, alcança). Rodar a sonda lá para saber se este firmware
-    (`ZJ_CG32-2201_V8.57.83`) serve RTSP (porta 8554) ou ONVIF (6688).
-  - [ ] **Depende de você:** um computador sempre ligado na chácara com Tailscale (as duas
-    redes usam 10.0.0.x: 4via6, ou mudar a faixa do roteador de lá).
+  - [ ] **Ida à chácara com o notebook (decidido em 12/10):** roteiro em
+    `docs/specs/camera-rtsp-propria.md` — `tailscale set --accept-routes=false` no Wi-Fi de
+    lá; VLC/sonda em 10.0.0.137 (RTSP na 8554?); foto da etiqueta do roteador; IP público?;
+    teste completo com o notebook anunciando só `10.0.0.137/32`.
+  - [ ] **Depois da ida:** escolher o que fica lá (celular Android velho/TV box com Tailscale,
+    porta no roteador com filtro de origem, ou VPN do roteador). Nunca anunciar `10.0.0.0/24`
+    da chácara: derruba as câmeras Intelbras.
+  - [x] Pesquisa: RTSP (8554) e ONVIF (6688) já vêm ligados nessa família, sem chave no app;
+    telnet e um serviço de comando sem senha (porta 1300, CVE-2026-31077) também — a câmera
+    tem de ficar isolada. Login na conta do app não dá vídeo ao Zelo (não há API).
   - [ ] Duas lentes: se o stream vier com as duas empilhadas, fazer o recorte por lente
     (cada lente = uma câmera do Zelo) e medir a precisão.
   - [ ] Com a câmera de verdade: custo de decodificar (a sonda mede), A/B com e sem ela,
