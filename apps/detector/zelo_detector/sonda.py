@@ -33,6 +33,13 @@ from .config import load_config
 
 PORTAS_RTSP = (8554, 554)
 PORTAS_ONVIF = (6688, 80, 8899, 2020)
+# Serviços que as câmeras do app CareCam Pro costumam deixar abertos na rede local e que são
+# risco (desmonte de uma câmera da família, 2026: docs/specs/camera-rtsp-propria.md). A sonda
+# só confere se a porta abre, para avisar; não fala com esses serviços.
+PORTAS_DE_RISCO = {
+    23: "telnet",
+    1300: "serviço de comando que aceita ordens sem senha (CVE-2026-31077)",
+}
 CAMINHOS = {
     8554: ("/profile0", "/profile1", "/profile2", "/profile3"),
     554: ("/live/ch00_0", "/live/ch00_1", "/onvif1", "/onvif2", "/11", "/12"),
@@ -217,6 +224,10 @@ def main() -> int:
     print(f"Sondando {a.host} (usuário {a.usuario}); nada é alterado na câmera.")
     abertas = [p for p in portas if porta_aberta(a.host, p)]
     print(f"  portas RTSP abertas: {abertas or 'nenhuma'} (tentadas: {list(portas)})")
+    risco = [f"{p} ({oque})" for p, oque in PORTAS_DE_RISCO.items() if porta_aberta(a.host, p, 2.0)]
+    if risco:
+        print("  ATENÇÃO, portas de risco abertas nesta câmera: " + "; ".join(risco) + ".")
+        print("  Ela deve ficar numa rede só dela, sem acesso pela internet nem às outras máquinas.")
 
     candidatos = onvif(a.host, a.usuario, senha)
     if not candidatos:

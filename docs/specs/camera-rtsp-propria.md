@@ -79,6 +79,56 @@ servir RTSP nem ONVIF, ela não entra no Zelo sem trocar o firmware — e isso e
 recomendo (risco de perder a câmera). O caminho pela nuvem/P2P do app fica fora por regra do
 projeto: não dá a mesma latência e exigiria a conta.
 
+### Pesquisa aprofundada (12/10, tarde)
+
+Fontes principais: o código do projeto `carecam-ptz` (integração local para câmeras do app
+CareCam Pro) e o desmonte de uma câmera ANJIA que usa o mesmo app e a mesma nuvem.
+
+**O que liga essas fontes à câmera da chácara**
+- O app é o mesmo (CareCam Pro, da ShenZhen Huiyun Communication Technology).
+- A nuvem é a mesma: o firmware desmontado tem a chave `cloud_zj` e aponta para
+  `svr.smartcloudcon.com`; o firmware da chácara chama-se `ZJ_CG32-2201_V8.57.83`.
+- O projeto `carecam-ptz` lê um arquivo `ZJCONF/config/groupcfg.db` dos registros do app.
+- O que **não** bate: modelo e chip. As fontes testaram câmeras com chip Fullhan (AJL33PQ0866 e
+  AJ-L73PA1250); a da chácara aparece como "Test0001", chip desconhecido. É a mesma família
+  de software, não necessariamente o mesmo aparelho.
+
+**Portas que essas câmeras abrem na rede local**
+
+| porta | serviço | observação |
+|---|---|---|
+| 8554/TCP | RTSP | ligado de fábrica (`rtsp` no `app.cfg`); `/profile0` = principal (HD), `/profile1` = secundário (SD), `/profile2` existe |
+| 6688/TCP | ONVIF | ligado de fábrica |
+| 16668/TCP | canal de comando do app (PTZ, lente, visão noturna) | exige o "token do dono", que a nuvem entrega no pareamento |
+| 23/TCP | telnet | ligado de fábrica |
+| 1300/TCP | serviço de comando | **aceita ordens como administrador sem senha** (CVE-2026-31077) |
+| 843, 8699/TCP; 16658, 3702, 5012/UDP | serviços auxiliares e descoberta | o 5012 também executa comandos |
+
+- **Não existe chave de RTSP/ONVIF no app**: são opções de um arquivo interno da câmera, já
+  ligadas. O usuário e a senha do RTSP ficam embutidos no programa da câmera e mudam de modelo
+  para modelo.
+- **Duas lentes:** no modelo testado o RTSP entrega **uma lente por vez** (a grande-angular
+  por padrão); a troca para a outra é um comando pelo canal 16668. Não vem tudo empilhado
+  num quadro só. Falta confirmar nesta câmera ("Modo de Ecrã Dividido" é do app).
+- **Vídeo:** o chip do modelo testado codifica H.264 (até 1080p a 15 quadros/s; 1280×720 a
+  25 no modo exercitado). H.264 no secundário é o que o ao vivo econômico do Zelo precisa.
+  Nesta câmera, só a sonda diz.
+- **Nuvem:** a câmera mantém conexão com o servidor do fabricante e o vídeo do app vai por UDP
+  direto ou por relay ("P2P"/"Encaminhar" nos prints), cifrado; não há cliente aberto para esse
+  caminho. Movimento e pessoa do app só existem pela nuvem.
+- **Visualização no PC pelo fabricante:** há programa de PC para a linha CareCam antiga; para a
+  CareCam Pro as fontes só mostram o app do celular (ou emulador de Android).
+
+**O que isso muda no plano**
+1. **O teste de daqui já diz algo:** as portas 8554 e 6688 não responderam em 10.0.0.137 pela
+   rota do escritório. Como essas câmeras as deixam abertas, é mais um sinal de que ela não
+   está na rede do escritório.
+2. **Segurança:** por causa da porta 1300 e do telnet, a câmera deve ficar numa rede só dela.
+   A opção do mini-roteador (rede própria) passa de "recomendada" para "a certa", e no
+   Tailscale convém liberar para este PC só a porta 8554 dela.
+3. **Recorte por lente pode não ser preciso** (uma lente por vez no RTSP).
+4. Continua valendo: sem um aparelho sempre ligado na chácara não há caminho até este PC.
+
 ### Duas lentes
 O app mostra duas imagens, uma em cima da outra. Câmeras assim costumam mandar no RTSP **um
 quadro só com as duas lentes empilhadas**. Se for o caso, a detecção perde precisão (cada
@@ -148,6 +198,9 @@ rede da chácara se comporta.
 ## Fontes
 - [CareCam Pro and Onvif (F1ATB)](https://f1atb.fr/carecam-pro-and-onvif/) — ONVIF pelo ONVIF Device Manager, usuário, senha de fábrica e a porta 6688.
 - [carecam-ptz (GitHub): integração local para câmeras CareCam/Huiyun/YGTek](https://github.com/dbuezas/carecam-ptz) — RTSP embutido na 8554, senha fixa do firmware, telnet exposto.
+- [Desmonte de uma câmera ANJIA com o app CareCamPro (portas, arquivos de configuração, nuvem, falhas)](https://innerfirez.github.io/posts/china-camera-full-teardown/).
+- [Engenharia reversa da ANJIA AJL33PQ0866 (chip FH8626V100, duas lentes, 1280×720 a 25 quadros/s)](https://github.com/ArthurKoba/anjia-ajl33pq0866-fh8626v100-reverse) e [o chip FH8626V100 (Fullhan)](https://www.fullhan.com/en/index.php?c=article&id=277).
+- [CareCam Pro na App Store (ShenZhen Huiyun Communication Technology)](https://apps.apple.com/us/app/carecam-pro/id1515229115), [CareCam para PC](https://carecam.cc/carecam-for-pc), [fabricante do prefixo de MAC 48:8F:4C (Shenzhen Trolink)](https://maclookup.app/macaddress/488f4c).
 - [ipcamtalk: câmera "Care Cam" Wi-Fi/ONVIF](https://ipcamtalk.com/threads/need-help-for-wi-fi-ethernet-onvif-2-4-complaint-chinese-pan-tilt-ip-camera-care-cam.75265) — porta 6688 e `rtsp://…:8554/profile0`.
 - [ipcamtalk: ONVIF/RTSP em câmera "V360 Pro"](https://ipcamtalk.com/threads/how-to-enable-onvif-rtsp-etc-on-alliexpress-v360-pro-camera.75308/) — `/profile0` e `/profile1` na porta 8554.
 - [ipcamtalk: câmera de duas lentes, como pegar uma lente só](https://ipcamtalk.com/threads/chinese-camera-2-lens-how-to-fetch-only-one-len.73842/) e [duas lentes com RTSP](https://ipcamtalk.com/threads/dual-lens-china-camera-with-rtsp-access.66731/).
