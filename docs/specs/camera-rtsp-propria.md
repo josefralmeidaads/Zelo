@@ -242,6 +242,12 @@ que é 10.0.0.x vai para o escritório e a câmera, ali do lado, não responde. 
 específica sempre vence, então a saída é **uma rota só para a câmera** (e outra para o
 roteador de lá), pela placa de rede local. O DVR (10.0.0.30/.31) continua indo pelo Tailscale.
 
+### Conferência automática
+`powershell -ExecutionPolicy Bypass -File scripts\chacara-confere.ps1` — só lê (não cria rota,
+não muda o Tailscale, não toca no `.env`). Diz em que pé está cada passo abaixo e imprime os
+comandos de rota já com a placa e o roteador certos. Fora da rede da câmera ela para no
+passo 1 e não testa nada, para não bater na rede do escritório.
+
 ### Passo a passo
 **Antes de sair**
 1. Fechar o Zelo e desligar o PC normalmente. Levar carregador e um cabo de rede.
