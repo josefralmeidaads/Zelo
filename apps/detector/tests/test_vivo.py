@@ -1,0 +1,131 @@
+"""Conexões do ao vivo (camera.Canal.aplicar): espera ao fechar, câmera de um stream só e
+largura do quadro. Sem DVR nem modelo: o stream é de mentira e só conta aberturas.
+
+Rodar (dentro de apps/detector): PYTHONPATH=. .venv/Scripts/python tests/test_vivo.py
+"""
+
+import dataclasses
+import os
+import time
+
+for k in list(os.environ):
+    if k.startswith(("ZELO_RTSP_", "ZELO_CAMERA_", "ZELO_ARQUIVO_", "ZELO_BUSCA_", "ZELO_VIVO_")):
+        del os.environ[k]
+os.environ.update(
+    DVR_HOST="10.9.9.9", DVR_USER="admin", DVR_PASSWORD="x", DVR_CHANNELS="4", ZELO_VIDEO_FONTE="hibrido",
+    ZELO_RTSP_5="rtsp://admin:s@10.8.8.8:8554/sub", ZELO_RTSP_6="rtsp://admin:s@10.8.8.9:8554/main|rtsp://admin:s@10.8.8.9:8554/sub",
+    ZELO_VIVO_LARGURA_5="352",
+)  # fmt: skip
+
+import numpy as np  # noqa: E402
+
+from zelo_detector import camera  # noqa: E402
+from zelo_detector.camera import Canal, ChannelState  # noqa: E402
+from zelo_detector.config import load_config  # noqa: E402
+
+abertos: list[tuple[int, int]] = []  # (câmera, subtype) de cada stream aberto
+fechados: list[tuple[int, int]] = []
+
+
+class _StreamFalso:
+    def __init__(self, canal: Canal, sub: int) -> None:
+        self.canal, self.sub, self._vivo = canal, sub, True
+        self.sinal = time.time()
+
+    def start(self) -> None:
+        abertos.append((self.canal.channel, self.sub))
+
+    def stop(self) -> None:
+        self._vivo = False
+        fechados.append((self.canal.channel, self.sub))
+
+    def is_alive(self) -> bool:
+        return self._vivo
+
+
+class _Modelo:
+    name, device, em_ir = "falso", "CPU", False
+
+
+camera._Stream = _StreamFalso
+quadros: list[dict] = []
+camera.emit = lambda e: None
+camera.emit_quadro = lambda cab, jpeg: quadros.append(cab)
+
+
+def _canal(ch: int, espera: float, detectar: bool = False) -> Canal:
+    abertos.clear()
+    fechados.clear()
+    cfg = dataclasses.replace(load_config(), vivo_espera_s=espera)
+    return Canal(cfg, ch, _Modelo(), ChannelState(detectar=detectar))
+
+
+def _ve(c: Canal, vendo: bool) -> None:
+    c.state.assistindo = vendo
+    c.aplicar()
+
+
+def test_camera_de_uma_url_usa_uma_conexao_so():
+    cfg = load_config()
+    assert cfg.subs(1) == (0, 1)  # DVR em híbrido: principal detecta, substream mostra
+    assert cfg.subs(6) == (0, 1)  # duas URLs diferentes: igual ao DVR
+    assert cfg.subs(5) == (1, 1)  # uma URL: o mesmo stream detecta e mostra
+    c = _canal(5, 0.0, detectar=True)
+    c.aplicar()
+    _ve(c, True)
+    assert abertos == [(5, 1)]  # detectando E ao vivo: uma conexão
+    _ve(c, False)
+    assert not fechados  # fechar o ao vivo não derruba a detecção
+    c.stop()
+
+
+def test_pedir_e_cancelar_sem_parar_nao_reabre_o_stream():
+    c = _canal(2, 0.4)
+    for _ in range(10):  # a aba oculta que piscava: pede e cancela em seguida
+        _ve(c, True)
+        _ve(c, False)
+    assert abertos == [(2, 1)] and not fechados  # uma abertura, nenhuma queda
+    _ve(c, True)  # voltou dentro do prazo: o mesmo stream
+    assert abertos == [(2, 1)]
+    _ve(c, False)
+    time.sleep(0.2)
+    assert not fechados
+    time.sleep(0.45)  # passou o prazo sem ninguém: fecha sozinho
+    assert fechados == [(2, 1)]
+    _ve(c, True)
+    assert abertos == [(2, 1), (2, 1)]  # depois do prazo, abre de novo
+    c.stop()
+
+
+def test_espera_zero_fecha_na_hora_e_a_deteccao_nao_muda():
+    c = _canal(3, 0.0, detectar=True)
+    c.aplicar()
+    assert abertos == [(3, 0)]  # só a detecção
+    _ve(c, True)
+    _ve(c, False)
+    assert abertos == [(3, 0), (3, 1)] and fechados == [(3, 1)]
+    c.stop()
+    # com espera, a detecção desligada não segura o stream dela
+    c = _canal(3, 5.0, detectar=True)
+    c.aplicar()
+    c.state.detectar = False
+    c.aplicar()
+    assert fechados == [(3, 0)]
+    c.stop()
+
+
+def test_largura_do_ao_vivo_so_na_camera_marcada():
+    img = np.zeros((360, 640, 3), np.uint8)
+    for ch, esperado in ((5, (352, 198)), (2, (640, 360))):
+        c = _canal(ch, 0.0)
+        quadros.clear()
+        c._emite(img, time.time(), "h264", 0.0, False)
+        assert (quadros[0]["stats"]["width"], quadros[0]["stats"]["height"]) == esperado
+        assert c._ultimo[0].shape[:2] == (360, 640)  # a foto de quando fecha fica inteira
+
+
+if __name__ == "__main__":
+    for nome, f in list(globals().items()):
+        if nome.startswith("test_") and callable(f):
+            f()
+            print("ok", nome)

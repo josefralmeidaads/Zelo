@@ -1,5 +1,33 @@
 # TODO
 
+## Branch feat/otimiza-5-cameras (12/10/2026, fim da tarde) — relatório em docs/relatorio-2026-10-12-otimiza-5.md
+
+- [x] **Intelbras caindo sem parar: causa achada e corrigida.** Um painel numa aba oculta (no
+  navegador embutido do app do Claude) piscava "visível" 30 ms a cada 2 s; a cada piscada
+  pedia e cancelava o ao vivo das 5 câmeras (~145 aberturas de stream por minuto) e o DVR
+  passou a responder `5XX Server Error` (~17 por minuto). Agora o stream do ao vivo espera
+  8 s para fechar (`ZELO_VIVO_ESPERA_S`) e o painel só volta a pedir vídeo depois de 250 ms
+  visível. Medir quedas sem abrir vídeo: `node scripts/quedas.mjs <minutos>`.
+- [ ] **Quedas que sobram: o caminho do Tailscale até o escritório fica mudo 5–8 s** quando
+  troca de direto para relay (2 vezes em 12 min). Os streams religam sozinhos em ~2,5 s.
+  Saída de rede (decisão do usuário, não testada): este notebook só pelo relay.
+- [ ] **Câmera da chácara de fora: minutos bons (15 quadros/s, abre em 0,9 s) e minutos
+  muito ruins (0,1–1,9 quadros/s, 15 s para abrir).** O túnel está limpo (0 perda, rajadas
+  inteiras, IPv4 e IPv6) e abrir conexão com ela leva 50 ms; no período ruim é a própria
+  câmera que responde devagar (`DESCRIBE` em 1,9 s contra 0,19 s). Suspeitas: alguém
+  assistindo pelo app CareCam Pro, envio para a nuvem dela, ou o Wi-Fi 2,4 GHz. Perguntar ao
+  usuário se o app estava aberto às 17h20–17h30 e 17h40–17h46; testar com o app fechado.
+- [x] Câmera da chácara em **uma conexão de 640×360** para detecção e ao vivo (duas URLs
+  iguais no `.env`; `Config.subs`) e **ao vivo normal em 352×198** (`ZELO_VIVO_LARGURA_5`):
+  16 KB e 0,57 ms por quadro contra 50 KB e 0,90 ms. O econômico repassa o H.264 de 640×360
+  (~185 kbps, igual ao das Intelbras). Perde-se nitidez nas fotos de aviso dela.
+- [ ] Bateria controlada com 5 câmeras (gravações, A/B intercalado, 4G/5G) e abertura a frio:
+  não rodada. Precisão: nada mudou nesta rodada; falta gravação da chácara com gente e carro.
+- [ ] Usuário: apagar as duas rotas `/32` antigas da placa Wi-Fi deste notebook; ligar a "VPN
+  sempre ativa" do Tailscale na TV box; reservar o IP da câmera no roteador da chácara; não
+  deixar o painel aberto em aba de fundo do app do Claude (agora não derruba mais nada, mas
+  gasta à toa).
+
 ## Branch feat/camera-carecam (12/10/2026, meio-dia) — relatório em docs/relatorio-2026-10-12-camera.md
 
 - [ ] **Câmera "Chácara Rodrigues" (app CareCam Pro) no Zelo**, com o mesmo padrão das

@@ -51,6 +51,8 @@ const NOME_EVENTO: Record<string, string> = { p: "Pessoa", v: "Veículo", i: "In
 // Grade das câmeras no celular: 1 coluna (imagem grande) ou 2 (todas de uma vez). Escolha
 // guardada por aparelho; sem escolha, 2 colunas só quando há mais de 4 câmeras.
 const CHAVE_GRADE = "zelo.grade";
+// Tempo que a página precisa ficar visível para voltar a pedir vídeo (ver o efeito abaixo).
+const VISIVEL_MS = 250;
 function gradeSalva(): "1" | "2" | null {
   try {
     const v = localStorage.getItem(CHAVE_GRADE);
@@ -141,16 +143,26 @@ export function App() {
 
   // Janela minimizada/oculta: não pede vídeo nenhum (o navegador congela a página e o
   // vídeo seria só custo de rede e CPU sem ninguém olhando).
+  // Voltar a ficar visível só vale depois de VISIVEL_MS: página oculta dentro de outro
+  // programa pode "piscar" visível por 20–40 ms a cada 2 s (visto em 12/10), e cada piscada
+  // pedia e cancelava o ao vivo de todas as câmeras — o DVR passou a recusar conexão.
   useEffect(() => {
+    let espera: ReturnType<typeof setTimeout> | undefined;
     const onVis = () => {
-      setVisivel(!document.hidden);
-      if (!document.hidden) {
+      clearTimeout(espera);
+      if (document.hidden) return setVisivel(false);
+      religaSom(); // o celular suspende o áudio de quem sai da frente
+      espera = setTimeout(() => {
+        if (document.hidden) return;
+        setVisivel(true);
         setSemH264(h264Falhou()); // passou o prazo: o econômico volta a ser tentado
-        religaSom(); // o celular suspende o áudio de quem sai da frente
-      }
+      }, VISIVEL_MS);
     };
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    return () => {
+      clearTimeout(espera);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   const channels = useMemo(() => Array.from({ length: state.channels }, (_, i) => i + 1), [state.channels]);

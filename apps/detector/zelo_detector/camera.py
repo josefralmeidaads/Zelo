@@ -233,6 +233,11 @@ class Canal:
         self.channel = channel
         self.model = model
         self.state = state
+        self.detect_sub, self.display_sub = cfg.subs(channel)
+        # Fechar o ao vivo espera cfg.vivo_espera_s (ver config): até quando o stream fica.
+        self._fecha_vivo: float | None = None
+        self._timer: threading.Timer | None = None
+        self._vivo_larg = cfg.vivo_largura.get(channel, 0)
         # Falsos fixos a ignorar: os do .env (ZELO_IGNORAR_<canal>) mais os marcados pela tela.
         self._ignorar_env = cfg.ignorar.get(channel, ())
         self._ignorar = self._ignorar_env
@@ -287,14 +292,29 @@ class Canal:
     def aplicar(self) -> None:
         """Abre o que falta e fecha o que ninguém usa. Chamado a cada mudança de estado."""
         with self._lock:
+            agora = time.time()
             subs: set[int] = set()
             if self.detectando():
-                subs.add(self.cfg.detect_sub)
+                subs.add(self.detect_sub)
             if self.state.vendo:
-                subs.add(self.cfg.display_sub)
+                subs.add(self.display_sub)
+                self._fecha_vivo = None
             if self._assistia and not self.state.vendo:
                 self._foto_final()  # fechou o ao vivo: o último quadro fica no painel
+                if self.cfg.vivo_espera_s > 0:
+                    self._fecha_vivo = agora + self.cfg.vivo_espera_s
             self._assistia = self.state.vendo
+            if self._fecha_vivo is not None:
+                if agora < self._fecha_vivo:
+                    # ninguém vendo, mas o stream fica: sem painel não há conversão nem JPEG,
+                    # só a leitura dos pacotes (~0,5 ms por quadro no substream)
+                    subs.add(self.display_sub)
+                    if self._timer is None or not self._timer.is_alive():
+                        self._timer = threading.Timer(self._fecha_vivo - agora + 0.05, self.aplicar)
+                        self._timer.daemon = True
+                        self._timer.start()
+                else:
+                    self._fecha_vivo = None
             for sub in list(self._streams):
                 if sub not in subs or not self._streams[sub].is_alive():
                     self._streams.pop(sub).stop()
@@ -322,9 +342,9 @@ class Canal:
     def phase(self, sub: int, phase: str, detail: str = "") -> None:
         # Em `hibrido` cada subtype tem um papel fixo; com um stream só, o papel
         # depende de alguém estar assistindo.
-        if sub != self.cfg.display_sub:
+        if sub != self.display_sub:
             kind = "deteccao"
-        elif sub != self.cfg.detect_sub:
+        elif sub != self.detect_sub:
             kind = "video"
         else:
             kind = "video" if self.state.vendo else "deteccao"
@@ -347,18 +367,18 @@ class Canal:
 
         # Teste de alerta pedido no painel: o quadro de agora, do stream de detecção quando
         # há (720p), senão do ao vivo. Parado custa uma comparação por quadro.
-        if self._teste is not None and (sub == self.cfg.detect_sub or not detectando):
+        if self._teste is not None and (sub == self.detect_sub or not detectando):
             self._emite_teste(frame, now)
 
         # detecção: só no stream de detecção e no ritmo de detect_fps
-        devido = detectando and sub == self.cfg.detect_sub and self._det_cad.pronto(now)
+        devido = detectando and sub == self.detect_sub and self._det_cad.pronto(now)
         mini: np.ndarray | None = None
         if (
             not devido
             and self._rapido
             and self._parada >= PARADA_TICKS
             and detectando
-            and sub == self.cfg.detect_sub
+            and sub == self.detect_sub
             and self._avisos.ativo
         ):
             # Cena parada numa câmera que avisa: não espera a vez. Olha o movimento neste
@@ -465,13 +485,13 @@ class Canal:
                         self._det_cad.proximo = now + CONFIRMA_S
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
-        if sub == self.cfg.display_sub and st.assistindo and self._emit_cad.pronto(now):
+        if sub == self.display_sub and st.assistindo and self._emit_cad.pronto(now):
             if img is None:
                 t = time.time()
                 img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
-        elif sub == self.cfg.display_sub and st.h264 and not st.assistindo:
+        elif sub == self.display_sub and st.h264 and not st.assistindo:
             self._ultimo_q = (frame, now)  # só a referência: nada é convertido aqui
 
     def on_pacote(
@@ -639,12 +659,20 @@ class Canal:
             self._emitidos = 0
             self._fps_t0 = now
         t = time.time()
+        inteiro = img
+        if self._vivo_larg and img.shape[1] > self._vivo_larg:
+            # ZELO_VIVO_LARGURA_<n>: o ao vivo normal desta câmera sai menor; a foto de quando
+            # fecham o ao vivo continua no tamanho inteiro. Medido em 12/10 (640x360 -> 352x198,
+            # 1 thread): reduzir (bilinear) + JPEG = 0,57 ms e 16 KB por quadro, contra 0,90 ms
+            # e 50 KB do quadro inteiro. INTER_AREA daria 14 KB mas custa 1,6 ms só para reduzir.
+            alt = max(2, round(img.shape[0] * self._vivo_larg / img.shape[1] / 2) * 2)
+            img = cv2.resize(img, (self._vivo_larg, alt), interpolation=cv2.INTER_LINEAR)
         ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.cfg.jpeg_quality])
         encode_ms = (time.time() - t) * 1000
         if not ok:
             return
         boxes = self.state.boxes.lista if detectando else []
-        self._ultimo = (img, boxes, now)
+        self._ultimo = (inteiro, boxes, now)
         self._seq += 1
         emit_quadro(
             {
@@ -753,7 +781,7 @@ class _Stream(threading.Thread):
 
     def _prazos(self) -> tuple[float, float]:
         cfg = self.canal.cfg
-        so_vivo = self.sub == cfg.display_sub and self.sub != cfg.detect_sub
+        so_vivo = self.sub == self.canal.display_sub and self.sub != self.canal.detect_sub
         return _PRAZOS_VIVO if so_vivo else _PRAZOS_DETECCAO
 
     def _repassar(self, dados: bytes, chave: bool, vstream: av.VideoStream) -> None:
@@ -781,7 +809,7 @@ class _Stream(threading.Thread):
 
     def _repassa(self, vstream: av.VideoStream) -> bool:
         """Este stream alimenta painel econômico? Só o ao vivo em H.264."""
-        return self.sub == self.canal.cfg.display_sub and vstream.codec_context.name == "h264"
+        return self.sub == self.canal.display_sub and vstream.codec_context.name == "h264"
 
     def _ler_arquivo(self, caminho: str) -> None:
         """Teste de carga: a gravação no lugar do DVR, em laço e no ritmo do vídeo."""
@@ -836,7 +864,7 @@ class _Stream(threading.Thread):
         cfg = self.canal.cfg
         arquivo = cfg.arquivos.get(self.canal.channel)
         if arquivo:
-            self._ler_arquivo(arquivo[0] if self.sub == cfg.detect_sub else arquivo[1])
+            self._ler_arquivo(arquivo[0] if self.sub == self.canal.detect_sub else arquivo[1])
             return
         self._transmitiu = False
         self.canal.phase(self.sub, "conectando")

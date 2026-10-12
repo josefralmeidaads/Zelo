@@ -279,6 +279,21 @@ uv run zelo-detector    # roda o detector standalone
   ligado e criar rotas `/32` pela placa local. Roteiro: `docs/passo-a-passo-chacara.md`;
   conferidor (só lê): `scripts/chacara-confere.ps1`.
   Rollback: `backup/2026-10-12-antes-camera-carecam`.
+- **Branch `feat/otimiza-5-cameras` (12/10, fim da tarde; relatório
+  `docs/relatorio-2026-10-12-otimiza-5.md`):** a câmera da chácara está **ligada** (firmware
+  `ZJ_CG32-2201`: RTSP na 8554, caminhos `/main` 2304×1296 e `/sub` 640×360, senha de fábrica
+  só no `.env`) e chega pela **TV box da chácara** (Tailscale do Mateus, anuncia só
+  `10.0.0.137/32`, "Use Tailscale subnets" desligado nela). **Nunca aprovar no painel do
+  Tailscale as rotas `10.0.0.30/32` e `10.0.0.31/32` do notebook** (derruba as Intelbras).
+  Ela trabalha em **uma conexão de 640×360** (duas URLs iguais → `Config.subs` usa um stream
+  para detecção e ao vivo) e o ao vivo normal sai em 352×198 (`ZELO_VIVO_LARGURA_5`).
+  **Quedas das Intelbras:** painel em aba oculta que "piscava" visível pedia e cancelava o ao
+  vivo a cada 2 s e o DVR respondia 5XX; agora o stream do ao vivo espera 8 s para fechar
+  (`ZELO_VIVO_ESPERA_S`) e o painel filtra a piscada (`VISIVEL_MS`). Medir quedas:
+  `node scripts/quedas.mjs`. **Busca de endereço** da câmera (`ZELO_BUSCA_<n>`, `busca.py`,
+  botão "Procurar câmera"): pronta, desligada até a TV box anunciar a rede da chácara por
+  4via6. Em aberto: a câmera da chácara alterna minutos bons e muito ruins de fora (túnel
+  limpo; ela mesma responde devagar). Rollback: `backup/2026-10-12-antes-otimiza-5`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

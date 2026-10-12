@@ -25,6 +25,14 @@ def _find_env() -> Path | None:
 load_dotenv(_find_env())
 
 
+def _float(name: str, default: float) -> float:
+    v = os.environ.get(name)
+    try:
+        return float(v) if v else default
+    except ValueError:
+        return default
+
+
 def _int(name: str, default: int) -> int:
     v = os.environ.get(name)
     try:
@@ -185,6 +193,16 @@ class Config:
     segredos: tuple[str, ...]  # senhas das URLs próprias (só para mascarar)
     busca: dict[int, str]  # câmera -> faixa onde procurá-la se mudar de endereço (busca.py)
     enderecos: dict[int, str]  # câmera -> endereço achado pela busca (muda com o Zelo no ar)
+    # ZELO_VIVO_ESPERA_S (padrão 8): o stream do ao vivo fica aberto esse tempo depois que o
+    # último painel sai. Painel que pede e cancela sem parar (aba oculta que pisca, rede
+    # caindo, troca rápida de câmera) abria e fechava a conexão com o DVR a cada pedido; em
+    # 12/10 isso foi a cada 2 s por horas e o DVR passou a recusar com "5XX Server Error".
+    # Voltar à câmera dentro do prazo é instantâneo. 0 = fecha na hora, como antes.
+    vivo_espera_s: float
+    # ZELO_VIVO_LARGURA_<n>: largura máxima do quadro JPEG do ao vivo normal dessa câmera
+    # (a altura acompanha a proporção). Para câmera cujo stream menor é maior que o do DVR
+    # (352 px). Não muda a detecção, a foto nem o ao vivo econômico (H.264 repassado).
+    vivo_largura: dict[int, int]
     rtsp_port: int
     model: str
     model_noite: str  # vazio = mesmo modelo dia e noite. Ver dianoite.py
@@ -245,6 +263,15 @@ class Config:
     def dois_streams(self) -> bool:
         return self.fonte == "hibrido"
 
+    def subs(self, channel: int) -> tuple[int, int]:
+        """(subtype da detecção, subtype do ao vivo) desta câmera. Câmera de endereço próprio
+        com uma URL só (ou as duas iguais) usa UMA conexão para os dois papéis: abrir duas
+        vezes o mesmo stream era decodificar o mesmo vídeo duas vezes."""
+        propria = self.urls.get(channel)
+        if propria and propria[0] == propria[1]:
+            return (1, 1)
+        return (self.detect_sub, self.display_sub)
+
     def rtsp_url(self, channel: int, subtype: int) -> str:
         """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL.
         Câmera com endereço próprio (ZELO_RTSP_<n>): subtype 0 = a 1ª URL, outro = a 2ª."""
@@ -304,6 +331,10 @@ def load_config() -> Config:
         segredos=_senhas(urls),
         busca=busca,
         enderecos=_enderecos(busca),
+        vivo_espera_s=max(0.0, _float("ZELO_VIVO_ESPERA_S", 8.0)),
+        vivo_largura={
+            n: larg for n in cameras if (larg := _int(f"ZELO_VIVO_LARGURA_{n}", 0)) >= 160
+        },
         rtsp_port=_int("DVR_RTSP_PORT", 554),
         model=os.environ.get("ZELO_MODEL", "yolo26n"),
         model_noite=os.environ.get("ZELO_MODEL_NOITE", "").strip(),
