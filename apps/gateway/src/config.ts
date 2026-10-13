@@ -21,7 +21,7 @@ const num = (v: string | undefined, def: number) =>
   v && !Number.isNaN(Number(v)) ? Number(v) : def;
 
 // Teto de câmeras do painel (espelha detector/config.py:MAX_CAMERAS).
-const MAX_CAMERAS = 8;
+const MAX_CAMERAS = 9;
 
 // Câmeras -> nome: uma por canal do DVR, mais ZELO_CAMERA_<n>="<canal do DVR>|<nome>" e as
 // de endereço próprio (ZELO_RTSP_<n>, com o nome em ZELO_CAMERA_<n>="|<nome>"). Espelha

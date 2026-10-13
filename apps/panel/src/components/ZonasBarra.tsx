@@ -87,7 +87,7 @@ export function ZonasBarra({
         type="button"
         aria-pressed={ignorando}
         onClick={() => onIgnorando(!ignorando)}
-        title="Marcar na imagem uma caixa que não é pessoa nem veículo (telha, prateleira, placa): ela deixa de ser detectada ali"
+        title="Marcar na imagem uma caixa que não é pessoa, veículo nem cachorro (telha, prateleira, placa): ela deixa de ser detectada ali"
         className={`min-h-11 rounded-lg border px-3 md:min-h-8 md:px-2.5 ${
           ignorando ? "border-transparent bg-foreground font-semibold text-background" : "text-muted-foreground"
         }`}

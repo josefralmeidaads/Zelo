@@ -6,7 +6,7 @@ import {
   type PerfilAvisos,
   type ZonasCamera,
 } from "@zelo/protocol";
-import { BellRing, Car, Siren, User } from "lucide-react";
+import { BellRing, Car, Dog, Siren, User } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCallback, useEffect, useState } from "react";
 
@@ -14,6 +14,7 @@ interface Props {
   avisos: AvisosMsg | null;
   cameras: number[];
   zonas: Record<number, ZonasCamera>; // câmeras com zona desenhada ganham a opção "Zonas"
+  comAnimais?: number[]; // câmeras com detecção de cachorro ganham a opção "Cachorros"
   nome: (ch: number) => string;
   conectado: boolean;
   comAlarme: boolean; // há central de alarme: pessoas/veículos seguem o "armado"
@@ -70,7 +71,7 @@ const AVISO: Partial<Record<Situacao, string>> = {
  * Regra fixa: só com o alarme ARMADO; uma visita = um aviso (foto + horário).
  * Custo zero parado: nada roda até abrir; o service worker só acorda com um aviso.
  */
-export function AvisosControle({ avisos, cameras, zonas, nome, conectado, comAlarme, send }: Props) {
+export function AvisosControle({ avisos, cameras, zonas, comAnimais = [], nome, conectado, comAlarme, send }: Props) {
   const aberto = true; // a seção inteira é dos avisos
   const [situacao, setSituacao] = useState<Situacao>(situacaoInicial);
   const [ocupado, setOcupado] = useState(false);
@@ -155,7 +156,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, comAla
       cameras: { ...marcadas, [ch]: { ...atual, [g]: !ligado(atual, g) } },
     });
   };
-  const algumSempre = Object.values(marcadas).some((g) => g.sempre && (g.pessoas || g.veiculos));
+  const algumSempre = Object.values(marcadas).some((g) => g.sempre && (g.pessoas || g.veiculos || g.animais));
 
   const perfil = avisos?.perfil ?? PERFIL_PADRAO;
   const trocaPerfil = (p: Partial<PerfilAvisos>) => send({ type: "avisosPerfil", perfil: { ...perfil, ...p } });
@@ -178,7 +179,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, comAla
 
   const n = cameras.filter((ch) => {
     const g = marcadas[ch];
-    return g?.pessoas || g?.veiculos || (zonas[ch] && g?.zonas !== false);
+    return g?.pessoas || g?.veiculos || g?.animais || (zonas[ch] && g?.zonas !== false);
   }).length;
   return (
     <>
@@ -289,6 +290,7 @@ export function AvisosControle({ avisos, cameras, zonas, nome, conectado, comAla
                       )}
                     {chip("pessoas", "Pessoas", <User className="h-3.5 w-3.5" aria-hidden />)}
                     {chip("veiculos", "Veículos", <Car className="h-3.5 w-3.5" aria-hidden />)}
+                    {comAnimais.includes(ch) && chip("animais", "Cachorros", <Dog className="h-3.5 w-3.5" aria-hidden />)}
                     {chip(
                       "sempre",
                       "Sempre",

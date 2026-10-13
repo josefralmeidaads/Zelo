@@ -15,7 +15,7 @@ import type { Push } from "./push.js";
 
 const FUSO = "America/Sao_Paulo";
 const MAX_FOTOS = 200; // fotos de eventos guardadas (~40 KB cada); as mais velhas saem
-export const ID_VISITA = /^\d{1,2}-[pvic]-\d{10,14}$/;
+export const ID_VISITA = /^\d{1,2}-[pvaic]-\d{10,14}$/;
 
 const NOMES: Record<string, [string, string]> = {
   PESSOA: ["pessoa", "pessoas"],
@@ -23,6 +23,14 @@ const NOMES: Record<string, [string, string]> = {
   MOTO: ["moto", "motos"],
   CAMINHAO: ["caminhão", "caminhões"],
   CARRETA: ["carreta", "carretas"],
+  CACHORRO: ["cachorro", "cachorros"],
+};
+type Grupo = VisitaMsg["grupo"];
+const LETRA_GRUPO: Record<string, Grupo> = { p: "pessoas", v: "veiculos", a: "animais" };
+const TITULO: Record<Grupo, [string, string, string]> = {
+  pessoas: ["Pessoa", "Pessoa saiu", "1 pessoa"],
+  veiculos: ["Veículo", "Veículo saiu", "1 veículo"],
+  animais: ["Cachorro", "Cachorro saiu", "1 cachorro"],
 };
 
 /** "1 pessoa", "2 pessoas", "1 carro, 1 moto". */
@@ -30,7 +38,7 @@ export function resumo(contagem: Record<string, number> | undefined, grupo: Visi
   const partes = Object.entries(contagem ?? {})
     .filter(([c, n]) => NOMES[c] && n > 0)
     .map(([c, n]) => `${n} ${NOMES[c][n > 1 ? 1 : 0]}`);
-  return partes.join(", ") || (grupo === "pessoas" ? "1 pessoa" : "1 veículo");
+  return partes.join(", ") || TITULO[grupo][2];
 }
 
 const hora = (ms: number) =>
@@ -79,12 +87,12 @@ export class Avisos {
   }
 
   /** Caixas do aviso (câmera, grupo e onde estavam), ou null se o gateway não as tem mais. */
-  caixasDe(visita: string): { channel: number; grupo: "pessoas" | "veiculos"; caixas: number[][] } | null {
+  caixasDe(visita: string): { channel: number; grupo: Grupo; caixas: number[][] } | null {
     this.#carregaCaixas();
-    const m = /^(\d{1,2})-([pv])-\d+$/.exec(visita);
+    const m = /^(\d{1,2})-([pva])-\d+$/.exec(visita);
     const caixas = this.#caixas.get(visita);
     if (!m || !caixas?.length) return null;
-    return { channel: Number(m[1]), grupo: m[2] === "p" ? "pessoas" : "veiculos", caixas };
+    return { channel: Number(m[1]), grupo: LETRA_GRUPO[m[2]], caixas };
   }
 
   constructor(
@@ -107,10 +115,10 @@ export class Avisos {
     if (m.fase === "entrou") {
       if (!this.push.aparelhos || !(this.sempre(m.channel) || (await this.armado()))) return;
       const temFoto = Boolean(m.jpeg);
-      const titulo = `${m.grupo === "pessoas" ? "Pessoa" : "Veículo"} em ${this.nome(m.channel)}`;
+      const titulo = `${TITULO[m.grupo][0]} em ${this.nome(m.channel)}`;
       const corpo = `${resumo(m.contagem, m.grupo)} · ${hora(m.ts)}`;
       // título do aviso de saída quando ele vem com som ("Pessoa saiu de Canal 1")
-      const saiu = `${m.grupo === "pessoas" ? "Pessoa saiu" : "Veículo saiu"} de ${this.nome(m.channel)}`;
+      const saiu = `${TITULO[m.grupo][1]} de ${this.nome(m.channel)}`;
       this.#avisadas.set(m.visita, { titulo, corpo, saiu });
       if (this.#avisadas.size > 100) this.#avisadas.delete(this.#avisadas.keys().next().value as string);
       // A caixa no log: se o aviso for falso num ponto fixo, é ela que vai no ZELO_IGNORAR.

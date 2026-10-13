@@ -43,6 +43,7 @@ export interface ZeloState {
   nomes: Record<number, string>; // nome de cada câmera (do .env, via gateway)
   comBusca: number[]; // câmeras com o botão "Procurar câmera"
   comAnimais: number[]; // câmeras com a opção "Cachorros"
+  redeLenta: boolean; // o gateway viu este painel perdendo o vídeo normal: Automático vira econômico
   // Quadros por segundo do ao vivo normal: a escolha (auto ou fixo) e o teto de agora.
   fps: VideoNormal | null;
   ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
@@ -90,6 +91,7 @@ export function useZeloSocket() {
     nomes: {},
     comBusca: [],
     comAnimais: [],
+    redeLenta: false,
     busca: {},
     fps: null,
     ignorado: null,
@@ -215,6 +217,8 @@ export function useZeloSocket() {
                 : s;
             case "ignorado":
               return { ...s, ignorado: { evento: msg.evento, ok: msg.ok } };
+            case "redeLenta":
+              return { ...s, redeLenta: true };
             case "busca":
               return { ...s, busca: { ...s.busca, [msg.channel]: msg } };
             case "modo":

@@ -93,7 +93,7 @@ def test_o_que_e_fixo_nao_entra_na_escada():
 
 def test_sem_ninguem_assistindo_nao_decide_nada_e_volta_ao_topo():
     r, _ = _regente()
-    r.rede(0.8)
+    r.rede(0.3)
     assert _anda(r, 0, 25) == [(15, True, False), (13, True, False)]
     assert r.passo(30, False, 20.0) and r.estado() == (15, False, False)  # fecharam: volta ao topo
     assert not any(r.passo(t, False, 500.0) for t in range(35, 100, 5))  # sem painel: nada
@@ -108,6 +108,32 @@ def test_trocar_o_teto_com_o_video_correndo_mantem_a_folga():
     sem = camera._Cadencia(5)  # a da detecção, sem folga, continua sem folga
     sem.define_hz(4)
     assert sem.folga == 0
+
+
+def test_muitas_cameras_ao_vivo_ja_comecam_na_resolucao_menor():
+    r, _ = _regente()
+    r.passo(0, 5, 20.0)
+    assert r.estado() == (15, False, False)  # 5 câmeras (hoje): resolução inteira, como era
+    assert r.passo(5, 9, 20.0) and r.estado() == (15, True, False)  # 9 ao vivo: menor, sem esperar
+    r.passo(10, 5, 20.0)
+    assert r.menor  # entre 5 e 6 não fica trocando
+    assert r.passo(15, 1, 20.0) and not r.menor  # uma em tela cheia: inteira de novo
+    r.define(res="inteira")  # escolha fixa do painel manda
+    r.passo(20, 9, 20.0)
+    assert not r.menor
+    r.define(res="auto")
+    r.passo(25, 9, 20.0)
+    assert r.menor
+    assert r.passo(30, 0, 20.0) and not r.menor  # ninguém assistindo: volta ao topo
+
+
+def test_aperto_forte_desce_um_degrau_por_conta():
+    r, _ = _regente()
+    r.rede(0.3)  # aperto comum: um degrau a cada 10 s
+    assert _anda(r, 0, 45) == [(15, True, False), (13, True, False), (12, True, False), (12, True, True)]
+    r, _ = _regente()
+    r.rede(0.8)  # mais da metade perdida: um degrau a cada conta de 5 s
+    assert _anda(r, 0, 25) == [(15, True, False), (13, True, False), (12, True, False), (12, True, True)]
 
 
 if __name__ == "__main__":

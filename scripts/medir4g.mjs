@@ -15,6 +15,10 @@ const rotulo = args[0] ?? "medida";
 const opc = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split("=")[1] ?? d;
 const ACK = args.includes("--ack");
 const H264 = args.includes("--h264");
+// --auto: faz como o painel em "Automático" no PC — começa em JPEG e passa ao econômico
+// quando o gateway avisa que a rede está lenta (redeLenta). --aquece=<s>: espera antes de medir.
+const AUTO = args.includes("--auto");
+const AQUECE = Number(opc("aquece", "6"));
 const CAMS = opc("cams", "2,4,8").split(",").map(Number);
 const PORTAS = opc("portas", "4900,4901,4902,4903").split(",").map(Number);
 const SEG = Number(opc("seg", "25"));
@@ -42,7 +46,8 @@ async function uma(porta, n) {
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
   const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [] };
   const ultimo = {};
-  let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois;
+  let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois, trocou = 0;
+  const canais = Array.from({ length: n }, (_, i) => i + 1);
   const confirma = () => {
     depois = undefined;
     ultAck = Date.now();
@@ -54,6 +59,10 @@ async function uma(porta, n) {
       const j = JSON.parse(e.data);
       // alerta de zona (o que toca a sirene no painel): do instante do evento até chegar aqui
       if (j.type === "alerta" && medindo) m.alertas.push(agora - j.ts);
+      if (j.type === "redeLenta" && AUTO && !trocou) {
+        trocou = Date.now();
+        ws.send(JSON.stringify({ type: "assistir", channels: canais, h264: true, ...(ACK ? { confirma: true } : {}) }));
+      }
       if (j.type === "estado" && pedido) {
         if (medindo) m.rtt.push(agora - pedido);
         pedido = 0;
@@ -81,14 +90,14 @@ async function uma(porta, n) {
     }
     ultimo[ch] = agora;
   };
-  const canais = Array.from({ length: n }, (_, i) => i + 1);
   // Abre uma câmera de cada vez, com um intervalo: no DVR de verdade os streams abrem em
   // momentos diferentes e os quadros-chave (a cada 2 s) não caem todos no mesmo instante.
   for (let k = 1; k <= n; k++) {
     ws.send(JSON.stringify({ type: "assistir", channels: canais.slice(0, k), ...(H264 ? { h264: true } : {}), ...(ACK ? { confirma: true } : {}) }));
     await dorme(230);
   }
-  await dorme(6000);
+  const aberto = Date.now();
+  await dorme(AQUECE * 1000);
   medindo = true;
   const a = await cpu();
   const t0 = Date.now();
@@ -117,6 +126,7 @@ async function uma(porta, n) {
   });
   return {
     rotulo,
+    ...(AUTO ? { passou_ao_economico_s: trocou ? Math.round((trocou - aberto) / 100) / 10 : null } : {}),
     rede: NOMES[porta] ?? porta,
     cameras: n,
     quadros_s_por_camera: +(fps.reduce((x, y) => x + y, 0) / n).toFixed(1),

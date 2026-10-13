@@ -33,6 +33,7 @@ import {
   FPS_VIVO_MIN,
   type FpsVivo,
   type IgnoradoMsg,
+  type RedeLentaMsg,
   type FpsMsg,
   type ResVivo,
 } from "@zelo/protocol";
@@ -168,11 +169,14 @@ function validaAvisos(v: unknown): Record<number, GruposAviso> {
     const ch = Number(k);
     if (!Number.isInteger(ch) || ch < 1 || ch > config.channels || typeof g !== "object" || !g) continue;
     const { pessoas, veiculos, sempre, zonas } = g as Partial<GruposAviso>;
+    // cachorro: só nas câmeras que têm essa detecção
+    const animais = (g as Partial<GruposAviso>).animais === true && config.animais.includes(ch);
     // "zonas" só é guardado quando desligado (o padrão é avisar).
-    if (pessoas || veiculos || sempre || zonas === false) {
+    if (pessoas || veiculos || animais || sempre || zonas === false) {
       out[ch] = {
         pessoas: pessoas === true,
         veiculos: veiculos === true,
+        ...(animais ? { animais: true } : {}),
         sempre: sempre === true,
         ...(zonas === false ? { zonas: false } : {}),
       };
@@ -222,7 +226,7 @@ function validaPerfil(v: unknown): PerfilAvisos {
 const MAX_IGNORADAS = 12; // por câmera; cada uma custa uma comparação por caixa detectada
 
 // [x, y, w, h] = ninguém é detectado ali (sobreposição de 50%); com um 5º número a caixa vale
-// só para um grupo (1 = pessoas, 2 = veículos; marcada a partir de um aviso, mais tolerante
+// só para um grupo (1 = pessoas, 2 = veículos, 3 = cachorros; marcada a partir de um aviso, mais tolerante
 // com o tamanho — ver detector/camera.py:_no_lugar).
 function validaCaixa(c: unknown): number[] | null {
   if (!Array.isArray(c) || (c.length !== 4 && c.length !== 5)) return null;
@@ -230,7 +234,7 @@ function validaCaixa(c: unknown): number[] | null {
   if (!(x >= 0 && y >= 0 && w > 0.005 && h > 0.005 && x + w <= 1.001 && y + h <= 1.001)) return null;
   const caixa = [x, y, w, h].map((n) => Math.round(n * 1e4) / 1e4);
   if (c.length === 4) return caixa;
-  return g === 1 || g === 2 ? [...caixa, g] : null;
+  return g === 1 || g === 2 || g === 3 ? [...caixa, g] : null;
 }
 
 function validaIgnorar(v: unknown): Record<number, number[][]> {
@@ -484,7 +488,7 @@ const vigia = alarme
     )
   : undefined;
 function avisaComAlarme(): boolean {
-  return Object.values(estado.avisos).some((g) => (g.pessoas || g.veiculos) && !g.sempre);
+  return Object.values(estado.avisos).some((g) => (g.pessoas || g.veiculos || g.animais) && !g.sempre);
 }
 function ajustaVigia(): void {
   if (!vigia) return;
@@ -570,7 +574,7 @@ function aquece(ch: number): void {
   if (!push.aparelhos) return;
   push.aquece();
   const g = estado.avisos[ch];
-  if (alarme && (g?.pessoas || g?.veiculos) && !g.sempre) void alarme.atualizar(60_000);
+  if (alarme && (g?.pessoas || g?.veiculos || g?.animais) && !g.sempre) void alarme.atualizar(60_000);
 }
 
 // Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
@@ -614,6 +618,11 @@ const REDE_CADA_MS = 5_000;
 let redeEm = 0;
 const redeAnt = new WeakMap<WebSocket, { enviados: number; descartados: number }>();
 let redeDita = 0;
+// Painel que perde ≥ 30% dos quadros JPEG em duas medidas seguidas (10 s) recebe "redeLenta",
+// uma vez: em "Automático" ele passa ao econômico. Medido em 13/10 com 9 câmeras num 4G de
+// 8 Mbps: 4 quadros/s em JPEG contra 15,8 em H.264.
+const REDE_LENTA = Number(process.env.ZELO_REDE_LENTA ?? 0.3); // 0 = nunca avisa
+const lentas = new WeakMap<WebSocket, number>(); // medidas ruins seguidas; -1 = já avisado
 function medeRede(agora: number): void {
   if (agora - redeEm < REDE_CADA_MS) return;
   redeEm = agora;
@@ -626,7 +635,18 @@ function medeRede(agora: number): void {
     const dDesc = f.descartados - ant.descartados;
     redeAnt.set(ws, { enviados: f.enviados, descartados: f.descartados });
     if (dEnv + dDesc < 20) continue; // painel que mal assistiu neste intervalo não opina
-    melhor = Math.min(melhor, dDesc / (dEnv + dDesc));
+    const perda = dDesc / (dEnv + dDesc);
+    melhor = Math.min(melhor, perda);
+    const seguidas = lentas.get(ws) ?? 0;
+    if (REDE_LENTA > 0 && seguidas >= 0 && h264Disponivel) {
+      if (perda < REDE_LENTA) lentas.set(ws, 0);
+      else if (seguidas + 1 < 2) lentas.set(ws, seguidas + 1);
+      else {
+        lentas.set(ws, -1);
+        envia(ws, JSON.stringify({ type: "redeLenta" } satisfies RedeLentaMsg), false);
+        logHora(`[rede] painel perdendo ${Math.round(perda * 100)}% do vídeo normal: sugerido o econômico`);
+      }
+    }
   }
   if (melhor === Infinity) return;
   const descarte = Math.round(melhor * 20) / 20;
@@ -908,7 +928,7 @@ wss.on("connection", (ws, req) => {
         const lista = achado ? [...(estado.ignorar[achado.channel] ?? [])] : [];
         let entrou = 0;
         if (achado && achado.channel <= config.channels) {
-          const g = achado.grupo === "pessoas" ? 1 : 2;
+          const g = { pessoas: 1, veiculos: 2, animais: 3 }[achado.grupo];
           for (const c of achado.caixas) {
             const nova = validaCaixa([...c.slice(0, 4), g]);
             const repetida = nova && lista.some((l) => l.length === 5 && l.every((v, i) => Math.abs(v - (nova[i] as number)) < 0.01));
@@ -923,7 +943,7 @@ wss.on("connection", (ws, req) => {
           salvaEstado();
           detector.send({ type: "ignorar", canais: estado.ignorar });
           broadcast(msgIgnorar());
-          logHora(`[painel] câmera ${achado.channel}: aviso ${msg.evento} marcado como "não é ${achado.grupo === "pessoas" ? "pessoa" : "veículo"}" (${entrou} caixa(s))`);
+          logHora(`[painel] câmera ${achado.channel}: aviso ${msg.evento} marcado como "não é ${{ pessoas: "pessoa", veiculos: "veículo", animais: "cachorro" }[achado.grupo]}" (${entrou} caixa(s))`);
         }
         envia(ws, JSON.stringify({ type: "ignorado", evento: String(msg.evento), ok: Boolean(achado) } satisfies IgnoradoMsg), false);
         break;

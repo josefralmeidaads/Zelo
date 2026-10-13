@@ -45,8 +45,10 @@ const vistaInicial: Vista =
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
 const abaInicial: Aba = (["alarme", "avisos", "ajustes"] as const).find((a) => a === params.get("aba")) ?? "cameras";
 // Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<tipo>-<epoch ms> mostra a foto dele.
-const eventoInicial = /^\d{1,2}-[pvic]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
-const NOME_EVENTO: Record<string, string> = { p: "Pessoa", v: "Veículo", i: "Invasão", c: "Campainha" };
+const eventoInicial = /^\d{1,2}-[pvaic]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
+const NOME_EVENTO: Record<string, string> = { p: "Pessoa", v: "Veículo", a: "Cachorro", i: "Invasão", c: "Campainha" };
+// o que o botão do cartão do aviso desfaz: "Não é pessoa / veículo / cachorro"
+const NAO_E: Record<string, string> = { p: "pessoa", v: "veículo", a: "cachorro" };
 
 // Grade das câmeras no celular: 1 coluna (imagem grande) ou 2 (todas de uma vez). Escolha
 // guardada por aparelho; sem escolha, 2 colunas só quando há mais de 4 câmeras.
@@ -119,7 +121,7 @@ export function App() {
     state.h264Disponivel &&
     decodifica &&
     !semH264 &&
-    (modoVideo === "economico" || (modoVideo === "auto" && ehCelular));
+    (modoVideo === "economico" || (modoVideo === "auto" && (ehCelular || state.redeLenta)));
   const trocaModoVideo = (m: ModoVideo) => {
     salvarModoVideo(m);
     setModoVideo(m);
@@ -232,10 +234,11 @@ export function App() {
   }, [state.detectar, state.views]);
 
   const colunas = grade ?? (channels.length > 4 ? "2" : "1");
-  // Celular: 1 ou 2 colunas (escolha do usuário). Tela larga: 2; com mais de 4 câmeras, 4.
-  const classeGrade = `grid gap-2 p-2 sm:grid-cols-2 sm:gap-3 sm:p-3 ${colunas === "2" ? "grid-cols-2" : "grid-cols-1"} ${
-    channels.length > 4 ? "xl:grid-cols-4" : ""
-  }`;
+  // Celular: 1 ou 2 colunas (escolha do usuário). Tela larga: 2 até 4 câmeras; com 5, 6 ou 9,
+  // três colunas (9 = grade 3×3, nenhuma câmera sozinha na última linha); com 7 ou 8, quatro.
+  const n = channels.length;
+  const largas = n <= 4 ? "" : n === 7 || n === 8 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3";
+  const classeGrade = `grid gap-2 p-2 sm:grid-cols-2 sm:gap-3 sm:p-3 ${colunas === "2" ? "grid-cols-2" : "grid-cols-1"} ${largas}`;
   const denso = colunas === "2";
 
   const tile = (ch: number, sozinha: boolean) => (
@@ -249,7 +252,7 @@ export function App() {
       detectando={detectar.has(ch)}
       maxDeteccoes={state.maxDeteccoes}
       denso={!sozinha && denso}
-      compacto={sozinha ? false : "celular"}
+      compacto={sozinha ? false : channels.length >= 7 ? "grade" : "celular"}
       assinar={assinarQuadros}
       onSemH264={() => {
         marcaH264Falhou(); // JPEG por alguns minutos; depois o econômico é tentado de novo
@@ -491,11 +494,11 @@ export function App() {
                       {/* Aviso falso num lugar fixo (mercadoria que vira "carro", telha que vira
                           "pessoa"): um toque e aquela caixa deixa de ser detectada ali, só para
                           aquele tipo. Desfaz-se no botão "não é pessoa/veículo" da câmera. */}
-                      {(evento.split("-")[1] === "p" || evento.split("-")[1] === "v") &&
+                      {NAO_E[evento.split("-")[1]] &&
                         (state.ignorado?.evento === evento ? (
                           <span className="text-xs text-muted-foreground" role="status">
                             {state.ignorado.ok
-                              ? `Marcado: isso deixa de ser detectado como ${evento.split("-")[1] === "p" ? "pessoa" : "veículo"} nesse lugar.`
+                              ? `Marcado: isso deixa de ser detectado como ${NAO_E[evento.split("-")[1]]} nesse lugar.`
                               : "Não tenho mais a caixa deste aviso. Use o botão “não é pessoa/veículo” abaixo e toque na caixa."}
                           </span>
                         ) : (
@@ -505,7 +508,7 @@ export function App() {
                             onClick={() => send({ type: "ignorarEvento", evento })}
                             className="min-h-11 self-start rounded-lg border px-3 font-medium md:min-h-9"
                           >
-                            {evento.split("-")[1] === "p" ? "Não é pessoa" : "Não é veículo"}
+                            Não é {NAO_E[evento.split("-")[1]]}
                           </button>
                         ))}
                       <button
@@ -628,6 +631,7 @@ export function App() {
               avisos={state.avisos}
               cameras={channels}
               zonas={state.zonas}
+              comAnimais={state.comAnimais}
               nome={nome}
               conectado={state.connected}
               comAlarme={state.alarmeDisponivel}

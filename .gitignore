@@ -38,3 +38,9 @@ medicoes/
 # endereço achado pela busca de câmera (detector/busca.py)
 .zelo-enderecos.json
 .zelo-eventos/
+
+# bateria de testes: certificado de mentira, inscrição e resultados locais
+scripts/bateria/*.pem
+scripts/bateria/inscricao.json
+scripts/bateria/*.pid
+scripts/bateria/saida/

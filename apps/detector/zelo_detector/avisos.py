@@ -41,11 +41,15 @@ JANELA_S = 600.0
 _LARGURA = 640
 _ALTURA_PERTO = 480
 
-GRUPOS = {"pessoas": ("PESSOA",), "veiculos": ("CARRO", "MOTO")}
-_LETRA = {"pessoas": "p", "veiculos": "v", "invasao": "i", "campainha": "c"}
+GRUPOS = {"pessoas": ("PESSOA",), "veiculos": ("CARRO", "MOTO"), "animais": ("CACHORRO",)}
+_LETRA = {"pessoas": "p", "veiculos": "v", "animais": "a", "invasao": "i", "campainha": "c"}
+# Cachorro (13/10) segue as regras da pessoa (anda, pisca parado, some), com uma diferença:
+# parado só avisa se o modelo também estiver seguro — pedra, toco e saco de lixo viram
+# "cachorro" fraco e não se mexem. Quem anda avisa como pessoa.
+_COMO_PESSOA = ("pessoas", "animais")
 
 _MESMO_IOU = 0.3
-_PERDE_S = {"pessoas": 8.0, "veiculos": 5.0}  # sumiu por mais que isso: trilha acaba
+_PERDE_S = {"pessoas": 8.0, "veiculos": 5.0, "animais": 8.0}  # sumiu por mais que isso: trilha acaba
 _PERDE_PARADO_S = 120.0  # veículo estacionado escondido: volta para a mesma trilha
 ANDOU = 0.04  # fração do quadro (tremor da caixa de um parado ~1%)
 QUIETO_S = 8.0
@@ -55,7 +59,7 @@ PARADO_S = 60.0
 # Rajada: objeto novo do mesmo grupo logo depois de um aviso entra NAQUELE aviso (sem push
 # novo). Medido no canal 1: um carro passando gerava 2–3 trilhas (surge pequeno no fundo,
 # cresce rápido, some atrás da placa, sai cortado pela borda) e 2–3 avisos.
-RAJADA_S = {"pessoas": 3.0, "veiculos": 5.0}
+RAJADA_S = {"pessoas": 3.0, "veiculos": 5.0, "animais": 5.0}
 NA_ZONA = 2  # inferências seguidas com os pés na zona (~0,4 s)
 REARMA_S = 60.0
 # Alerta de zona mais cedo (12/10). Medido nas gravações: docs/relatorio-2026-10-12-ultra.md.
@@ -307,7 +311,7 @@ class Rastreio:
                 t.hits = min(3, t.hits + 1)
                 t.vistas += 1
                 t.certa = t.certa or c["conf"] >= CONF_CERTA
-                if self.grupo == "pessoas" and not t.andou:
+                if self.grupo in _COMO_PESSOA and not t.andou:
                     cx, cy = _centro(c)
                     if abs(cx - t.origem[0]) + abs(cy - t.origem[1]) >= ANDOU_P:
                         t.andou = True
@@ -334,7 +338,7 @@ class Rastreio:
         """Por quanto tempo a trilha sobrevive sem ser vista."""
         if self._parado(t, agora):
             return _PERDE_PARADO_S
-        if self.grupo == "pessoas" and not t.andou and (t.aviso is not None or t.zona_alerta):
+        if self.grupo in _COMO_PESSOA and not t.andou and (t.aviso is not None or t.zona_alerta):
             return FANTASMA_S  # pessoa parada já avisada: se voltar no mesmo lugar, é a mesma
         return _PERDE_S[self.grupo]
 
@@ -343,6 +347,8 @@ class Rastreio:
             return False
         if self.grupo == "veiculos":
             return t.andou and not t.estacionado and agora - t.primeiro < PARADO_S
+        if self.grupo == "animais":
+            return t.andou or (t.certa and t.vistas >= PARADA_VISTAS)
         return t.andou or t.certa or t.vistas >= PARADA_VISTAS
 
 
@@ -619,7 +625,7 @@ class AvisosCamera:
     def _foto(g: str, img: np.ndarray, caixas: list[dict]) -> str:
         """Foto do aviso. Pessoa: de perto e nítida (recorte justo, ampliado e realçado, como a
         da zona); veículo: com o entorno, que é o que diz de onde ele vem."""
-        if g == "pessoas":
+        if g in _COMO_PESSOA:
             return _jpeg_perto(_recorte(img, caixas, 0.25, 0.0))
         return _jpeg(_recorte(img, caixas, 0.35, 1 / 3))
 

@@ -1,5 +1,40 @@
 # TODO
 
+## Branch feat/nove-cameras (13/10/2026, manhã) — relatório em docs/relatorio-2026-10-13-nove-cameras.md
+
+Regra que continua valendo em tudo: **usar e medir sempre a versão buildada**
+(`node scripts/build-se-mudou.mjs` + `dist`; nada de Vite em desenvolvimento, que gasta mais).
+
+- [x] **Teto de 9 câmeras** (`MAX_CAMERAS`), grade 3×3 no PC, pilha de teste de 9 câmeras no
+  repositório (`scripts/bateria/`, skill `zelo-bateria`, agente `zelo-cameras`,
+  spec `docs/specs/nove-cameras.md`).
+- [x] **Aviso de cachorro** (grupo `animais`, só nas câmeras com essa detecção) e **"Não é
+  cachorro"** no cartão do aviso. Parado e fraco não avisa (pedra, toco); quem anda avisa.
+- [x] **Caminhão só com porte de caminhão** (`porte.py`): conferido a olho, só 6 de 24
+  "caminhões" eram caminhão (o resto: caminhonete, furgão, SUV). Agora o rótulo exige altura
+  ≥ 1,55× a de um carro no mesmo ponto, confiança ≥ 0,5 e caixa ≥ 8% do quadro.
+- [x] **Sonda de caminho** depois de queda: câmera que volta é reaberta em ~0,5 s (era 0,9 a
+  12,8 s, conforme a sorte da espera). `ZELO_CAMINHO_SONDA`.
+- [x] **Muitas câmeras ao vivo → resolução menor** no automático; **queda forte desce a
+  escada em 5 s**; **painel em rede lenta passa sozinho ao econômico** (`redeLenta`).
+- [x] **Carrinho de mão do canal 2** (saía MOTO 41%): o lugar dele foi marcado como "não é
+  veículo" na produção (caixa `0.36,0.155,0.085,0.11`, só veículos). Se ele mudar de lugar,
+  marcar de novo pelo botão "não é pessoa/veículo" da câmera; moto que passar exatamente por
+  ali, do mesmo tamanho, também some naquele ponto.
+- [ ] **Ligar as câmeras que faltam** (Garagem, Entrada da Chácara — nome a confirmar —,
+  Recanto das Flores): depende de instalação e do endereço de cada uma (usuário). Roteiro na
+  spec; senha quem digita é o usuário.
+- [ ] **Cachorro e carreta continuam sem gravação para validar.** A câmera da chácara gravou
+  14 min na manhã de 13/10 sem cachorro. Quando aparecer um aviso de cachorro, conferir a foto.
+- [ ] **Guincho e trator com carreta** ficam "veículo" (porte entre 1,38 e 1,48): aceito.
+- [ ] **Ônibus** não tem rótulo próprio (sai veículo); se o cliente quiser, é a classe 5 do COCO.
+- [ ] Quedas: o que resta é do Tailscale (até ~6,5 s no caminho morto, relógio fixo dele).
+  Opções pesquisadas, todas do lado do usuário: IPv6 no roteador do escritório; forçar relay
+  no PC do escritório (`TS_DEBUG_NEVER_DIRECT_UDP`); MediaMTX no PC do escritório como
+  repetidor; servidor barato com IP público como Peer Relay do Tailscale ou WireGuard.
+- [ ] Modelo treinado no Objects365 (`yolo26n-objv1`: "Heavy Truck", "Pickup Truck", "Van")
+  separaria caminhão de caminhonete sem regra de porte. Pede baixar pesos e medir custo.
+
 ## Branch feat/autonomo (12/10/2026, noite) — relatório em docs/relatorio-2026-10-12-autonomo.md
 
 - [x] **Escada do vídeo normal** (`detector/fps.py`): resolução menor → 13 → 12 quadros/s →

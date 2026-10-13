@@ -10,11 +10,15 @@ test("resumo legível por grupo", () => {
   assert.equal(resumo({ CARRO: 1, MOTO: 1 }, "veiculos"), "1 carro, 1 moto");
   assert.equal(resumo({ CARRO: 2 }, "veiculos"), "2 carros");
   assert.equal(resumo(undefined, "veiculos"), "1 veículo");
+  assert.equal(resumo({ CAMINHAO: 1, CARRO: 2 }, "veiculos"), "1 caminhão, 2 carros");
+  assert.equal(resumo({ CACHORRO: 2 }, "animais"), "2 cachorros");
+  assert.equal(resumo(undefined, "animais"), "1 cachorro");
 });
 
 test("id da visita: câmera, grupo e instante", () => {
   assert.ok(ID_VISITA.test("1-p-1791660305958"));
   assert.ok(ID_VISITA.test("12-v-1791660305958"));
+  assert.ok(ID_VISITA.test("5-a-1791660305958")); // cachorro
   assert.ok(!ID_VISITA.test("1-1791660305958"));
   assert.ok(!ID_VISITA.test("../1-p-1791660305958"));
 });

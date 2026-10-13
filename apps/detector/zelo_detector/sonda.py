@@ -43,7 +43,17 @@ PORTAS_DE_RISCO = {
 CAMINHOS = {
     # /main e /sub: firmware ZJ_CG32-2201 (câmera da chácara), que não tem /profileN
     8554: ("/main", "/sub", "/profile0", "/profile1", "/profile2", "/profile3"),
-    554: ("/live/ch00_0", "/live/ch00_1", "/onvif1", "/onvif2", "/11", "/12"),
+    # Intelbras/Dahua fora do DVR (câmera IP avulsa) usa o mesmo caminho do DVR, canal 1
+    554: (
+        "/cam/realmonitor?channel=1&subtype=0",
+        "/cam/realmonitor?channel=1&subtype=1",
+        "/live/ch00_0",
+        "/live/ch00_1",
+        "/onvif1",
+        "/onvif2",
+        "/11",
+        "/12",
+    ),
 }
 _CRED = re.compile(r"(rtsps?://[^\s:/@]+:)[^\s@]+@")
 

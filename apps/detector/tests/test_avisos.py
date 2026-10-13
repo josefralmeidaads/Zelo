@@ -49,6 +49,33 @@ def test_pessoa_avisa_na_hora_e_sai():
     assert evs[1]["duracaoS"] == 20 and evs[0]["visita"] == evs[1]["visita"]
 
 
+CAO = {"cls": "CACHORRO", "x": 0.5, "y": 0.6, "w": 0.1, "h": 0.12, "conf": 0.7}
+CAO_FRACO = CAO | {"conf": 0.42}
+
+
+def test_cachorro_andando_avisa_com_foto_e_o_grupo_dele():
+    evs = roda([([], 2), (andando(CAO), 10), ([], 30)], grupos=("animais",))
+    assert fases(evs) == ["entrou", "saiu"]
+    assert evs[0]["grupo"] == "animais" and evs[0]["contagem"] == {"CACHORRO": 1} and evs[0]["jpeg"]
+    assert evs[0]["visita"].split("-")[1] == "a" and evs[0]["caixas"]
+
+
+def test_cachorro_parado_so_avisa_se_o_modelo_estiver_seguro():
+    # pedra, toco, saco de lixo: "cachorro" fraco que não se mexe nunca avisa
+    assert fases(roda([([CAO_FRACO], 120)], grupos=("animais",))) == []
+    # cachorro deitado, bem visto: avisa depois de ~1,6 s, uma vez só, mesmo piscando
+    evs = roda([([CAO], 10), ([], 3), ([CAO], 10), ([], 3), ([CAO], 10)], grupos=("animais",))
+    assert fases(evs) == ["entrou"]
+    assert evs[0]["ts"] - 1000 * 1000 >= 1500
+
+
+def test_cachorro_nao_avisa_sem_o_grupo_e_nao_vira_pessoa_nem_veiculo():
+    assert fases(roda([(andando(CAO), 10)], grupos=("pessoas", "veiculos"))) == []
+    # cachorro na zona de invasão não é invasão (a zona é de pessoas)
+    cao_zona = CAO | {"x": 0.1, "y": 0.7}
+    assert fases(roda([([cao_zona], 10)], grupos=("animais",), zonas={"invasao": ZONA})) == ["entrou"]
+
+
 def test_pessoa_parada_nao_repete():
     assert fases(roda([([P], 300), ([], 30)])) == ["entrou", "saiu"]
 

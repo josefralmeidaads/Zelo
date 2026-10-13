@@ -292,6 +292,7 @@ export interface AgendaMsg {
 export interface GruposAviso {
   pessoas: boolean;
   veiculos: boolean;
+  animais?: boolean; // cachorros: só nas câmeras com essa detecção (HelloMsg.animais)
   sempre?: boolean; // pessoas/veículos também com o alarme DESARMADO (só nesta câmera)
   // Alertas das zonas desta câmera (campainha e invasão) vão ao celular. Ausente = sim: a
   // zona vale sempre e na hora; false = só o painel aberto toca e mostra.
@@ -363,6 +364,13 @@ export interface IgnorarEventoMsg {
   evento: string; // "<câmera>-<p|v>-<epoch ms>"
 }
 
+/** Gateway → um painel: este painel está perdendo boa parte dos quadros do vídeo normal
+ * (JPEG) há vários segundos. O painel em "Automático" passa ao econômico (H.264, ~15× menos
+ * dados) até ser recarregado; quem escolheu "Normal" fica como está. */
+export interface RedeLentaMsg {
+  type: "redeLenta";
+}
+
 export interface IgnoradoMsg {
   type: "ignorado";
   evento: string;
@@ -394,7 +402,7 @@ export interface AvisoAparelhoMsg {
 export interface VisitaMsg {
   type: "visita";
   channel: number;
-  grupo: "pessoas" | "veiculos";
+  grupo: "pessoas" | "veiculos" | "animais";
   // "perto": a pessoa chegou mais perto da câmera; só a foto guardada do aviso é trocada
   // (nenhuma notificação a mais). Quem tocar no aviso vê a foto de perto.
   fase: "entrou" | "perto" | "saiu";
@@ -487,6 +495,7 @@ export type ServerMsg =
   | AlertaMsg
   | BuscaMsg
   | FpsMsg
+  | RedeLentaMsg
   | IgnoradoMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────

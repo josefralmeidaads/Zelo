@@ -1,6 +1,6 @@
 # Zelo
 
-Painel local de videomonitoramento com detecção de **PESSOA**, **CARRO** e **MOTO** em 4 câmeras de um DVR Intelbras. Roda inteiro nesta máquina (Windows, i5-1235U, Iris Xe, 8 GB). Sem nuvem própria, sem servidor externo.
+Painel local de videomonitoramento com detecção de **PESSOA**, **CARRO** e **MOTO** (mais caminhão/carreta como rótulo e cachorro nas câmeras fora do DVR) em até 9 câmeras: 4 de um DVR Intelbras e as de endereço RTSP próprio. Roda inteiro nesta máquina (Windows, i5-1235U, Iris Xe, 8 GB). Sem nuvem própria, sem servidor externo.
 
 ## Arquitetura (3 processos)
 
@@ -327,6 +327,24 @@ uv run zelo-detector    # roda o detector standalone
   quedas de 5–8 s são o caminho direto do Tailscale até o escritório morrendo (o da chácara,
   por IPv6, é estável): pedir IPv6 no roteador do escritório. Rollback:
   `backup/2026-10-12-antes-autonomo`.
+- **Branch `feat/nove-cameras` (13/10, manhã; relatório `docs/relatorio-2026-10-13-nove-cameras.md`,
+  spec `docs/specs/nove-cameras.md`):** teto de **9 câmeras** (`MAX_CAMERAS`; o cliente vai ter
+  8: faltam Garagem, Entrada da Chácara e Recanto das Flores), 4 detectando. **Bateria no
+  repositório:** `scripts/bateria/` (pilha9, bateria9, ab-quedas, tabela9; skill
+  `zelo-bateria`; agente `zelo-cameras` para ligar câmera nova) — porta 4801, push falso,
+  central de mentira; não buildar nem editar o detector com ela rodando. **Sonda de caminho**
+  (`camera.sonda_caminho`, `ZELO_CAMINHO_SONDA`): depois de uma queda o stream manda um pedido
+  de conexão a cada 0,3 s e só reabre o RTSP quando a câmera responde (volta em ~0,5 s; antes
+  0,9–12,8 s). **Porte** (`porte.py`, `ZELO_PORTE`): CAMINHÃO/CARRETA só com altura ≥ 1,55× a
+  de um carro no mesmo ponto da mesma câmera, confiança ≥ 0,5 e caixa ≥ 8% do quadro (o
+  "truck" do COCO inclui caminhonete e furgão: 6 de 24 eram caminhão). **Cachorro avisa**
+  (grupo `animais`, letra `a`; parado só com confiança) e tem "Não é cachorro" (5º número 3).
+  **Vídeo normal:** com 6+ câmeras ao vivo o automático já usa a resolução menor
+  (`fps.MUITAS`); perda > 50% desce a escada a cada 5 s; painel perdendo ≥ 30% por 10 s recebe
+  `redeLenta` e, em "Automático", passa ao econômico (`ZELO_REDE_LENTA`). Grade 3×3 com 9
+  câmeras. Pesquisa de 13/10: o apagão do Tailscale tem relógio fixo no cliente (até ~6,5 s
+  só no caminho morto); iPhone não mostra imagem nem botões no aviso web (só Android).
+  Rollback: `backup/2026-10-13-antes-nove-cameras`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

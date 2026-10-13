@@ -11,6 +11,14 @@ um degrau de cada vez. Do que menos se nota para o que mais se nota:
   2. 13 quadros por segundo
   3. 12 quadros por segundo          (piso: com teto 11 a entrega cai para 10 nos segundos ruins)
   4. JPEG mais comprimido            (qualidade 55: ~22% menos bytes por ~1,5 dB)
+Com MUITAS câmeras ao vivo ao mesmo tempo (6 ou mais: a grade 3×3 das 9 câmeras) a resolução
+automática já começa na menor: cada câmera ocupa um pedaço pequeno da tela e as três de
+640×360 custavam sozinhas 10 Mbps e um quarto do tempo de compressão (medido em 13/10). Com
+uma câmera aberta em tela cheia volta a ser a inteira.
+
+Aperto forte (o painel mais bem ligado perde mais da metade dos quadros): desce um degrau a
+cada conta (5 s), sem esperar os 10 s — rede de celular não melhora esperando.
+
 Sinais (os mesmos do modo automático do modelo, todos de microssegundos):
 - a rede dos painéis: fração dos quadros JPEG que o painel MAIS BEM ligado não recebeu (vem do
   gateway). Quadro que não chega a ninguém é só CPU gasta;
@@ -33,6 +41,10 @@ QUALIDADE_ECON = 55
 # Aperto por _DESCE_S: desce um degrau. Folga por _SOBE_S: sobe um.
 _DESCE_S = 10.0
 _SOBE_S = 10.0
+_DESCE_FORTE_S = 4.0  # com mais da metade dos quadros perdida: um degrau por conta
+_DESCARTE_FORTE = 0.5
+MUITAS = 6  # câmeras ao vivo em JPEG a partir das quais o automático usa a resolução menor
+# só volta à inteira com duas câmeras a menos que isso (não fica trocando entre 5 e 6)
 _APERTO = {"descarte": 0.25, "cpu": 85.0, "ram_mb": 350.0, "lat_ms": 120.0}
 _FOLGA = {"descarte": 0.05, "cpu": 70.0, "ram_mb": 500.0, "lat_ms": 80.0}
 
@@ -40,7 +52,10 @@ _FOLGA = {"descarte": 0.05, "cpu": 70.0, "ram_mb": 500.0, "lat_ms": 80.0}
 class Regente:
     """Decide quadros por segundo, resolução e compressão; quem chama aplica nas câmeras."""
 
-    def __init__(self, teto_env: int) -> None:
+    def __init__(self, teto_env: int, muitas: int = MUITAS) -> None:
+        # ZELO_VIVO_MUITAS: câmeras ao vivo a partir das quais o automático usa a resolução
+        # menor (0 = nunca: só a escada decide, como era até 12/10)
+        self._muitas_de = muitas
         # O .env continua sendo o limite de cima (ZELO_DISPLAY_FPS); abaixo de 11 vale ele.
         self.maximo = max(1, min(MAXIMO, teto_env)) if teto_env > 0 else MAXIMO
         self.minimo = min(MINIMO, self.maximo)
@@ -48,6 +63,7 @@ class Regente:
         self.res: str = "auto"  # resolução: "auto" | "inteira" | "menor"
         self.nivel = 0  # degraus descidos
         self.descarte = 0.0  # fração de quadros JPEG que os painéis não receberam (do gateway)
+        self.muitas = False  # 6+ câmeras ao vivo: o automático já usa a resolução menor
         self._cpu = _CpuMaquina()
         self._aperto_desde: float | None = None
         self._folga_desde: float | None = None
@@ -95,7 +111,7 @@ class Regente:
     @property
     def menor(self) -> bool:
         """Resolução menor em vigor?"""
-        return self.res == "menor" or (self.res == "auto" and self._desceu("res") > 0)
+        return self.res == "menor" or (self.res == "auto" and (self.muitas or self._desceu("res") > 0))
 
     @property
     def economia(self) -> bool:
@@ -105,11 +121,15 @@ class Regente:
     def estado(self) -> tuple[int, bool, bool]:
         return (self.atual, self.menor, self.economia)
 
-    def passo(self, agora: float, assistindo: bool, lat_ms: float) -> bool:
-        """Chamado a cada ~5 s. True = o estado mudou (quem chama aplica)."""
+    def passo(self, agora: float, assistindo: bool | int, lat_ms: float) -> bool:
+        """Chamado a cada ~5 s. assistindo: quantas câmeras estão ao vivo em JPEG (ou só
+        sim/não). True = o estado mudou (quem chama aplica)."""
         cpu = self._cpu.amostra()  # sempre: a medida é desde a chamada anterior
         antes = self.estado()
         degraus = self._degraus()
+        vendo = int(assistindo)
+        m = self._muitas_de
+        self.muitas = m > 0 and (vendo >= m or (self.muitas and vendo > max(1, m - 2)))
         if not assistindo or not degraus:
             # ninguém vendo (ou tudo fixo): nada a decidir; quem abrir depois começa do topo
             self.nivel = 0
@@ -123,7 +143,8 @@ class Regente:
             self._folga_desde = None
             if self._aperto_desde is None:
                 self._aperto_desde = agora
-            if agora - self._aperto_desde >= _DESCE_S and self.nivel < len(degraus):
+            espera = _DESCE_FORTE_S if self.descarte > _DESCARTE_FORTE else _DESCE_S
+            if agora - self._aperto_desde >= espera and self.nivel < len(degraus):
                 self._aperto_desde = agora
                 self.nivel += 1
         elif folga and self.nivel > 0:

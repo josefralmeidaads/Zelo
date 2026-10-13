@@ -37,6 +37,9 @@ VIGIA_S = 45.0
 _VIGIA_CADA_S = 5.0
 
 
+_GRUPO_IGNORAR = {1: "pessoas", 2: "veiculos", 3: "animais"}
+
+
 def _aplica_video(canais: dict[int, Canal], regente: Regente) -> None:
     """Põe nas câmeras o que o regente decidiu e conta ao gateway (que conta aos painéis)."""
     hz, menor, economia = regente.estado()
@@ -51,7 +54,7 @@ def _vigia(
     while True:
         if regente is not None:
             # Vídeo normal automático: uma conta a cada 5 s, e só com alguém assistindo.
-            vendo = any(c.state.assistindo for c in canais.values())
+            vendo = sum(1 for c in canais.values() if c.state.assistindo)
             lats = [c.state.boxes.infer_ms for c in canais.values() if c.detectando() and c.state.boxes.infer_ms > 0]
             if regente.passo(time.time(), vendo, sum(lats) / len(lats) if lats else 0.0):
                 _aplica_video(canais, regente)
@@ -96,21 +99,21 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None, regente: 
             for ch, canal in canais.items():
                 g = marcadas.get(str(ch), {})
                 canal.define_avisar(
-                    {k for k in ("pessoas", "veiculos") if g.get(k)},
+                    {k for k in ("pessoas", "veiculos", "animais") if g.get(k)},
                     float(intervalo) if isinstance(intervalo, (int, float)) else None,
                 )
         elif tipo == "ignorar":
             # Falsos fixos marcados pela tela: {"canais": {"4": [[x, y, w, h], ...]}}; com um
-            # 5º número a caixa vale só para um grupo (1 = pessoas, 2 = veículos).
+            # 5º número a caixa vale só para um grupo (1 = pessoas, 2 = veículos, 3 = cachorros).
             todas = msg.get("canais", {})
             for ch, canal in canais.items():
                 lista = [c for c in todas.get(str(ch), []) if isinstance(c, list)]
                 canal.define_ignorar(
                     [(float(c[0]), float(c[1]), float(c[2]), float(c[3])) for c in lista if len(c) == 4],
                     [
-                        ((float(c[0]), float(c[1]), float(c[2]), float(c[3])), "pessoas" if c[4] == 1 else "veiculos")
+                        ((float(c[0]), float(c[1]), float(c[2]), float(c[3])), _GRUPO_IGNORAR[c[4]])
                         for c in lista
-                        if len(c) == 5 and c[4] in (1, 2)
+                        if len(c) == 5 and c[4] in _GRUPO_IGNORAR
                     ],
                 )
         elif tipo == "zonas":
@@ -203,7 +206,7 @@ def main() -> int:
     # A thread roda sempre (é ela que manda o sinal de vida ao gateway); a variável só
     # desliga a saída forçada daqui de dentro.
     arma = os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0"
-    regente = Regente(cfg.display_fps)
+    regente = Regente(cfg.display_fps, cfg.vivo_muitas)
     threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente), daemon=True).start()
     cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente), daemon=True)
     cmd.start()

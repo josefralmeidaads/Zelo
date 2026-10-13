@@ -53,12 +53,12 @@ def test_senha_da_camera_propria_nunca_aparece():
     assert "x1y2" not in c.mascara("rtsp://u:x1y2@host/z falhou")
 
 
-def test_o_que_nao_e_rtsp_e_ignorado_e_o_teto_e_de_8_cameras():
+def test_o_que_nao_e_rtsp_e_ignorado_e_o_teto_e_de_9_cameras():
     c = _cfg(ZELO_RTSP_5="http://100.64.1.2/video", ZELO_RTSP_6="rtsp://100.64.1.2/a")
     assert c.channels == 4 and not c.urls  # a 5 não vale; a 6 fica sem a 5 (numeração contínua)
-    muitas = {f"ZELO_RTSP_{n}": f"rtsp://100.64.1.{n}/a" for n in range(5, 13)}
+    muitas = {f"ZELO_RTSP_{n}": f"rtsp://100.64.1.{n}/a" for n in range(5, 14)}
     c = _cfg(**muitas)
-    assert c.channels == config.MAX_CAMERAS == 8 and sorted(c.urls) == [5, 6, 7, 8]
+    assert c.channels == config.MAX_CAMERAS == 9 and sorted(c.urls) == [5, 6, 7, 8, 9]
 
 
 if __name__ == "__main__":

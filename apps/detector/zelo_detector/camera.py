@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import base64
 import json
+import select
+import socket
 import struct
 import sys
 import threading
 import time
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import av
 import cv2
@@ -39,6 +42,7 @@ from .estabiliza import ENTRA, FICA, PISO, Andando, Histerese
 from .farol import Farol
 from .model import Detection
 from .movimento import Portao, mini_luma
+from .porte import Porte
 from .zoom import Zoom
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
@@ -60,6 +64,59 @@ _PRAZOS_DETECCAO = (8.0, 4.0)
 _GOP_MAX = 64  # pacotes guardados do grupo de quadros atual (o DVR manda 30 por grupo)
 _ESPERA_MIN_S = 0.3
 _ESTAVEL_S = 20.0
+# Sonda de caminho (13/10): depois de uma queda, em vez de reabrir o RTSP às cegas, o stream
+# manda um pedido de conexão TCP novo a cada _SONDA_CADA_S e só reabre quando um deles é
+# aceito. Por quê: numa troca de caminho do Tailscale o caminho fica morto ~6,5 s (relógio
+# fixo do cliente: tailscale/wgengine/magicsock) e o Windows repete o pedido de conexão de uma
+# abertura só depois de 1, 3 e 7 s — o ao vivo (prazo de 3 s) pedia aos 3,3, 4,3 e 6,3 s e só
+# voltava a pedir aos 10,3 s. Com a sonda o primeiro pedido depois da volta sai em ≤ 0,3 s.
+# Custa um punhado de pacotes de 60 bytes e nenhuma sessão RTSP a mais na câmera/DVR.
+_SONDA_CADA_S = 0.3
+_SONDA_VIVE_S = 2.5  # pedido sem resposta há mais que isso é abandonado
+_SONDA_MAX = 6  # pedidos pendentes ao mesmo tempo
+_SONDA_FALHA_S = 12.0  # tanto tempo sem caminho conta como uma tentativa falha (ver busca)
+
+
+def sonda_caminho(alvo: tuple[str, int], parar: threading.Event, prazo_s: float, vivo=None) -> bool:
+    """Espera a câmera aceitar uma conexão TCP: True assim que aceitar, False se o prazo
+    acabar ou mandarem parar. Ritmo: _SONDA_CADA_S nos primeiros 15 s; depois 1 s (até 1 min
+    do começo, quem conta é quem chama) — câmera desligada por horas não vira enxurrada."""
+    try:
+        fam, tipo, proto, _, ender = socket.getaddrinfo(alvo[0], alvo[1], type=socket.SOCK_STREAM)[0]
+    except OSError:
+        parar.wait(min(prazo_s, 1.0))
+        return False
+    inicio = time.time()
+    pend: list[tuple[socket.socket, float]] = []
+    proximo = 0.0
+    try:
+        while not parar.is_set():
+            agora = time.time()
+            if agora - inicio >= prazo_s:
+                return False
+            if vivo:
+                vivo()
+            if agora >= proximo and len(pend) < _SONDA_MAX:
+                s = socket.socket(fam, tipo, proto)
+                s.setblocking(False)
+                s.connect_ex(ender)
+                pend.append((s, agora))
+                proximo = agora + _SONDA_CADA_S
+            socks = [s for s, _ in pend]
+            _, prontos, erros = select.select([], socks, socks, 0.1) if socks else ([], [], [])
+            for s in prontos:
+                if s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                    return True
+            mortos = set(erros) | set(prontos) | {s for s, t in pend if agora - t > _SONDA_VIVE_S}
+            for s in mortos:
+                s.close()
+            pend = [(s, t) for s, t in pend if s not in mortos]
+            if not socks:
+                parar.wait(0.05)
+        return False
+    finally:
+        for s, _ in pend:
+            s.close()
 
 _stdout_lock = threading.Lock()
 
@@ -300,6 +357,8 @@ class Canal:
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
+        # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
+        self._porte = Porte() if cfg.porte else None
         self._histerese = Histerese() if cfg.histerese else None
         self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
         self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
@@ -492,6 +551,8 @@ class Canal:
                 if self._andando is not None:
                     dets = dets + self._andando.filtra(self._fracas + self._zoom_fracas, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000
+                if self._porte is not None:
+                    dets = self._porte.ajusta(dets, now)
                 lista = _filtra(dets, st.toggles, self._ignorar, self._ignorar_tip)
                 if self._farol is not None and mini is not None:
                     lista += self._clarao(mini, lista)
@@ -787,7 +848,11 @@ class _Stream(threading.Thread):
         # vez mais. Antes a espera nunca voltava ao começo depois de uma queda: cada troca
         # de caminho somava (2, 4, 8, 15 s) e a câmera ficava até 15 s parada à toa.
         backoff = _ESPERA_MIN_S
+        caiu = False
         while not self._parar.is_set():
+            # depois de uma queda: só reabre quando a câmera volta a aceitar conexão
+            if caiu and not self._espera_caminho():
+                break
             inicio = self.sinal = time.time()
             try:
                 self._ler()
@@ -804,12 +869,47 @@ class _Stream(threading.Thread):
                 if self._transmitiu and time.time() - inicio >= _ESTAVEL_S:
                     backoff = _ESPERA_MIN_S
                 self.sinal = time.time()
+                caiu = True
                 self.canal.phase(self.sub, "erro", self.canal.cfg.mascara(str(err))[:120])
-                if self._parar.wait(backoff):
+                # Com a sonda de caminho, quem vinha transmitindo nem espera os 0,3 s: a sonda
+                # já segura a reabertura até a câmera responder. Falha repetida espera como antes.
+                na_hora = backoff == _ESPERA_MIN_S and self.canal.cfg.caminho_sonda
+                if self._parar.wait(0.05 if na_hora else backoff):
                     break
                 self.sinal = time.time()
                 backoff = min(max(backoff * 2, 2), 15)
         self.canal.phase(self.sub, "parado")
+
+    def _espera_caminho(self) -> bool:
+        """Fica na sonda de caminho até a câmera aceitar conexão (True) ou mandarem parar
+        (False). Câmera que lê gravação, ou sonda desligada (ZELO_CAMINHO_SONDA=0): segue."""
+        cfg = self.canal.cfg
+        if not cfg.caminho_sonda or cfg.arquivos.get(self.canal.channel):
+            return not self._parar.is_set()
+        self.canal.phase(self.sub, "conectando")
+        comeco = time.time()
+        while not self._parar.is_set():
+            u = urlsplit(cfg.rtsp_url(self.canal.channel, self.sub))
+            if not u.hostname:
+                return True
+            # depois de 1 min sem caminho os pedidos rareiam (um a cada 3 s)
+            if time.time() - comeco > 60 and self._parar.wait(3.0):
+                break
+            self.sinal = time.time()
+            if sonda_caminho((u.hostname, u.port or 554), self._parar, _SONDA_FALHA_S, self._vive):
+                return True
+            if self._parar.is_set():
+                break
+            # uma janela inteira sem caminho = uma tentativa falha: a câmera pode ter mudado
+            # de endereço (ZELO_BUSCA_<n>); quem não tem busca só continua na sonda
+            self._falhas += 1
+            if self._falhas >= busca.FALHAS_PARA_BUSCAR:
+                busca.pede(self.canal.channel)
+            self.canal.phase(self.sub, "erro", "sem caminho até a câmera")
+        return False
+
+    def _vive(self) -> None:
+        self.sinal = time.time()
 
     def _abrir(self, url: str) -> av.container.InputContainer:
         cfg = self.canal.cfg

@@ -41,7 +41,9 @@ interface Props {
   detectando: boolean; // câmera escolhida para detecção (máx. 4)
   maxDeteccoes: number; // teto de câmeras com detecção (do gateway)
   // true: só o vídeo; "celular": só o vídeo no celular, com métricas e chaves no PC.
-  compacto?: boolean | "celular";
+  // "celular": chaves só em tela larga; "grade": legenda sim, chaves não (7+ câmeras: as 9
+  // cabem numa tela de notebook; as chaves continuam em Ajustes); true: nem legenda
+  compacto?: boolean | "celular" | "grade";
   denso?: boolean; // duas por linha no celular: rótulo menor
   onAbrir?: () => void; // na grade: abre esta câmera sozinha
   assinar: (channel: number, cb: (q: QuadroAoVivo) => void) => () => void;
@@ -389,7 +391,7 @@ export function CameraTile({
       {compacto === true ? null : detectando ? (
         <div
           className={`items-center justify-end gap-5 border-t px-3 py-1 text-sm md:text-xs ${
-            compacto === "celular" ? "hidden lg:flex" : "flex"
+            compacto === "celular" ? "hidden lg:flex" : compacto === "grade" ? "hidden" : "flex"
           }`}
         >
           <label className="flex min-h-11 items-center gap-2 md:min-h-8">
@@ -408,7 +410,7 @@ export function CameraTile({
           </label>
         </div>
       ) : (
-        <div className={compacto === "celular" ? "hidden lg:block" : ""}>
+        <div className={compacto === "celular" ? "hidden lg:block" : compacto === "grade" ? "hidden" : ""}>
           <Travada max={maxDeteccoes} />
         </div>
       )}

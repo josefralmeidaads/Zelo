@@ -56,7 +56,8 @@ Caixa = tuple[float, float, float, float]  # x, y, w, h normalizados [0..1]
 
 
 # Teto de câmeras do painel (a detecção simultânea tem o teto dela: ZELO_MAX_DETECCOES).
-MAX_CAMERAS = 8
+# 9 desde 13/10: 4 do DVR + até 5 de endereço próprio (o cliente vai ter 8; sobra uma).
+MAX_CAMERAS = 9
 
 
 def _urls() -> dict[int, tuple[str, str]]:
@@ -265,6 +266,24 @@ class Config:
     @property
     def dois_streams(self) -> bool:
         return self.fonte == "hibrido"
+
+    @property
+    def vivo_muitas(self) -> int:
+        """Câmeras ao vivo no vídeo normal a partir das quais a resolução automática já é a
+        menor (fps.Regente). ZELO_VIVO_MUITAS=0 desliga."""
+        return max(0, _int("ZELO_VIVO_MUITAS", 6))
+
+    @property
+    def porte(self) -> bool:
+        """Rótulo CAMINHÃO/CARRETA só em quem é bem mais alto que os carros da mesma câmera
+        (porte.py). ZELO_PORTE=0 volta ao rótulo direto do modelo (caminhonete vira caminhão)."""
+        return os.environ.get("ZELO_PORTE", "1").strip() != "0"
+
+    @property
+    def caminho_sonda(self) -> bool:
+        """Depois de uma queda, esperar a câmera aceitar conexão antes de reabrir o RTSP
+        (camera.sonda_caminho). ZELO_CAMINHO_SONDA=0 desliga (volta a reabrir às cegas)."""
+        return os.environ.get("ZELO_CAMINHO_SONDA", "1").strip() != "0"
 
     def subs(self, channel: int) -> tuple[int, int]:
         """(subtype da detecção, subtype do ao vivo) desta câmera. Câmera de endereço próprio
