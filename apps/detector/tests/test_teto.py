@@ -42,20 +42,22 @@ def test_automatico_pausa_as_extras_sem_folga_e_devolve_com_folga():
     t, cpu = _teto()
     assert _anda(t, 0, 20) == []  # folga: as 6 detectam
     cpu.valor = 95.0
-    assert _anda(t, 20, 45) == [(30, 4)]  # 10 s sem folga: pausa as 2 últimas
+    assert _anda(t, 20, 65) == [(50, 4)]  # 30 s sem folga: pausa as 2 últimas
     cpu.valor = 40.0
-    assert _anda(t, 45, 200) == [(105, 6)]  # volta depois de 1 min de folga contínua
+    assert _anda(t, 65, 200) == [(125, 6)]  # volta depois de 1 min de folga contínua
     cpu.valor = 95.0
-    assert _anda(t, 200, 225) == [(210, 4)]
+    assert _anda(t, 200, 245) == [(230, 4)]
     cpu.valor = 40.0
-    assert _anda(t, 225, 400) == [(345, 6)]  # 2ª pausa: espera 2 min (não fica liga-desliga)
+    assert _anda(t, 245, 400) == [(365, 6)]  # 2ª pausa: espera 2 min (não fica liga-desliga)
 
 
 def test_inferencia_lenta_ou_ram_no_fim_tambem_pausam():
     t, _ = _teto()
-    assert _anda(t, 0, 20, lat=150.0) == [(10, 4)]
+    assert _anda(t, 0, 40, lat=150.0) == [(30, 4)]
+    t, _ = _teto(ram=200.0)
+    assert _anda(t, 0, 40) == [(30, 4)]
     t, _ = _teto(ram=300.0)
-    assert _anda(t, 0, 20) == [(10, 4)]
+    assert _anda(t, 0, 60) == []  # 300 MB: o Auto do modelo cuida antes
 
 
 def test_fixo_e_ate_4_escolhidas_nunca_pausam():
