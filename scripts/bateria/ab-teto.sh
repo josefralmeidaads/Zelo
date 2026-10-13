@@ -17,7 +17,7 @@ for r in $(seq 1 $N); do
     if [ $v = A ]; then
       CENARIO=real7 TETO=4 DET="1,2,3,5" node $B/pilha9.mjs > $O/teto$v-$r.log 2>&1 &
     else
-      CENARIO=real7 TETO=auto DET="1,2,3,5,6,7" node $B/pilha9.mjs > $O/teto$v-$r.log 2>&1 &
+      ZELO_DUAS_LENTES=6 CENARIO=real7 TETO=auto DET="1,2,3,5,6,7" node $B/pilha9.mjs > $O/teto$v-$r.log 2>&1 &
     fi
     i=0; until grep -q "PILHA9 NO AR" $O/teto$v-$r.log 2>/dev/null || [ $i -ge 90 ]; do i=$((i+1)); sleep 2; done
     sleep 30

@@ -35,7 +35,7 @@ def lat(rot):
 
 rots = sys.argv[1:]
 dados = [le(r) for r in rots]
-CAMPOS = [("quadros_s_por_camera", "q/s"), ("pior_segundo", "pior s"), ("segundos_abaixo_de_11", "s<11"), ("atraso_ms_mediana", "atraso"), ("atraso_ms_p95", "p95"), ("mbps", "Mbps"), ("detector_cpu", "det%"), ("gateway_cpu", "gw%"), ("alerta_ms_mediana", "alerta")]
+CAMPOS = [("quadros_s_por_camera", "q/s"), ("pior_segundo", "pior s"), ("segundos_abaixo_de_11", "s<11"), ("atraso_ms_mediana", "atraso"), ("atraso_ms_p95", "p95"), ("mbps", "Mbps"), ("detector_cpu", "det%"), ("gateway_cpu", "gw%"), ("inferencia_ms_mediana", "inf"), ("inferencia_ms_p95", "inf95"), ("alerta_ms_mediana", "alerta")]
 print("medida | rede | " + " | ".join(f"{n} {' x '.join(rots)}" for _, n in CAMPOS))
 for chave in dados[0]:
     print(f"{chave[0]} | {chave[1]} | " + " | ".join(" x ".join(str(med(d.get(chave, []), k)) for d in dados) for k, _ in CAMPOS))

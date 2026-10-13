@@ -356,6 +356,12 @@ class Canal:
         # mandam HEVC, que o navegador não decodifica por esse caminho, e ficavam em "Abrindo…"
         # no celular): quem pediu o econômico recebe o vídeo normal (JPEG) desta câmera.
         self.sem_h264 = False
+        # ...e esse JPEG, quando só painéis econômicos assistem, sai econômico também: imagem
+        # menor, mais comprimida e a ZELO_ECON_HEVC_HZ quadros/s (padrão 11, o piso pedido; medido
+        # com 10 em 13/10: 4G de 8 Mbps 5,2 -> 15,9 quadros/s em todas, atraso 1.093 -> 74 ms).
+        # (pilha real das 7 câmeras, 4G de 8 Mbps): com o JPEG cheio das duas HEVC o celular
+        # recebia 4–5 quadros/s de TODAS as câmeras, com 1 s de atraso.
+        self._econ_cad = _Cadencia(cfg.econ_hevc_hz or 15, cfg.vivo_folga)
         # Duas lentes empilhadas (Garagem): uma inferência por lente. Medido em 13/10 em 12 min
         # da Garagem com o 26s: quadros com pessoa 400 -> 465 (+16%), pessoas 453 -> 597; a
         # imagem inteira (640x720) entrava no modelo espremida em 341x384. Custa uma inferência a
@@ -622,12 +628,14 @@ class Canal:
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         quer_jpeg = st.assistindo or (st.h264 and self.sem_h264)
-        if sub == self.display_sub and quer_jpeg and self._emit_cad.pronto(now):
+        so_econ = quer_jpeg and not st.assistindo and self.cfg.econ_hevc_hz > 0
+        cad = self._econ_cad if so_econ else self._emit_cad
+        if sub == self.display_sub and quer_jpeg and cad.pronto(now):
             if img is None:
                 t = time.time()
                 img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
-            self._emite(img, now, codec, decode_ms, detectando)
+            self._emite(img, now, codec, decode_ms, detectando, so_econ)
         elif sub == self.display_sub and st.h264 and not quer_jpeg:
             self._ultimo_q = (frame, now)  # só a referência: nada é convertido aqui
 
@@ -807,7 +815,7 @@ class Canal:
         )
 
     def _emite(
-        self, img: np.ndarray, now: float, codec: str, decode_ms: float, detectando: bool
+        self, img: np.ndarray, now: float, codec: str, decode_ms: float, detectando: bool, econ: bool = False
     ) -> None:
         self._emitidos += 1
         if now - self._fps_t0 >= 1.0:
@@ -816,14 +824,16 @@ class Canal:
             self._fps_t0 = now
         t = time.time()
         inteiro = img
-        if self._vivo_larg and img.shape[1] > self._vivo_larg:
+        larg = min(self._vivo_larg or self._larg_menor, self._larg_menor) if econ else self._vivo_larg
+        if larg and img.shape[1] > larg:
             # ZELO_VIVO_LARGURA_<n>: o ao vivo normal desta câmera sai menor; a foto de quando
             # fecham o ao vivo continua no tamanho inteiro. Medido em 12/10 (640x360 -> 352x198,
             # 1 thread): reduzir (bilinear) + JPEG = 0,57 ms e 16 KB por quadro, contra 0,90 ms
             # e 50 KB do quadro inteiro. INTER_AREA daria 14 KB mas custa 1,6 ms só para reduzir.
-            alt = max(2, round(img.shape[0] * self._vivo_larg / img.shape[1] / 2) * 2)
-            img = cv2.resize(img, (self._vivo_larg, alt), interpolation=cv2.INTER_LINEAR)
-        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_q])
+            alt = max(2, round(img.shape[0] * larg / img.shape[1] / 2) * 2)
+            img = cv2.resize(img, (larg, alt), interpolation=cv2.INTER_LINEAR)
+        q = min(self._jpeg_q, QUALIDADE_ECON) if econ else self._jpeg_q
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])
         encode_ms = (time.time() - t) * 1000
         if not ok:
             return

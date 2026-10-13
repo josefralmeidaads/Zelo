@@ -272,6 +272,12 @@ class Config:
         return self.fonte == "hibrido"
 
     @property
+    def econ_hevc_hz(self) -> int:
+        """Quadros/s do JPEG de câmera sem H.264 (HEVC) para painéis econômicos (camera.Canal).
+        0 = manda como o vídeo normal."""
+        return max(0, min(15, _int("ZELO_ECON_HEVC_HZ", 11)))
+
+    @property
     def duas_lentes(self) -> frozenset[int]:
         """Câmeras de duas lentes empilhadas (a imagem é uma em cima da outra): cada metade
         vira uma inferência (camera.Canal._infere). ZELO_DUAS_LENTES="6"."""

@@ -1,5 +1,20 @@
 # TODO
 
+## Branch feat/deteccao-7-cameras (13/10/2026, fim da manhã) — relatório em docs/relatorio-2026-10-13-deteccao-7.md
+
+- [x] Garagem e Recanto das Flores ligadas (câmeras 6 e 7) e detectando; canal 4 só ao vivo.
+- [x] Teto de detecção 6 com seletor 4 · 6 · Automático.
+- [x] Garagem detecta por lente; Auto usa o 26s com 7 câmeras; econômico abre as HEVC; Automático
+  do celular fica no normal em Wi-Fi.
+- [ ] **Recanto das Flores é PTZ** (vira entre o jardim e a rua): zonas desenhadas nela valem só
+  para uma posição. Se ela girar sozinha, as zonas ficam fora do lugar.
+- [ ] Motos paradas dentro da Garagem viram "veículo" o tempo todo (não avisam: estão paradas).
+  Se incomodar no ao vivo, marcar "não é veículo" nelas.
+- [ ] Push da campainha chegou segundos depois do alerta do painel (10:52 e 10:59): o Zelo envia
+  em ~20–40 ms; agora o registro anota quando a Apple leva mais de 0,5 s para aceitar. Conferir
+  as próximas linhas `[push] … levou`.
+- [ ] Reservar no roteador do escritório os endereços da Garagem (`.104`) e da Recanto (`.103`).
+
 ## Branch feat/nove-cameras (13/10/2026, manhã) — relatório em docs/relatorio-2026-10-13-nove-cameras.md
 
 Regra que continua valendo em tudo: **usar e medir sempre a versão buildada**

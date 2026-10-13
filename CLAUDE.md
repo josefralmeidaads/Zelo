@@ -345,6 +345,22 @@ uv run zelo-detector    # roda o detector standalone
   câmeras. Pesquisa de 13/10: o apagão do Tailscale tem relógio fixo no cliente (até ~6,5 s
   só no caminho morto); iPhone não mostra imagem nem botões no aviso web (só Android).
   Rollback: `backup/2026-10-13-antes-nove-cameras`.
+- **Branch `feat/deteccao-7-cameras` (13/10, manhã; relatório `docs/relatorio-2026-10-13-deteccao-7.md`):**
+  7 câmeras no ar: 1–4 do DVR, 5 Chácara, **6 Garagem e 7 Recanto das Flores** (Xiongmai HEVC na
+  `192.168.1.x` do escritório, `.104` e `.103`, anunciadas pelo PC de lá no Tailscale; credencial
+  reaproveitada do `iron.db` do ZELO_SECURITY_IA; senha XM no caminho mascarada por
+  `config._CRED_XM`). **Teto de detecção 6** com seletor no painel **4 · 6 · Automático**
+  (`teto.py`: o automático pausa as últimas ligadas quando falta máquina e as devolve depois;
+  `TetoMsg`/`tetoDeteccao` no protocolo). **Garagem por lente** (`ZELO_DUAS_LENTES="6"`, duas lentes
+  empilhadas, uma inferência por lente: +16% de quadros com pessoa). **Auto do modelo sobe ao 26s
+  com 700 MB livres** (era 850; desce abaixo de 450): com 7 câmeras ficava no 26n e perdia gente
+  (Recanto: 26s 243 × 26n 150 quadros com pessoa). **Econômico com câmera HEVC:** o detector avisa
+  `semH264` e o painel econômico recebe o JPEG dela (antes ficava em "Abrindo…"). **Automático do
+  vídeo no celular = normal**; econômico só com `redeLenta` ou dados móveis (`emDadosMoveis`).
+  **Prazo de abrir cresce** com câmera lenta (8 → 16 → 30 s, `_ABRIR_MAX_S`). Push lento (> 500 ms
+  para o serviço aceitar) vai ao registro. Lição: depois de mexer no detector, subir a pilha de
+  teste antes da produção (um `NameError` no leitor de comandos só apareceu ao subir).
+  Rollback: `backup/2026-10-13-antes-deteccao-7`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
