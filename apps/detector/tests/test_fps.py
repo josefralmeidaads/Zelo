@@ -62,6 +62,30 @@ def test_automatico_desce_no_aperto_e_volta_devagar():
         assert [r.passo(t, True, lat) for t in (0, 5, 10)] == [None, None, 13], mexe
 
 
+def test_jpeg_mais_comprimido_so_no_piso_com_a_rede_ainda_perdendo():
+    r, _ = _regente()
+    r.define("auto")
+    r.rede(0.6)
+    passos = {t: r.passo(t, True, 20.0) for t in range(0, 45, 5)}
+    assert passos[10] == 13 and passos[20] == 12  # primeiro baixa os quadros
+    assert not r.economia or passos[20] == 12
+    r2 = [r.passo(t, True, 20.0) for t in range(45, 70, 5)]
+    assert r.economia and all(x is None for x in r2)  # no piso e ainda perdendo: comprime mais
+    r.rede(0.15)  # melhorou um pouco (zona morta): fica como está, sem ir e voltar
+    assert all(r.passo(t, True, 20.0) is None for t in range(70, 200, 5)) and r.economia and r.atual == 12
+    r.rede(0.0)  # rede boa: os quadros sobem primeiro; a qualidade só volta 60 s depois, no teto
+    for t in range(200, 245, 5):
+        r.passo(t, True, 20.0)
+    assert r.atual == 15 and r.economia
+    for t in range(245, 320, 5):
+        r.passo(t, True, 20.0)
+    assert not r.economia
+    # escolha fixa nunca mexe na qualidade
+    r.define(13)
+    r.rede(0.9)
+    assert all(r.passo(t, True, 20.0) is None for t in range(400, 500, 5)) and not r.economia
+
+
 def test_sem_ninguem_assistindo_nao_decide_nada_e_volta_ao_maximo():
     r, cpu = _regente()
     r.define("auto")

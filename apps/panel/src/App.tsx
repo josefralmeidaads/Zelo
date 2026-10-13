@@ -488,6 +488,26 @@ export function App() {
                           minute: "2-digit",
                         })}
                       </span>
+                      {/* Aviso falso num lugar fixo (mercadoria que vira "carro", telha que vira
+                          "pessoa"): um toque e aquela caixa deixa de ser detectada ali, só para
+                          aquele tipo. Desfaz-se no botão "não é pessoa/veículo" da câmera. */}
+                      {(evento.split("-")[1] === "p" || evento.split("-")[1] === "v") &&
+                        (state.ignorado?.evento === evento ? (
+                          <span className="text-xs text-muted-foreground" role="status">
+                            {state.ignorado.ok
+                              ? `Marcado: isso deixa de ser detectado como ${evento.split("-")[1] === "p" ? "pessoa" : "veículo"} nesse lugar.`
+                              : "Não tenho mais a caixa deste aviso. Use o botão “não é pessoa/veículo” abaixo e toque na caixa."}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!state.connected}
+                            onClick={() => send({ type: "ignorarEvento", evento })}
+                            className="min-h-11 self-start rounded-lg border px-3 font-medium md:min-h-9"
+                          >
+                            {evento.split("-")[1] === "p" ? "Não é pessoa" : "Não é veículo"}
+                          </button>
+                        ))}
                       <button
                         type="button"
                         onClick={fechaEvento}

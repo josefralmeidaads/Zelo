@@ -13,7 +13,7 @@ from . import busca
 from .camera import Canal, ChannelState, emit
 from .config import arquivo_enderecos, load_config
 from .dianoite import Dia, Seletor, SobDemanda
-from .fps import Regente
+from .fps import QUALIDADE_ECON, Regente
 from .model import MODELS_DIR
 
 # Espelha MAX_DETECCOES do @zelo/protocol: orçamento da GPU = 4 câmeras × 5 det/s.
@@ -51,9 +51,19 @@ def _vigia(
             # Teto automático do ao vivo: uma conta a cada 5 s, e só com alguém assistindo.
             vendo = [c for c in canais.values() if c.state.assistindo]
             lats = [c.state.boxes.infer_ms for c in canais.values() if c.detectando() and c.state.boxes.infer_ms > 0]
+            antes = regente.economia
             novo = regente.passo(time.time(), bool(vendo), sum(lats) / len(lats) if lats else 0.0)
             if novo is not None:
                 _aplica_fps(canais, novo)
+            if regente.economia != antes:
+                for c in canais.values():
+                    q = c.cfg.jpeg_quality
+                    c.define_qualidade(min(q, QUALIDADE_ECON) if regente.economia else q)
+                print(
+                    f"[detector] ao vivo normal: JPEG {'mais comprimido' if regente.economia else 'na qualidade normal'}"
+                    f" (rede dos painéis: {regente.descarte:.0%} de quadros perdidos)",
+                    file=sys.stderr,
+                )
         if arma and not any(c.travado(time.time(), limite) for c in canais.values()):
             # tudo andando: rearma (cada chamada troca o prazo anterior)
             faulthandler.dump_traceback_later(limite, exit=True, file=sys.stderr)
@@ -93,15 +103,18 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None, regente: 
                     float(intervalo) if isinstance(intervalo, (int, float)) else None,
                 )
         elif tipo == "ignorar":
-            # Falsos fixos marcados pela tela: {"canais": {"4": [[x, y, w, h], ...]}}
+            # Falsos fixos marcados pela tela: {"canais": {"4": [[x, y, w, h], ...]}}; com um
+            # 5º número a caixa vale só para um grupo (1 = pessoas, 2 = veículos).
             todas = msg.get("canais", {})
             for ch, canal in canais.items():
+                lista = [c for c in todas.get(str(ch), []) if isinstance(c, list)]
                 canal.define_ignorar(
+                    [(float(c[0]), float(c[1]), float(c[2]), float(c[3])) for c in lista if len(c) == 4],
                     [
-                        (float(c[0]), float(c[1]), float(c[2]), float(c[3]))
-                        for c in todas.get(str(ch), [])
-                        if isinstance(c, list) and len(c) == 4
-                    ]
+                        ((float(c[0]), float(c[1]), float(c[2]), float(c[3])), "pessoas" if c[4] == 1 else "veiculos")
+                        for c in lista
+                        if len(c) == 5 and c[4] in (1, 2)
+                    ],
                 )
         elif tipo == "zonas":
             # {"canais": {"4": {"invasao": [[x, y], ...], "campainha": [...]}}}

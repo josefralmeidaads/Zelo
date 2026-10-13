@@ -314,6 +314,22 @@ export interface IgnorarMsg {
   cameras: Record<number, number[][]>;
 }
 
+/**
+ * Painel → gateway: "não é pessoa" / "não é veículo" a partir de um aviso. O gateway acha a
+ * caixa daquele aviso e passa a ignorá-la naquele lugar, só para aquele tipo (5º número da
+ * caixa: 1 = pessoas, 2 = veículos). Responde com `IgnoradoMsg` a quem pediu.
+ */
+export interface IgnorarEventoMsg {
+  type: "ignorarEvento";
+  evento: string; // "<câmera>-<p|v>-<epoch ms>"
+}
+
+export interface IgnoradoMsg {
+  type: "ignorado";
+  evento: string;
+  ok: boolean; // false = o gateway não tem mais a caixa desse aviso
+}
+
 /** Painel → gateway: passa a ignorar esta caixa (caixa) ou tira uma da lista (indice). */
 export interface IgnorarCaixaMsg {
   type: "ignorarCaixa";
@@ -431,7 +447,8 @@ export type ServerMsg =
   | ZonaEventoMsg
   | AlertaMsg
   | BuscaMsg
-  | FpsMsg;
+  | FpsMsg
+  | IgnoradoMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -510,6 +527,7 @@ export type ClientMsg =
   | AvisoAparelhoMsg
   | AvisosPerfilMsg
   | IgnorarCaixaMsg
+  | IgnorarEventoMsg
   | ZonaSalvarMsg
   | ZonaLigarMsg
   | ZonaTestarMsg

@@ -158,6 +158,31 @@ def test_cadencia_do_ao_vivo_recupera_atraso_sem_passar_do_teto():
     assert c.pronto(100.0) and [c.pronto(103.0 + k * 0.001) for k in range(5)] == [True, True, True, False, False]
 
 
+def test_caixa_ignorada_com_tipo_vale_so_para_o_grupo_e_tolera_o_tamanho():
+    from zelo_detector.camera import Toggles, _filtra
+    from zelo_detector.model import Detection
+
+    # as duas caixas que a mesma mercadoria estourada de branco ganhou na câmera 3 (12/10, 21h59)
+    pequena, grande = (0.87, 0.6644, 0.13, 0.2489), (0.7562, 0.3744, 0.2438, 0.6256)
+    carro_p, carro_g = Detection("CARRO", 0.35, *pequena), Detection("CARRO", 0.4, *grande)
+    pessoa = Detection("PESSOA", 0.8, 0.88, 0.5, 0.08, 0.4)  # alguém em pé no mesmo canto
+    carro_longe = Detection("CARRO", 0.9, 0.2, 0.3, 0.3, 0.3)
+    todos = [carro_p, carro_g, pessoa, carro_longe]
+    # sem nada marcado passam os quatro; a regra antiga (50%) com uma caixa só pega uma das duas
+    assert len(_filtra(todos, Toggles())) == 4
+    assert len(_filtra(todos, Toggles(), (grande,))) == 3
+    for marcada in (pequena, grande):  # marcada a partir de um aviso de veículo: pega as duas
+        fica = _filtra(todos, Toggles(), (), ((marcada, "veiculos"),))
+        assert [d["cls"] for d in fica] == ["PESSOA", "CARRO"] and fica[1]["x"] == 0.2, marcada
+    # "não é pessoa" naquele lugar não esconde veículo
+    fica = _filtra(todos, Toggles(), (), ((grande, "pessoas"),))
+    assert [d["cls"] for d in fica] == ["CARRO", "CARRO", "CARRO"]
+    # e o comando do gateway com 5 números chega às câmeras como caixa com tipo
+    c = _canal(3, 0.0)
+    c.define_ignorar([(0.1, 0.1, 0.2, 0.2)], [(grande, "veiculos")])
+    assert c._ignorar[-1] == (0.1, 0.1, 0.2, 0.2) and c._ignorar_tip == ((grande, "veiculos"),)
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_") and callable(f):

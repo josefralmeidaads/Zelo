@@ -44,6 +44,7 @@ export interface ZeloState {
   comBusca: number[]; // câmeras com o botão "Procurar câmera"
   // Quadros por segundo do ao vivo normal: a escolha (auto ou fixo) e o teto de agora.
   fps: { modo: FpsVivo; atual: number; min: number; max: number } | null;
+  ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
   busca: Record<number, BuscaMsg>; // último estado da busca de cada uma
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
   agenda: AgendaMsg | null; // agenda do alarme (do gateway)
@@ -89,6 +90,7 @@ export function useZeloSocket() {
     comBusca: [],
     busca: {},
     fps: null,
+    ignorado: null,
     alarmeDisponivel: false,
     h264Disponivel: false,
     alarme: null,
@@ -196,6 +198,8 @@ export function useZeloSocket() {
               };
             case "fps":
               return s.fps ? { ...s, fps: { ...s.fps, modo: msg.modo ?? s.fps.modo, atual: msg.atual } } : s;
+            case "ignorado":
+              return { ...s, ignorado: { evento: msg.evento, ok: msg.ok } };
             case "busca":
               return { ...s, busca: { ...s.busca, [msg.channel]: msg } };
             case "modo":

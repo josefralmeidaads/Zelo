@@ -1,5 +1,5 @@
 import type { AlertaMsg, VisitaMsg, ZonaEventoMsg } from "@zelo/protocol";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFile, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Push } from "./push.js";
 
@@ -47,6 +47,44 @@ export class Avisos {
   // memória (listar a pasta a cada foto custava ~3 ms por aviso, medido).
   #fotos: string[] | null = null;
 
+  // Caixa de cada aviso recente (pessoa/veículo), para o "não é pessoa/veículo" do painel
+  // achar o lugar a ignorar. Guardada em disco: o toque pode vir horas depois, com o gateway
+  // já reiniciado. Um arquivo pequeno, reescrito a cada aviso (fora do caminho do envio).
+  #caixas = new Map<string, number[][]>();
+  #caixasCarregadas = false;
+
+  #arquivoCaixas(): string {
+    return join(this.dir, "caixas.json");
+  }
+
+  #carregaCaixas(): void {
+    if (this.#caixasCarregadas) return;
+    this.#caixasCarregadas = true;
+    try {
+      mkdirSync(this.dir, { recursive: true });
+      const lido = JSON.parse(readFileSync(this.#arquivoCaixas(), "utf8")) as Record<string, number[][]>;
+      for (const [k, v] of Object.entries(lido)) if (ID_VISITA.test(k) && Array.isArray(v)) this.#caixas.set(k, v);
+    } catch {
+      // primeiro uso ou arquivo ilegível: começa vazio
+    }
+  }
+
+  #guardaCaixas(visita: string, caixas: number[][]): void {
+    this.#carregaCaixas();
+    this.#caixas.set(visita, caixas);
+    while (this.#caixas.size > 300) this.#caixas.delete(this.#caixas.keys().next().value as string);
+    writeFile(this.#arquivoCaixas(), JSON.stringify(Object.fromEntries(this.#caixas)), () => {});
+  }
+
+  /** Caixas do aviso (câmera, grupo e onde estavam), ou null se o gateway não as tem mais. */
+  caixasDe(visita: string): { channel: number; grupo: "pessoas" | "veiculos"; caixas: number[][] } | null {
+    this.#carregaCaixas();
+    const m = /^(\d{1,2})-([pv])-\d+$/.exec(visita);
+    const caixas = this.#caixas.get(visita);
+    if (!m || !caixas?.length) return null;
+    return { channel: Number(m[1]), grupo: m[2] === "p" ? "pessoas" : "veiculos", caixas };
+  }
+
   constructor(
     private readonly push: Push,
     private readonly dir: string,
@@ -75,6 +113,7 @@ export class Avisos {
       if (this.#avisadas.size > 100) this.#avisadas.delete(this.#avisadas.keys().next().value as string);
       // A caixa no log: se o aviso for falso num ponto fixo, é ela que vai no ZELO_IGNORAR.
       const onde = (m.caixas ?? []).map((c) => c.join(",")).join(";");
+      if (m.caixas?.length) this.#guardaCaixas(m.visita, m.caixas);
       this.log(`[avisos] ${titulo} (${corpo})${onde ? ` caixa=${onde}` : ""}`);
       // O aviso sai antes de a foto ir para o disco: ele só leva o endereço dela, e o
       // aparelho só vai buscá-la depois (o disco custa 1–3 ms, medido).

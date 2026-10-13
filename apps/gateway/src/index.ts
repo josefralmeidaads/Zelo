@@ -32,6 +32,7 @@ import {
   FPS_VIVO_MAX,
   FPS_VIVO_MIN,
   type FpsVivo,
+  type IgnoradoMsg,
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
@@ -213,11 +214,16 @@ function validaPerfil(v: unknown): PerfilAvisos {
 
 const MAX_IGNORADAS = 12; // por câmera; cada uma custa uma comparação por caixa detectada
 
+// [x, y, w, h] = ninguém é detectado ali (sobreposição de 50%); com um 5º número a caixa vale
+// só para um grupo (1 = pessoas, 2 = veículos; marcada a partir de um aviso, mais tolerante
+// com o tamanho — ver detector/camera.py:_no_lugar).
 function validaCaixa(c: unknown): number[] | null {
-  if (!Array.isArray(c) || c.length !== 4) return null;
-  const [x, y, w, h] = c.map(Number);
+  if (!Array.isArray(c) || (c.length !== 4 && c.length !== 5)) return null;
+  const [x, y, w, h, g] = c.map(Number);
   if (!(x >= 0 && y >= 0 && w > 0.005 && h > 0.005 && x + w <= 1.001 && y + h <= 1.001)) return null;
-  return [x, y, w, h].map((n) => Math.round(n * 1e4) / 1e4);
+  const caixa = [x, y, w, h].map((n) => Math.round(n * 1e4) / 1e4);
+  if (c.length === 4) return caixa;
+  return g === 1 || g === 2 ? [...caixa, g] : null;
 }
 
 function validaIgnorar(v: unknown): Record<number, number[][]> {
@@ -859,6 +865,33 @@ wss.on("connection", (ws, req) => {
         detector.send({ type: "ignorar", canais: estado.ignorar });
         broadcast(msgIgnorar());
         logHora(`[painel] câmera ${ch}: ${lista.length} caixa(s) ignorada(s) pela tela`);
+        break;
+      }
+      case "ignorarEvento": {
+        // "Não é pessoa" / "Não é veículo" no cartão de um aviso: ignora a caixa daquele aviso
+        // naquele lugar, só para aquele tipo.
+        const achado = typeof msg.evento === "string" ? avisos.caixasDe(msg.evento) : null;
+        const lista = achado ? [...(estado.ignorar[achado.channel] ?? [])] : [];
+        let entrou = 0;
+        if (achado && achado.channel <= config.channels) {
+          const g = achado.grupo === "pessoas" ? 1 : 2;
+          for (const c of achado.caixas) {
+            const nova = validaCaixa([...c.slice(0, 4), g]);
+            const repetida = nova && lista.some((l) => l.length === 5 && l.every((v, i) => Math.abs(v - (nova[i] as number)) < 0.01));
+            if (nova && !repetida && lista.length < MAX_IGNORADAS) {
+              lista.push(nova);
+              entrou++;
+            }
+          }
+        }
+        if (achado && entrou) {
+          estado.ignorar[achado.channel] = lista;
+          salvaEstado();
+          detector.send({ type: "ignorar", canais: estado.ignorar });
+          broadcast(msgIgnorar());
+          logHora(`[painel] câmera ${achado.channel}: aviso ${msg.evento} marcado como "não é ${achado.grupo === "pessoas" ? "pessoa" : "veículo"}" (${entrou} caixa(s))`);
+        }
+        envia(ws, JSON.stringify({ type: "ignorado", evento: String(msg.evento), ok: Boolean(achado) } satisfies IgnoradoMsg), false);
         break;
       }
       case "zonaSalvar": {

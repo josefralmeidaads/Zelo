@@ -228,7 +228,31 @@ def _iou(d, c: Caixa) -> float:
     return inter / (d.w * d.h + w * h - inter + 1e-9)
 
 
-def _filtra(dets, toggles: Toggles, ignorar: tuple[Caixa, ...] = ()) -> list[dict]:
+# Caixa ignorada COM tipo ("não é veículo aqui", marcada a partir de um aviso): vale só para
+# aquele grupo — a pessoa que passar ali continua sendo detectada — e por isso pode ser mais
+# tolerante com o tamanho. Medido em 12/10 na câmera 3 à noite: a mesma pilha de mercadoria
+# estourada de branco virou CARRO com caixas de 13x25% e de 24x63% do quadro (sobreposição de
+# 0,2 entre elas); com a regra dos 50% uma das duas sempre escapava.
+IGNORAR_TIPO_IOU = 0.3
+TipoIgnorar = tuple[Caixa, str]  # (caixa, "pessoas" | "veiculos")
+
+
+def _no_lugar(d, c: Caixa) -> bool:
+    """A detecção é a mesma coisa que está na caixa ignorada? Sobreposição razoável, ou o
+    centro dela dentro da caixa com uma cobrindo boa parte da outra."""
+    if _iou(d, c) >= IGNORAR_TIPO_IOU:
+        return True
+    x, y, w, h = c
+    cx, cy = d.x + d.w / 2, d.y + d.h / 2
+    if not (x <= cx <= x + w and y <= cy <= y + h):
+        return False
+    inter = max(0.0, min(d.x + d.w, x + w) - max(d.x, x)) * max(0.0, min(d.y + d.h, y + h) - max(d.y, y))
+    return inter >= 0.5 * d.w * d.h or inter >= 0.5 * w * h
+
+
+def _filtra(
+    dets, toggles: Toggles, ignorar: tuple[Caixa, ...] = (), tipadas: tuple[TipoIgnorar, ...] = ()
+) -> list[dict]:
     # O modelo erra com convicção em objetos fixos (placa vira CARRO com 0,8), então
     # limiar de confiança não resolve; descarta só o que coincide com a caixa conhecida.
     return [
@@ -243,6 +267,7 @@ def _filtra(dets, toggles: Toggles, ignorar: tuple[Caixa, ...] = ()) -> list[dic
         for d in dets
         if getattr(toggles, CLASS_GROUP[d.cls])
         and not any(_iou(d, c) >= IGNORAR_IOU for c in ignorar)
+        and not any(g == CLASS_GROUP[d.cls] and _no_lugar(d, c) for c, g in tipadas)
     ]
 
 
@@ -259,9 +284,11 @@ class Canal:
         self._fecha_vivo: float | None = None
         self._timer: threading.Timer | None = None
         self._vivo_larg = cfg.vivo_largura.get(channel, 0)
+        self._jpeg_q = cfg.jpeg_quality
         # Falsos fixos a ignorar: os do .env (ZELO_IGNORAR_<canal>) mais os marcados pela tela.
         self._ignorar_env = cfg.ignorar.get(channel, ())
         self._ignorar = self._ignorar_env
+        self._ignorar_tip: tuple[TipoIgnorar, ...] = ()  # marcadas a partir de um aviso
         self._lock = threading.Lock()
         self._streams: dict[int, _Stream] = {}
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
@@ -312,6 +339,10 @@ class Canal:
 
     def define_fps(self, hz: int) -> None:
         self._emit_cad.define_hz(hz)
+
+    def define_qualidade(self, q: int) -> None:
+        """Qualidade do JPEG do ao vivo normal (fps.Regente baixa em rede que não dá conta)."""
+        self._jpeg_q = q
 
     def aplicar(self) -> None:
         """Abre o que falta e fecha o que ninguém usa. Chamado a cada mudança de estado."""
@@ -456,7 +487,7 @@ class Canal:
                 if self._andando is not None:
                     dets = dets + self._andando.filtra(self._fracas + self._zoom_fracas, dets)
                 st.boxes.infer_ms = (time.time() - t) * 1000
-                lista = _filtra(dets, st.toggles, self._ignorar)
+                lista = _filtra(dets, st.toggles, self._ignorar, self._ignorar_tip)
                 if self._farol is not None and mini is not None:
                     lista += self._clarao(mini, lista)
                 st.boxes.lista = lista
@@ -569,9 +600,10 @@ class Canal:
         self._grupos_aviso = grupos
         self._avisos.define(grupos, self._zonas, time.time(), intervalo)
 
-    def define_ignorar(self, caixas: list[Caixa]) -> None:
-        """Caixas marcadas no painel ("isto não é pessoa"); a troca da tupla é atômica."""
+    def define_ignorar(self, caixas: list[Caixa], tipadas: list[TipoIgnorar] | None = None) -> None:
+        """Caixas marcadas no painel ("isto não é pessoa/veículo"); a troca da tupla é atômica."""
         self._ignorar = self._ignorar_env + tuple(caixas)
+        self._ignorar_tip = tuple(tipadas or ())
 
     def define_zonas(self, zonas: dict[str, list[tuple[float, float]]]) -> None:
         self._zonas = zonas
@@ -638,7 +670,7 @@ class Canal:
             d["cls"] in ("CARRO", "MOTO") for d in lista
         )
         d = self._farol.avalia(mini, procura)
-        return _filtra([d], self.state.toggles, self._ignorar) if d else []
+        return _filtra([d], self.state.toggles, self._ignorar, self._ignorar_tip) if d else []
 
     def _foto_final(self) -> None:
         """Emite o último quadro exibido como PNG (uma vez, ao fechar o ao vivo)."""
@@ -691,7 +723,7 @@ class Canal:
             # e 50 KB do quadro inteiro. INTER_AREA daria 14 KB mas custa 1,6 ms só para reduzir.
             alt = max(2, round(img.shape[0] * self._vivo_larg / img.shape[1] / 2) * 2)
             img = cv2.resize(img, (self._vivo_larg, alt), interpolation=cv2.INTER_LINEAR)
-        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.cfg.jpeg_quality])
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_q])
         encode_ms = (time.time() - t) * 1000
         if not ok:
             return

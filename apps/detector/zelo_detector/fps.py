@@ -27,6 +27,13 @@ MINIMO_AUTO = 12
 _DESCE_S = 10.0
 _SOBE_S = 10.0
 _APERTO = {"descarte": 0.25, "cpu": 85.0, "ram_mb": 350.0, "lat_ms": 120.0}
+# Último recurso para rede que não leva o vídeo normal: já no piso e os painéis ainda perdendo
+# quadros por _ECON_S -> o JPEG sai mais comprimido (QUALIDADE_ECON; medido em 12/10 com
+# quadros reais: de 70 para 55 são ~22% menos bytes por ~1,5 dB). Só volta à qualidade normal
+# depois de _ECON_SAI_S no teto máximo sem perda nenhuma: não fica indo e voltando.
+QUALIDADE_ECON = 55
+_ECON_S = 10.0
+_ECON_SAI_S = 60.0
 _FOLGA = {"descarte": 0.05, "cpu": 70.0, "ram_mb": 500.0, "lat_ms": 80.0}
 
 
@@ -44,6 +51,9 @@ class Regente:
         self._cpu = _CpuMaquina()
         self._aperto_desde: float | None = None
         self._folga_desde: float | None = None
+        self.economia = False  # JPEG mais comprimido (rede que não leva nem o piso)
+        self._econ_desde: float | None = None
+        self._boa_desde: float | None = None
 
     def define(self, modo: object) -> int:
         """Escolha do painel: "auto" ou um número. Devolve o teto que passa a valer."""
@@ -54,6 +64,8 @@ class Regente:
             self.modo = "auto"
             self.atual = self.maximo
         self._aperto_desde = self._folga_desde = None
+        self.economia = False
+        self._econ_desde = self._boa_desde = None
         return self.atual
 
     def rede(self, descarte: object) -> None:
@@ -65,12 +77,30 @@ class Regente:
         cpu = self._cpu.amostra()  # sempre: a medida é desde a chamada anterior
         if self.modo != "auto" or not assistindo:
             self._aperto_desde = self._folga_desde = None
+            self.economia = False
+            self._econ_desde = self._boa_desde = None
             if self.modo == "auto" and not assistindo and self.atual != self.maximo:
                 self.atual = self.maximo  # quem abrir o painel depois começa do máximo
                 return self.atual
             return None
         ram = ram_livre_mb()
         a, f = _APERTO, _FOLGA
+        # qualidade do JPEG: entra no piso com a rede ainda perdendo; sai no teto sem perda
+        if self.atual <= self.piso_auto and self.descarte > a["descarte"]:
+            if self._econ_desde is None:
+                self._econ_desde = agora
+            elif agora - self._econ_desde >= _ECON_S:
+                self.economia = True
+        else:
+            self._econ_desde = None
+        if self.economia and self.atual >= self.maximo and self.descarte < f["descarte"]:
+            if self._boa_desde is None:
+                self._boa_desde = agora
+            elif agora - self._boa_desde >= _ECON_SAI_S:
+                self.economia = False
+                self._boa_desde = None
+        else:
+            self._boa_desde = None
         aperto = self.descarte > a["descarte"] or cpu > a["cpu"] or ram < a["ram_mb"] or lat_ms > a["lat_ms"]
         folga = self.descarte < f["descarte"] and cpu < f["cpu"] and ram > f["ram_mb"] and lat_ms < f["lat_ms"]
         if aperto:

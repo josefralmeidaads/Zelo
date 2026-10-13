@@ -92,7 +92,7 @@ export function ZonasBarra({
           ignorando ? "border-transparent bg-foreground font-semibold text-background" : "text-muted-foreground"
         }`}
       >
-        não é pessoa{ignoradas ? ` · ${ignoradas}` : ""}
+        não é pessoa/veículo{ignoradas ? ` · ${ignoradas}` : ""}
       </button>
       <span
         className="flex basis-full items-center gap-1.5 md:ml-auto md:basis-auto"
