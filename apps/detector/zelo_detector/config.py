@@ -111,6 +111,8 @@ def _senhas(urls: dict[int, tuple[str, str]]) -> tuple[str, ...]:
             if senha:
                 achadas.add(senha)
                 achadas.add(unquote(senha))
+            for m in _CRED_XM.finditer(u):  # senha no caminho (Xiongmai)
+                achadas.add(m.group(0).split("=", 1)[1])
     return tuple(sorted(achadas, key=len, reverse=True))
 
 
@@ -165,6 +167,8 @@ def _enderecos(busca: dict[int, str]) -> dict[int, str]:
 
 # usuário:senha@ de qualquer URL RTSP que apareça num texto (erro do FFmpeg, por exemplo)
 _CREDENCIAL = re.compile(r"(rtsps?://[^\s:/@]+:)[^\s@]+@")
+# Câmera Xiongmai leva usuário e senha no caminho (/user=abcd_password=xyz_…): mascarar.
+_CRED_XM = re.compile(r"(password=)[^&_\s'\"]+", re.IGNORECASE)
 
 
 def _caixas_ignoradas(channels: int, prefixo: str = "ZELO_IGNORAR") -> dict[int, tuple[Caixa, ...]]:
@@ -322,7 +326,7 @@ class Config:
             texto = texto.replace(self.password, "***")
         for s in self.segredos:
             texto = texto.replace(s, "***")
-        return _CREDENCIAL.sub(r"\1***@", texto)
+        return _CRED_XM.sub(r"\1***", _CREDENCIAL.sub(r"\1***@", texto))
 
 
 def _hwaccel() -> str:

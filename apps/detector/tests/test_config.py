@@ -61,6 +61,12 @@ def test_o_que_nao_e_rtsp_e_ignorado_e_o_teto_e_de_9_cameras():
     assert c.channels == config.MAX_CAMERAS == 9 and sorted(c.urls) == [5, 6, 7, 8, 9]
 
 
+def test_mascara_senha_xiongmai_no_caminho():
+    c = _cfg(ZELO_RTSP_5="rtsp://192.168.1.9:554/user=admin_password=S3gr3doXM_channel=0_stream=1&onvif=0.sdp?real_stream")
+    limpo = c.mascara("falhou " + c.rtsp_url(5, 0))
+    assert "S3gr3doXM" not in limpo and "password=***" in limpo and "user=admin" in limpo
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):
