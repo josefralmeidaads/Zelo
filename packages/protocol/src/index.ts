@@ -106,7 +106,7 @@ export interface VideoHeader {
 /** Teto de câmeras com detecção ao mesmo tempo: o orçamento da GPU é 4 câmeras × 5 det/s. */
 export const MAX_DETECCOES = 6;
 /** Quantas câmeras detectam ao mesmo tempo: fixo 4 ou 6, ou automático (pela máquina). */
-export type TetoModo = 4 | 6 | "auto";
+export type TetoModo = 4 | 5 | 6 | "auto";
 export interface TetoEstado {
   modo: TetoModo;
   ativas: number; // quantas podem detectar agora

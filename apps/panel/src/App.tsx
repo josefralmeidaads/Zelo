@@ -11,11 +11,9 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Ajustes } from "@/components/Ajustes";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { AlarmeControle } from "@/components/AlarmeControle";
 import { AlertaBanner } from "@/components/AlertaBanner";
-import { AvisosControle } from "@/components/AvisosControle";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
@@ -99,6 +97,11 @@ function Segmentado<T extends string>({
     </div>
   );
 }
+
+// Abas que não são a das câmeras carregam sob demanda: a tela que abre primeiro (câmeras)
+// fica com menos código para baixar e executar no celular (13/10).
+const Ajustes = lazy(() => import("@/components/Ajustes").then((m) => ({ default: m.Ajustes })));
+const AvisosControle = lazy(() => import("@/components/AvisosControle").then((m) => ({ default: m.AvisosControle })));
 
 export function App() {
   const { state, send, assinarQuadros } = useZeloSocket();
@@ -628,6 +631,7 @@ export function App() {
 
         {aba === "avisos" && (
           <main className="mx-auto max-w-xl p-3 sm:p-4">
+            <Suspense fallback={null}>
             <AvisosControle
               avisos={state.avisos}
               cameras={channels}
@@ -638,11 +642,13 @@ export function App() {
               comAlarme={state.alarmeDisponivel}
               send={send}
             />
+            </Suspense>
           </main>
         )}
 
         {aba === "ajustes" && (
           <main className="mx-auto max-w-xl p-3 sm:p-4">
+            <Suspense fallback={null}>
             <Ajustes
               cameras={channels}
               nome={nome}
@@ -676,6 +682,7 @@ export function App() {
                   : undefined
               }
             />
+            </Suspense>
           </main>
         )}
       </div>

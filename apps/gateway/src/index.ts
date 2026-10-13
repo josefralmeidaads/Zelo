@@ -320,7 +320,7 @@ let videoAgora = { menor: false, economia: false };
 // Teto de detecção em vigor (o detector avisa; ver detector/teto.py).
 let tetoAgora: TetoEstado = { modo: "auto", ativas: 6, pausadas: [] };
 const semH264 = new Set<number>(); // câmeras sem ao vivo econômico (HEVC): ver detector/camera.py
-const tetoValido = (v: unknown): v is TetoModo => v === 4 || v === 6 || v === "auto";
+const tetoValido = (v: unknown): v is TetoModo => v === 4 || v === 5 || v === 6 || v === "auto";
 const msgVideo = (): FpsMsg => ({
   type: "fps",
   modo: estado.fps ?? "auto",

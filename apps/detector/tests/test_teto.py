@@ -32,6 +32,8 @@ def test_fixo_4_ou_6_e_lixo_vira_automatico():
     assert t.modo == 4 and t.ativas == 4
     t.define(6)
     assert t.ativas == 6
+    t.define(5)
+    assert t.modo == 5 and t.ativas == 5
     t.define("qualquer")
     assert t.modo == "auto" and t.ativas == 6
 

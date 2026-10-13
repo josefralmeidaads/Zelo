@@ -1,7 +1,7 @@
 """Quantas câmeras detectam ao mesmo tempo: 4, 6 ou automático (pedido do usuário, 13/10).
 
 O painel escolhe as câmeras (até 6, na ordem em que foram ligadas) e o modo:
-- 4 ou 6: fixo — detectam as primeiras 4 (ou 6) da lista;
+- 4, 5 ou 6: fixo — detectam as primeiras 4 (5, 6) da lista;
 - automático: detectam até 6; quando a máquina fica sem folga por 10 s (CPU > 85%,
   inferência média > 120 ms ou RAM livre < 350 MB) as que passam de 4 são PAUSADAS (as
   últimas ligadas), e voltam depois de folga contínua (CPU < 70%, inferência < 80 ms, RAM
@@ -37,7 +37,7 @@ class Teto:
         self._pausou_em = 0.0
 
     def define(self, modo: object) -> None:
-        self.modo = modo if modo in (MENOR, MAIOR) else "auto"
+        self.modo = modo if modo in (MENOR, 5, MAIOR) else "auto"
         self.ativas = self.modo if isinstance(self.modo, int) else MAIOR
         self._aperto_desde = self._folga_desde = None
         self._espera_sobe = _SOBE_S

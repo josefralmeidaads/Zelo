@@ -222,8 +222,8 @@ export function Ajustes({
         </div>
         {teto && (
           <>
-            <div className="mb-1 grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-label="Câmeras detectando ao mesmo tempo">
-              {([4, 6, "auto"] as TetoModo[]).map((m) => {
+            <div className="mb-1 grid grid-cols-4 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-label="Câmeras detectando ao mesmo tempo">
+              {([4, 5, 6, "auto"] as TetoModo[]).map((m) => {
                 const ativo = teto.modo === m;
                 return (
                   <button
@@ -237,7 +237,7 @@ export function Ajustes({
                       ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
                     }`}
                   >
-                    {m === "auto" ? "Automático" : `${m} câmeras`}
+                    {m === "auto" ? "Auto" : m}
                   </button>
                 );
               })}
