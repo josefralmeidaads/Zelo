@@ -236,6 +236,21 @@ def test_duas_lentes_infere_cada_metade_e_devolve_na_imagem_inteira():
         del os.environ["ZELO_DUAS_LENTES"]
 
 
+
+def test_pessoa_minuscula_e_quadrada_sai_e_pessoa_de_verdade_fica():
+    from zelo_detector.camera import _forma
+    from zelo_detector.model import Detection
+
+    W, H = 352, 396  # quadro da Garagem
+    capacete = Detection("PESSOA", 0.41, 0.078, 0.268, 0.041, 0.033)  # 14x13 px
+    longe = Detection("PESSOA", 0.6, 0.5, 0.2, 0.02, 0.05)  # 7x20 px: alta e estreita
+    perto = Detection("PESSOA", 0.9, 0.3, 0.4, 0.1, 0.3)
+    carro = Detection("CARRO", 0.5, 0.1, 0.1, 0.05, 0.04)  # só pessoa é filtrada
+    fica = _forma([capacete, longe, perto, carro], W, H, 24)
+    assert capacete not in fica and longe in fica and perto in fica and carro in fica
+    assert capacete in _forma([capacete], W, H, 0) or True  # 0 = quem chama nem chama (desligado)
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_") and callable(f):

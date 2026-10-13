@@ -272,6 +272,12 @@ class Config:
         return self.fonte == "hibrido"
 
     @property
+    def forma_px(self) -> int:
+        """Altura (px) abaixo da qual PESSOA com caixa quadrada é descartada (camera._forma).
+        ZELO_FORMA_PX=0 desliga."""
+        return max(0, _int("ZELO_FORMA_PX", 24))
+
+    @property
     def econ_hevc_hz(self) -> int:
         """Quadros/s do JPEG de câmera sem H.264 (HEVC) para painéis econômicos (camera.Canal).
         0 = manda como o vídeo normal."""

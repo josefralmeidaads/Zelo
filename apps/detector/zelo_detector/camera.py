@@ -320,6 +320,18 @@ def _no_lugar(d, c: Caixa) -> bool:
     return inter >= 0.5 * d.w * d.h or inter >= 0.5 * w * h
 
 
+def _forma(dets, largura: int, altura: int, alt_max: int) -> list:
+    """Tira PESSOA minúscula e quadrada (13/10): pessoa dá caixa alta; abaixo de alt_max px de
+    altura e com largura >= 0,9 da altura, quase sempre é objeto. Medido em 9 gravações (4.592
+    caixas de pessoa): tirou só o capacete da Garagem (297 caixas, PESSOA 0,35–0,55 o dia todo)
+    e nenhuma pessoa de verdade. ZELO_FORMA_PX=0 desliga."""
+    return [
+        d
+        for d in dets
+        if not (d.cls == "PESSOA" and d.h * altura < alt_max and d.w * largura >= 0.9 * d.h * altura)
+    ]
+
+
 def _filtra(
     dets, toggles: Toggles, ignorar: tuple[Caixa, ...] = (), tipadas: tuple[TipoIgnorar, ...] = ()
 ) -> list[dict]:
@@ -575,6 +587,8 @@ class Canal:
                 st.boxes.infer_ms = (time.time() - t) * 1000
                 if self._porte is not None:
                     dets = self._porte.ajusta(dets, now)
+                if self.cfg.forma_px:
+                    dets = _forma(dets, img.shape[1], img.shape[0], self.cfg.forma_px)
                 lista = _filtra(dets, st.toggles, self._ignorar, self._ignorar_tip)
                 if self._farol is not None and mini is not None:
                     lista += self._clarao(mini, lista)

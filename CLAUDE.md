@@ -382,6 +382,15 @@ uv run zelo-detector    # roda o detector standalone
   92,8 → 32,2 KB comprimido; todas as abas, interruptores, teto, normal e econômico conferidos.
   Conexão antiga não avisa mais "parado" depois da nova dizer "streaming".
   Rollback: `backup/2026-10-13-antes-operacao`.
+- **Branch `feat/otimiza-final` (13/10, fim da tarde; relatório `docs/relatorio-2026-10-13-final.md`):**
+  detecção medida em todas as câmeras com gravações da tarde (`scripts/bateria/avalia_deteccao.py`:
+  26s × 26n + recortes sorteados para conferir a olho). **Regra de forma** (`camera._forma`,
+  `ZELO_FORMA_PX=24`): PESSOA minúscula e quadrada sai — tirou o capacete da Garagem (297 caixas) e
+  nenhuma pessoa real em 4.592 (`avalia_forma.py`). **Tarefa do Windows em prioridade normal** (era 7,
+  "abaixo do normal"); A/B com carga (`ab-prioridade.mjs`): sem diferença medida (a máquina não
+  satura). Painel: interruptor nativo no lugar da Radix → 26,6 KB comprimidos (92,8 no início do dia).
+  Não gravar a câmera da Chácara enquanto o usuário usa: ela fica lenta para todos.
+  Rollback: `backup/2026-10-13-antes-otimiza-final`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
