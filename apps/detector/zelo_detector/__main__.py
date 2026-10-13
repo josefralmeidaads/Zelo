@@ -97,8 +97,16 @@ def _vigia(
         time.sleep(_VIGIA_CADA_S)
 
 
-def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None, regente: Regente | None = None) -> None:
+def _read_commands(
+    canais: dict[int, Canal],
+    noite: SobDemanda | None,
+    regente: Regente | None = None,
+    teto: Teto | None = None,
+    ordem: list[int] | None = None,
+) -> None:
     """Linhas JSON do stdin (do gateway): toggle, modo, detectar, assistir, avisos, zonas e buscar."""
+    teto = teto or Teto()
+    ordem = [] if ordem is None else ordem
     for line in sys.stdin:
         try:
             msg = json.loads(line)
@@ -234,7 +242,7 @@ def main() -> int:
     teto = Teto()  # quantas câmeras detectam: 4, 6 ou automático (o painel escolhe)
     ordem: list[int] = []  # câmeras escolhidas para detectar, na ordem em que foram ligadas
     threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente, teto, ordem), daemon=True).start()
-    cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente), daemon=True)
+    cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente, teto, ordem), daemon=True)
     cmd.start()
     try:
         cmd.join()
