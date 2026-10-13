@@ -16,6 +16,7 @@ import {
   type QuadroHeader,
   type ServerMsg,
   type SnapshotMsg,
+  type TetoEstado,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -37,6 +38,7 @@ export interface ZeloState {
   hibridoDisponivel: boolean;
   detectar: number[];
   maxDeteccoes: number;
+  teto: TetoEstado | null; // quantas detectam: modo, ativas agora e pausadas pelo automático
   grupos: Record<number, GruposCanal>; // Pessoas/Veículos por câmera (do gateway)
   alarmeDisponivel: boolean;
   h264Disponivel: boolean; // o gateway pode mandar o ao vivo em H.264 (econômico)
@@ -86,7 +88,8 @@ export function useZeloSocket() {
     modo: "n",
     hibridoDisponivel: false,
     detectar: [],
-    maxDeteccoes: 4,
+    maxDeteccoes: 6,
+    teto: null,
     grupos: {},
     nomes: {},
     comBusca: [],
@@ -193,6 +196,7 @@ export function useZeloSocket() {
                 hibridoDisponivel: msg.hibridoDisponivel,
                 detectar: msg.detectar,
                 maxDeteccoes: msg.maxDeteccoes,
+                teto: msg.teto ?? null,
                 grupos: msg.grupos,
                 alarmeDisponivel: msg.alarme,
                 h264Disponivel: msg.h264 === true,
@@ -217,6 +221,8 @@ export function useZeloSocket() {
                 : s;
             case "ignorado":
               return { ...s, ignorado: { evento: msg.evento, ok: msg.ok } };
+            case "teto":
+              return { ...s, teto: { modo: msg.modo, ativas: msg.ativas, pausadas: msg.pausadas } };
             case "redeLenta":
               return { ...s, redeLenta: true };
             case "busca":

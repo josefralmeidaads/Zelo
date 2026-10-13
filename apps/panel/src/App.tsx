@@ -652,6 +652,7 @@ export function App() {
               ativos={ativos}
               detectar={detectar}
               maxDeteccoes={state.maxDeteccoes}
+              teto={state.teto ? { ...state.teto, onTeto: (modo) => send({ type: "tetoDeteccao", modo }) } : undefined}
               vaiSair={vaiSair}
               grupos={get}
               conectado={state.connected}

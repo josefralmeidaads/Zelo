@@ -33,6 +33,9 @@ import {
   FPS_VIVO_MIN,
   type FpsVivo,
   type IgnoradoMsg,
+  type TetoEstado,
+  type TetoModo,
+  type TetoMsg,
   type RedeLentaMsg,
   type FpsMsg,
   type ResVivo,
@@ -131,6 +134,7 @@ interface EstadoSalvo {
   perfil: PerfilAvisos; // quantidade de avisos de pessoa/veículo
   fps?: FpsVivo; // teto do ao vivo normal: "auto" ou 11..15 (ausente = "auto")
   res?: ResVivo; // resolução do vídeo normal (ausente = "auto")
+  teto?: TetoModo; // quantas câmeras detectam ao mesmo tempo (ausente = "auto")
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
 }
 
@@ -313,6 +317,9 @@ const estado = carregaEstado();
 // Teto do ao vivo normal em vigor agora (o detector avisa quando muda; ver detector/fps.py).
 let fpsAtual = FPS_VIVO_MAX;
 let videoAgora = { menor: false, economia: false };
+// Teto de detecção em vigor (o detector avisa; ver detector/teto.py).
+let tetoAgora: TetoEstado = { modo: "auto", ativas: 6, pausadas: [] };
+const tetoValido = (v: unknown): v is TetoModo => v === 4 || v === 6 || v === "auto";
 const msgVideo = (): FpsMsg => ({
   type: "fps",
   modo: estado.fps ?? "auto",
@@ -381,6 +388,7 @@ const hello = (): HelloMsg => ({
   hibridoDisponivel: Boolean(config.modelNoite),
   detectar: estado.detectar,
   maxDeteccoes: config.maxDeteccoes,
+  teto: { ...tetoAgora, modo: estado.teto ?? "auto" },
   grupos: estado.grupos,
   alarme: alarme !== undefined,
   nomes: config.nomes,
@@ -704,6 +712,14 @@ detector.on("message", (msg: ServerMsg) => {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
     return;
   }
+  if (msg.type === "teto") {
+    const antes = tetoAgora.pausadas.join(",");
+    tetoAgora = { modo: estado.teto ?? "auto", ativas: Number(msg.ativas) || 6, pausadas: Array.isArray(msg.pausadas) ? msg.pausadas : [] };
+    broadcast({ type: "teto", ...tetoAgora } satisfies TetoMsg);
+    if (tetoAgora.pausadas.join(",") !== antes)
+      logHora(`[teto] detecção: ${tetoAgora.ativas} câmeras (${tetoAgora.modo})${tetoAgora.pausadas.length ? `, pausadas ${tetoAgora.pausadas.join(",")}` : ""}`);
+    return;
+  }
   if (msg.type === "fps") {
     // o detector só diz o teto de agora; a escolha (auto ou fixo) é do estado salvo
     fpsAtual = msg.atual;
@@ -736,6 +752,7 @@ detector.on("message", (msg: ServerMsg) => {
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
+  detector.send({ type: "teto", modo: estado.teto ?? "auto" });
   detector.send({ type: "detectar", channels: estado.detectar });
   mandaAvisar();
   detector.send({ type: "ignorar", canais: estado.ignorar });
@@ -977,6 +994,14 @@ wss.on("connection", (ws, req) => {
           salvaEstado();
           detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
           logHora(`[painel] vídeo normal -> ${estado.fps ?? "auto"} quadros/s, resolução ${estado.res ?? "auto"}`);
+        }
+        break;
+      case "tetoDeteccao":
+        if (tetoValido(msg.modo)) {
+          estado.teto = msg.modo;
+          salvaEstado();
+          detector.send({ type: "teto", modo: msg.modo });
+          logHora(`[painel] detecção ao mesmo tempo -> ${msg.modo}`);
         }
         break;
       case "buscarCamera":

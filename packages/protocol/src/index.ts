@@ -104,7 +104,14 @@ export interface VideoHeader {
 }
 
 /** Teto de câmeras com detecção ao mesmo tempo: o orçamento da GPU é 4 câmeras × 5 det/s. */
-export const MAX_DETECCOES = 4;
+export const MAX_DETECCOES = 6;
+/** Quantas câmeras detectam ao mesmo tempo: fixo 4 ou 6, ou automático (pela máquina). */
+export type TetoModo = 4 | 6 | "auto";
+export interface TetoEstado {
+  modo: TetoModo;
+  ativas: number; // quantas podem detectar agora
+  pausadas: number[]; // escolhidas mas pausadas pelo automático (máquina sem folga)
+}
 
 /** Qual conexão do canal mudou: a da detecção (principal) ou a do vídeo ao vivo. */
 export type StreamKind = "deteccao" | "video";
@@ -177,6 +184,7 @@ export interface HelloMsg {
   hibridoDisponivel: boolean; // false sem ZELO_MODEL_NOITE no .env
   detectar: number[];
   maxDeteccoes: number;
+  teto?: TetoEstado;
   grupos: Record<number, GruposCanal>;
   alarme: boolean; // central de alarme configurada (ALARME_MAC/ALARME_SENHA no .env)
   nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
@@ -496,6 +504,7 @@ export type ServerMsg =
   | BuscaMsg
   | FpsMsg
   | RedeLentaMsg
+  | TetoMsg
   | IgnoradoMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
@@ -557,6 +566,17 @@ export interface BuscarCameraMsg {
   channel: number;
 }
 
+/** Gateway → painéis: teto de detecção em vigor. */
+export interface TetoMsg extends TetoEstado {
+  type: "teto";
+}
+
+/** Painel → gateway: quantas câmeras detectam ao mesmo tempo. */
+export interface TetoDeteccaoMsg {
+  type: "tetoDeteccao";
+  modo: TetoModo;
+}
+
 /** Seletores do vídeo normal (valem para todos os painéis): quadros e/ou resolução. */
 export interface FpsVivoMsg {
   type: "fpsVivo";
@@ -581,6 +601,7 @@ export type ClientMsg =
   | ZonaLigarMsg
   | ZonaTestarMsg
   | BuscarCameraMsg
+  | TetoDeteccaoMsg
   | FpsVivoMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────

@@ -15,14 +15,16 @@ from .config import arquivo_enderecos, load_config
 from .dianoite import Dia, Seletor, SobDemanda
 from .fps import Regente
 from .model import MODELS_DIR
+from .teto import Teto
 
-# Espelha MAX_DETECCOES do @zelo/protocol: orçamento da GPU = 4 câmeras × 5 det/s.
+# Espelha MAX_DETECCOES do @zelo/protocol: até 6 câmeras × 5 det/s (13/10; eram 4). Quantas
+# detectam de fato é o teto escolhido no painel (4, 6 ou automático): ver teto.py.
 # O gateway já limita; aqui é a segunda trava, para nunca passar do teto.
 # ZELO_MAX_DETECCOES muda o teto nos dois (ex.: 8 câmeras; só com medida).
 try:
-    MAX_DETECCOES = min(16, max(1, int(os.environ.get("ZELO_MAX_DETECCOES", "") or 4)))
+    MAX_DETECCOES = min(16, max(1, int(os.environ.get("ZELO_MAX_DETECCOES", "") or 6)))
 except ValueError:
-    MAX_DETECCOES = 4
+    MAX_DETECCOES = 6
 
 
 # Cão de guarda. Em 11/10 o detector ficou parado duas vezes logo depois de subir (uma na
@@ -48,10 +50,31 @@ def _aplica_video(canais: dict[int, Canal], regente: Regente) -> None:
     emit({"type": "fps", "atual": hz, "menor": menor, "economia": economia})
 
 
+def _aplica_teto(canais: dict[int, Canal], teto: Teto, ordem: list[int]) -> None:
+    """Detectam as primeiras `teto.ativas` câmeras escolhidas (na ordem em que foram ligadas);
+    as outras ficam pausadas, com o stream de detecção fechado."""
+    ativas = set(ordem[: teto.ativas])
+    for ch, canal in canais.items():
+        if canal.state.detectar != (ch in ativas):
+            canal.state.detectar = ch in ativas
+            canal.aplicar()
+    emit({"type": "teto", "modo": teto.modo, "ativas": teto.ativas, "pausadas": [c for c in ordem if c not in ativas]})
+
+
 def _vigia(
-    canais: dict[int, Canal], limite: float = VIGIA_S, arma: bool = True, regente: Regente | None = None
+    canais: dict[int, Canal],
+    limite: float = VIGIA_S,
+    arma: bool = True,
+    regente: Regente | None = None,
+    teto: Teto | None = None,
+    ordem: list[int] | None = None,
 ) -> None:
     while True:
+        if teto is not None and ordem is not None:
+            lats = [c.state.boxes.infer_ms for c in canais.values() if c.detectando() and c.state.boxes.infer_ms > 0]
+            if teto.passo(time.time(), sum(lats) / len(lats) if lats else 0.0, len(ordem)):
+                _aplica_teto(canais, teto, ordem)
+                print(f"[detector] detecção: {teto.ativas} câmeras ({teto.modo})", file=sys.stderr)
         if regente is not None:
             # Vídeo normal automático: uma conta a cada 5 s, e só com alguém assistindo.
             vendo = sum(1 for c in canais.values() if c.state.assistindo)
@@ -86,10 +109,11 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None, regente: 
             if noite is not None:
                 noite.define_modo(str(msg.get("modo")))
         elif tipo == "detectar":
-            escolhidos = [c for c in msg.get("channels", []) if c in canais][:MAX_DETECCOES]
-            for ch, canal in canais.items():
-                canal.state.detectar = ch in escolhidos
-                canal.aplicar()
+            ordem[:] = [c for c in msg.get("channels", []) if c in canais][:MAX_DETECCOES]
+            _aplica_teto(canais, teto, ordem)
+        elif tipo == "teto":
+            teto.define(msg.get("modo"))
+            _aplica_teto(canais, teto, ordem)
         elif tipo == "avisar":
             # Câmeras que avisam (pessoa): o detector acompanha a visita e manda a foto;
             # quem decide se notifica (alarme armado) é o gateway.
@@ -207,7 +231,9 @@ def main() -> int:
     # desliga a saída forçada daqui de dentro.
     arma = os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0"
     regente = Regente(cfg.display_fps, cfg.vivo_muitas)
-    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente), daemon=True).start()
+    teto = Teto()  # quantas câmeras detectam: 4, 6 ou automático (o painel escolhe)
+    ordem: list[int] = []  # câmeras escolhidas para detectar, na ordem em que foram ligadas
+    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente, teto, ordem), daemon=True).start()
     cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente), daemon=True)
     cmd.start()
     try:

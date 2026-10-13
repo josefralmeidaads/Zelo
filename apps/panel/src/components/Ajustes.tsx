@@ -1,4 +1,4 @@
-import type { DetectGroup, FpsVivo, GruposCanal, ModoModelo, ResVivo, VideoNormal } from "@zelo/protocol";
+import type { DetectGroup, FpsVivo, GruposCanal, ModoModelo, ResVivo, VideoNormal , TetoEstado, TetoModo } from "@zelo/protocol";
 import { Switch } from "@/components/ui/switch";
 import type { ModoVideo } from "@/lib/video";
 
@@ -11,6 +11,7 @@ interface Props {
   ativos: string; // modelo em uso agora ("26s int8 640x384 ×4 · GPU")
   detectar: Set<number>;
   maxDeteccoes: number;
+  teto?: TetoEstado & { onTeto: (m: TetoModo) => void }; // quantas detectam ao mesmo tempo
   vaiSair: number | undefined; // câmera que perde a detecção se outra ligar (teto atingido)
   grupos: (ch: number) => GruposCanal;
   conectado: boolean;
@@ -57,6 +58,7 @@ export function Ajustes({
   ativos,
   detectar,
   maxDeteccoes,
+  teto,
   vaiSair,
   grupos,
   conectado,
@@ -215,9 +217,40 @@ export function Ajustes({
             Detecção por câmera
           </h2>
           <span className="text-xs text-muted-foreground">
-            {detectar.size} de {maxDeteccoes} ao mesmo tempo
+            {detectar.size - (teto?.pausadas.length ?? 0)} de {teto?.ativas ?? maxDeteccoes} ao mesmo tempo
           </span>
         </div>
+        {teto && (
+          <>
+            <div className="mb-1 grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-label="Câmeras detectando ao mesmo tempo">
+              {([4, 6, "auto"] as TetoModo[]).map((m) => {
+                const ativo = teto.modo === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={ativo}
+                    disabled={!conectado}
+                    onClick={() => !ativo && teto.onTeto(m)}
+                    className={`min-h-11 rounded-md px-1 md:min-h-9 ${
+                      ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                    }`}
+                  >
+                    {m === "auto" ? "Automático" : `${m} câmeras`}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mb-2 text-xs text-muted-foreground" role="status">
+              {teto.pausadas.length
+                ? `Pausadas agora (máquina sem folga): câmera ${teto.pausadas.join(", ")}. Voltam sozinhas quando sobrar recurso.`
+                : teto.modo === "auto"
+                  ? "Automático: até 6; se a máquina ficar sem folga, as últimas ligadas pausam e depois voltam."
+                  : `Detectam as ${teto.modo} primeiras câmeras ligadas.`}
+            </p>
+          </>
+        )}
         <p className="mb-2 text-xs text-muted-foreground">
           Zonas e avisos só valem nas câmeras com detecção. Ela continua com o painel fechado.
           {vaiSair !== undefined && ` No limite: ligar mais uma desliga ${nome(vaiSair)}.`}
