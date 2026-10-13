@@ -148,6 +148,12 @@ class _Cadencia:
         self.folga = folga * self.intervalo
         self.proximo = 0.0
 
+    def define_hz(self, hz: float) -> None:
+        """Troca o teto com o vídeo correndo (fps.Regente), mantendo a folga em quadros."""
+        quadros = self.folga / self.intervalo if self.intervalo > 0 else 0.0
+        self.intervalo = 1.0 / hz if hz > 0 else 0.0
+        self.folga = quadros * self.intervalo
+
     def pronto(self, agora: float) -> bool:
         if self.folga > 0:
             if agora < self.proximo - self.folga:
@@ -303,6 +309,9 @@ class Canal:
 
     def detectando(self) -> bool:
         return self.state.detectar and self.state.toggles.any_on()
+
+    def define_fps(self, hz: int) -> None:
+        self._emit_cad.define_hz(hz)
 
     def aplicar(self) -> None:
         """Abre o que falta e fecha o que ninguém usa. Chamado a cada mudança de estado."""

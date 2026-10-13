@@ -634,6 +634,7 @@ export function App() {
               onDetectar={setDetectar}
               onGrupo={setChannel}
               onTodos={(group, enabled) => send({ type: "toggle", group, enabled })}
+              fps={state.fps ? { ...state.fps, onModo: (modo) => send({ type: "fpsVivo", modo }) } : undefined}
               video={
                 state.h264Disponivel
                   ? { modo: modoVideo, emUso: economico, decodifica: decodifica && !semH264, onModo: trocaModoVideo }

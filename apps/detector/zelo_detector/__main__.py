@@ -13,6 +13,7 @@ from . import busca
 from .camera import Canal, ChannelState, emit
 from .config import arquivo_enderecos, load_config
 from .dianoite import Dia, Seletor, SobDemanda
+from .fps import Regente
 from .model import MODELS_DIR
 
 # Espelha MAX_DETECCOES do @zelo/protocol: orçamento da GPU = 4 câmeras × 5 det/s.
@@ -36,8 +37,23 @@ VIGIA_S = 45.0
 _VIGIA_CADA_S = 5.0
 
 
-def _vigia(canais: dict[int, Canal], limite: float = VIGIA_S, arma: bool = True) -> None:
+def _aplica_fps(canais: dict[int, Canal], hz: int) -> None:
+    for canal in canais.values():
+        canal.define_fps(hz)
+    emit({"type": "fps", "atual": hz})
+
+
+def _vigia(
+    canais: dict[int, Canal], limite: float = VIGIA_S, arma: bool = True, regente: Regente | None = None
+) -> None:
     while True:
+        if regente is not None:
+            # Teto automático do ao vivo: uma conta a cada 5 s, e só com alguém assistindo.
+            vendo = [c for c in canais.values() if c.state.assistindo]
+            lats = [c.state.boxes.infer_ms for c in canais.values() if c.detectando() and c.state.boxes.infer_ms > 0]
+            novo = regente.passo(time.time(), bool(vendo), sum(lats) / len(lats) if lats else 0.0)
+            if novo is not None:
+                _aplica_fps(canais, novo)
         if arma and not any(c.travado(time.time(), limite) for c in canais.values()):
             # tudo andando: rearma (cada chamada troca o prazo anterior)
             faulthandler.dump_traceback_later(limite, exit=True, file=sys.stderr)
@@ -48,7 +64,7 @@ def _vigia(canais: dict[int, Canal], limite: float = VIGIA_S, arma: bool = True)
         time.sleep(_VIGIA_CADA_S)
 
 
-def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
+def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None, regente: Regente | None = None) -> None:
     """Linhas JSON do stdin (do gateway): toggle, modo, detectar, assistir, avisos, zonas e buscar."""
     for line in sys.stdin:
         try:
@@ -106,6 +122,11 @@ def _read_commands(canais: dict[int, Canal], noite: SobDemanda | None) -> None:
             if canal and zona in ("invasao", "campainha"):
                 pts = msg.get("pontos") or []
                 canal.pede_teste(zona, [(float(p[0]), float(p[1])) for p in pts])
+        elif tipo == "fps" and regente is not None:
+            # Seletor do painel: "auto" ou um número de 11 a 15 (fps.Regente).
+            _aplica_fps(canais, regente.define(msg.get("modo")))
+        elif tipo == "rede" and regente is not None:
+            regente.rede(msg.get("descarte"))
         elif tipo == "buscar":
             # Botão do painel: procurar de novo a câmera que mudou de endereço (busca.py).
             busca.pede(msg.get("channel"), manual=True)
@@ -170,8 +191,9 @@ def main() -> int:
     # A thread roda sempre (é ela que manda o sinal de vida ao gateway); a variável só
     # desliga a saída forçada daqui de dentro.
     arma = os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0"
-    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma), daemon=True).start()
-    cmd = threading.Thread(target=_read_commands, args=(canais, noite), daemon=True)
+    regente = Regente(cfg.display_fps)
+    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente), daemon=True).start()
+    cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente), daemon=True)
     cmd.start()
     try:
         cmd.join()

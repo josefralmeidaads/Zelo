@@ -301,6 +301,22 @@ uv run zelo-detector    # roda o detector standalone
   ainda zera as câmeras por segundos são os apagões do caminho do Tailscale (já existiam: ver
   o registro do `monitor-rede.ps1` da Área de Trabalho, que também é quem anuncia as rotas do
   DVR neste notebook). Rollback: `backup/2026-10-12-antes-otimiza-5`.
+- **Branch `feat/autonomo` (12/10, noite; relatório `docs/relatorio-2026-10-12-autonomo.md`):**
+  **quadros por segundo do ao vivo normal** escolhidos no painel (Ajustes: Automático · 11–15;
+  `FpsVivo` no protocolo, `estado.fps` no gateway) e **automático** em `detector/fps.py`
+  (`Regente`, chamado da thread `_vigia` a cada 5 s, só com alguém assistindo em JPEG): baixa
+  até 12 com CPU > 85%, RAM livre < 350 MB, inferência > 120 ms ou quando o painel MAIS BEM
+  ligado descarta quadros (o gateway manda `rede` ao detector; um celular em 4G não baixa os
+  quadros do PC). A vigia do alarme também roda (30 s) quando alguma câmera avisa com o alarme
+  armado: o aviso não espera a central. Atraso do aviso dentro do Zelo: 22–41 ms (mediana);
+  o push já usa `Urgency: high`. **Falsos positivos:** as fotos de `.zelo-eventos/` são a melhor
+  fonte (montagem por câmera e conferência a olho): telhas na câmera 4 e prateleiras/banco de
+  carro na 3 eram de 10–11/10 e o estado atual (26s no Auto, `ZELO_IGNORAR_4`, regra do
+  parado) não os deixa passar. Os avisos de pessoa/veículo estão desligados em todas as
+  câmeras no painel (escolha do usuário). Pilhas de teste: `g4/pilha5.mjs` (5 câmeras, `VAR`,
+  `HORA`, `FPS_MODO`, `LAT=1` mede o atraso dos avisos) e `g4/pilha8.mjs` (8; zerar
+  `ZELO_RTSP_5` nela, senão herda a câmera da chácara do `.env`). Rollback:
+  `backup/2026-10-12-antes-autonomo`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

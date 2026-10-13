@@ -1,5 +1,28 @@
 # TODO
 
+## Branch feat/autonomo (12/10/2026, noite) — relatório em docs/relatorio-2026-10-12-autonomo.md
+
+- [x] **Seletor de quadros por segundo do ao vivo** (Ajustes: Automático · 11 a 15) e **modo
+  automático** (`detector/fps.py`): baixa de 15 até 12 quando nenhum painel recebe os quadros
+  ou a máquina está sem folga (CPU > 85%, RAM livre < 350 MB, inferência > 120 ms) e volta
+  1 a cada 10 s. Produção: 14,9–15,0 quadros/s, pior segundo 13, 0 de 295 abaixo de 11.
+- [x] **Aviso sem esperar a central de alarme:** a vigia mantém o estado lido (30 s) quando
+  alguma câmera avisa com o alarme armado. Dentro do Zelo o aviso sai em 22–41 ms (mediana).
+- [x] Bateria fixo × automático (5 câmeras, dia e noite, 5 redes, dois modos) e estresse com
+  8 câmeras: seções 3 e 4 do relatório. Em rede boa, iguais; em 4G o automático baixa e volta.
+- [x] **Falsos positivos nas fotos reais dos avisos:** câmera 4, 22 de 30 "pessoas" eram
+  telhas; câmera 3, 24 de 30 eram prateleiras (IR) e o banco de um carro. Todos de 10–11/10,
+  antes das caixas `ZELO_IGNORAR_4`, da regra do parado e do 26s no Automático; conferido nas
+  gravações que o estado atual não os deixa passar. Nenhuma regra mudou.
+- [ ] **Usuário: ligar de novo os avisos** (hoje nenhuma câmera avisa pessoa/veículo: 3 e 4
+  estão desligadas e 1, 2 e 5 nunca foram marcadas). Com um ou dois dias de avisos, conferir
+  as fotos novas em `.zelo-eventos/` (montagem por câmera) atrás de falso que ainda passe.
+- [ ] Prateleiras da câmera 3 em infravermelho (caixa fina no canto de baixo à esquerda,
+  `0,0.80,0.04,0.20`): não há gravação do horário para confirmar com o 26s (o DVR devolveu
+  erro 400 para 11/10 5h20). Se voltar a aparecer, é caso de "Não é pessoa" pela tela.
+- [ ] Latência da inferência, abertura a frio do ao vivo e acerto de detecção na câmera da
+  chácara (falta gravação com gente e carro): não medidos nesta rodada.
+
 ## Branch feat/otimiza-5-cameras (12/10/2026, fim da tarde) — relatório em docs/relatorio-2026-10-12-otimiza-5.md
 
 - [x] **Intelbras caindo sem parar: causa achada e corrigida.** Um painel numa aba oculta (no

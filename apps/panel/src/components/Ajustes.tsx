@@ -1,4 +1,4 @@
-import type { DetectGroup, GruposCanal, ModoModelo } from "@zelo/protocol";
+import type { DetectGroup, FpsVivo, GruposCanal, ModoModelo } from "@zelo/protocol";
 import { Switch } from "@/components/ui/switch";
 import type { ModoVideo } from "@/lib/video";
 
@@ -20,6 +20,8 @@ interface Props {
   onTodos: (g: DetectGroup, v: boolean) => void;
   // Vídeo ao vivo neste aparelho (ausente = o gateway não oferece o econômico).
   video?: { modo: ModoVideo; emUso: boolean; decodifica: boolean; onModo: (m: ModoVideo) => void };
+  // Quadros por segundo do ao vivo normal (vale para todos os aparelhos).
+  fps?: { modo: FpsVivo; atual: number; min: number; max: number; onModo: (m: FpsVivo) => void };
 }
 
 const VIDEOS: { valor: ModoVideo; texto: string }[] = [
@@ -56,6 +58,7 @@ export function Ajustes({
   onGrupo,
   onTodos,
   video,
+  fps,
 }: Props) {
   const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
   const escolhido = MODOS.find((m) => m.valor === modo);
@@ -91,6 +94,44 @@ export function Ajustes({
           <p className="mt-2 text-xs text-muted-foreground">
             {escolhido?.dica}
             {ativos && ` Em uso agora: ${ativos}.`}
+          </p>
+        </section>
+      )}
+
+      {fps && (
+        <section className="rounded-lg border p-3" aria-labelledby="aj-fps">
+          <h2 id="aj-fps" className="mb-2 font-semibold">
+            Quadros por segundo do ao vivo
+          </h2>
+          <div
+            className="grid gap-1 rounded-lg border p-0.5"
+            style={{ gridTemplateColumns: `1.6fr repeat(${fps.max - fps.min + 1}, 1fr)` }}
+            role="radiogroup"
+            aria-label="Quadros por segundo do ao vivo"
+          >
+            {(["auto", ...Array.from({ length: fps.max - fps.min + 1 }, (_, i) => fps.min + i)] as FpsVivo[]).map((v) => {
+              const ativo = fps.modo === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={!conectado}
+                  onClick={() => !ativo && fps.onModo(v)}
+                  className={`min-h-11 rounded-md px-1 md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {v === "auto" ? "Automático" : v}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Vale para o vídeo normal, em todos os aparelhos. Automático começa em {fps.max} e baixa até {fps.min}{" "}
+            quando a máquina fica sem folga ou a rede de quem assiste não dá conta; depois volta a subir. Em uso
+            agora: {fps.atual}. O econômico vem sempre no ritmo da câmera.
           </p>
         </section>
       )}

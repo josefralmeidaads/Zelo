@@ -160,6 +160,23 @@ export interface HelloMsg {
   nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
   h264?: boolean; // o ao vivo pode ir em H.264 (o stream de exibição é o substream do DVR)
   busca?: number[]; // câmeras que podem ser procuradas se mudarem de endereço (ZELO_BUSCA_<n>)
+  fps?: { modo: FpsVivo; atual: number; min: number; max: number }; // teto do ao vivo normal
+}
+
+/**
+ * Quadros por segundo do ao vivo normal (JPEG): fixo, ou "auto" — o detector decide pela folga
+ * da máquina (CPU, RAM, latência da inferência) e pela rede dos painéis (detector/fps.py).
+ * O ao vivo econômico não passa por isto: vem no ritmo da câmera.
+ */
+export type FpsVivo = "auto" | number;
+export const FPS_VIVO_MIN = 11;
+export const FPS_VIVO_MAX = 15;
+
+/** Escolha em vigor e o teto de agora (gateway → painéis; do detector vem só `atual`). */
+export interface FpsMsg {
+  type: "fps";
+  modo?: FpsVivo;
+  atual: number;
 }
 
 /**
@@ -413,7 +430,8 @@ export type ServerMsg =
   | ZonasMsg
   | ZonaEventoMsg
   | AlertaMsg
-  | BuscaMsg;
+  | BuscaMsg
+  | FpsMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -474,6 +492,12 @@ export interface BuscarCameraMsg {
   channel: number;
 }
 
+/** Seletor de quadros por segundo do ao vivo normal (vale para todos os painéis). */
+export interface FpsVivoMsg {
+  type: "fpsVivo";
+  modo: FpsVivo;
+}
+
 export type ClientMsg =
   | ToggleMsg
   | ModoMsg
@@ -489,7 +513,8 @@ export type ClientMsg =
   | ZonaSalvarMsg
   | ZonaLigarMsg
   | ZonaTestarMsg
-  | BuscarCameraMsg;
+  | BuscarCameraMsg
+  | FpsVivoMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

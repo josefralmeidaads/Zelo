@@ -29,6 +29,9 @@ import {
   type ModoModelo,
   type ServerMsg,
   type SnapshotMsg,
+  FPS_VIVO_MAX,
+  FPS_VIVO_MIN,
+  type FpsVivo,
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
@@ -122,6 +125,7 @@ interface EstadoSalvo {
   zonas: Record<number, ZonasCamera>; // zonas de invasão/campainha desenhadas por câmera
   zonasDesligadas: Record<number, TipoZona[]>; // desenhadas mas desligadas (não alertam)
   perfil: PerfilAvisos; // quantidade de avisos de pessoa/veículo
+  fps?: FpsVivo; // teto do ao vivo normal: "auto" ou 11..15 (ausente = "auto")
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
 }
 
@@ -248,6 +252,10 @@ function modoValido(m: unknown): m is ModoModelo {
   return m === "n" || ((m === "hibrido" || m === "s" || m === "auto") && Boolean(config.modelNoite));
 }
 
+function fpsValido(m: unknown): m is FpsVivo {
+  return m === "auto" || (Number.isInteger(m) && (m as number) >= FPS_VIVO_MIN && (m as number) <= FPS_VIVO_MAX);
+}
+
 function carregaEstado(): EstadoSalvo {
   const padrao: EstadoSalvo = {
     detectar: validaDetectar(Array.from({ length: config.channels }, (_, i) => i + 1)),
@@ -272,6 +280,7 @@ function carregaEstado(): EstadoSalvo {
       zonasDesligadas: validaDesligadas(s.zonasDesligadas, validaZonas(s.zonas)),
       perfil: validaPerfil(s.perfil),
       ignorar: validaIgnorar(s.ignorar),
+      fps: fpsValido(s.fps) ? s.fps : "auto",
     };
   } catch {
     return padrao;
@@ -279,6 +288,8 @@ function carregaEstado(): EstadoSalvo {
 }
 
 const estado = carregaEstado();
+// Teto do ao vivo normal em vigor agora (o detector avisa quando muda; ver detector/fps.py).
+let fpsAtual = FPS_VIVO_MAX;
 
 function salvaEstado(): void {
   try {
@@ -345,6 +356,7 @@ const hello = (): HelloMsg => ({
   nomes: config.nomes,
   h264: h264Disponivel,
   busca: config.busca,
+  fps: { modo: estado.fps ?? "auto", atual: fpsAtual, min: FPS_VIVO_MIN, max: FPS_VIVO_MAX },
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -426,7 +438,9 @@ const avisos = new Avisos(
 );
 // Vigia do alarme: o estado chega sozinho (sem "atualizar"). Lê a central a cada vigiaS com
 // algum painel visível; sem painel, a cada vigiaFundoS se há aparelho inscrito que quer o
-// aviso de armado/desarmado; sem um nem outro, não há timer.
+// aviso de armado/desarmado OU se alguma câmera avisa só com o alarme armado; sem nada disso,
+// não há timer. O segundo caso (12/10) é para o aviso sair na hora: sem a vigia, o primeiro
+// aviso depois de 60 s parado esperava a leitura da central (~250 ms; segundos se ela demora).
 const olhando = new Set<WebSocket>();
 const vigia = alarme
   ? new Vigia(
@@ -435,11 +449,14 @@ const vigia = alarme
       logHora,
     )
   : undefined;
+function avisaComAlarme(): boolean {
+  return Object.values(estado.avisos).some((g) => (g.pessoas || g.veiculos) && !g.sempre);
+}
 function ajustaVigia(): void {
   if (!vigia) return;
   const s = olhando.size
     ? config.alarme.vigiaS
-    : push.aparelhos && estado.perfil.alarme
+    : push.aparelhos && (estado.perfil.alarme || avisaComAlarme())
       ? config.alarme.vigiaFundoS
       : 0;
   if (s * 1000 === vigia.intervalo) return;
@@ -553,9 +570,42 @@ const ultimaChave = new Map<number, { bin: Buffer; em: number }>();
 
 // Quadro ao vivo: já chega do detector no formato binário do painel; só repassa, a quem
 // está vendo esta câmera, no formato que o painel pediu, e só se ele não está atrasado.
+// Rede dos painéis, para o teto automático do ao vivo (detector/fps.py): a fração dos quadros
+// JPEG que o painel MAIS BEM ligado não recebeu. Se alguém recebe tudo, gerar todos os quadros
+// vale a pena (um celular em 4G não baixa os quadros de quem está no computador); só quando
+// nenhum painel dá conta é que gerar menos economiza sem tirar nada de ninguém. Calculada na
+// passagem dos quadros, a cada REDE_CADA_MS: sem vídeo correndo não há conta nenhuma. Só avisa
+// o detector quando muda de verdade.
+const REDE_CADA_MS = 5_000;
+let redeEm = 0;
+const redeAnt = new WeakMap<WebSocket, { enviados: number; descartados: number }>();
+let redeDita = 0;
+function medeRede(agora: number): void {
+  if (agora - redeEm < REDE_CADA_MS) return;
+  redeEm = agora;
+  let melhor = Infinity;
+  for (const ws of clients.keys()) {
+    const f = fluxos.get(ws);
+    if (!f || f.h264) continue;
+    const ant = redeAnt.get(ws) ?? { enviados: 0, descartados: 0 };
+    const dEnv = f.enviados - ant.enviados;
+    const dDesc = f.descartados - ant.descartados;
+    redeAnt.set(ws, { enviados: f.enviados, descartados: f.descartados });
+    if (dEnv + dDesc < 20) continue; // painel que mal assistiu neste intervalo não opina
+    melhor = Math.min(melhor, dDesc / (dEnv + dDesc));
+  }
+  if (melhor === Infinity) return;
+  const descarte = Math.round(melhor * 20) / 20;
+  if (Math.abs(descarte - redeDita) >= 0.1 || (descarte === 0) !== (redeDita === 0)) {
+    redeDita = descarte;
+    detector.send({ type: "rede", descarte });
+  }
+}
+
 detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
   const video = cab.type === "video";
   const agora = performance.now();
+  if (!video) medeRede(agora);
   if (video && cab.key && CHAVE_GUARDADA) ultimaChave.set(cab.channel, { bin, em: agora });
   for (const [ws, vendo] of clients) {
     if (!vendo.has(cab.channel) || ws.readyState !== ws.OPEN) continue;
@@ -600,6 +650,13 @@ detector.on("message", (msg: ServerMsg) => {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
     return;
   }
+  if (msg.type === "fps") {
+    // o detector só diz o teto de agora; a escolha (auto ou fixo) é do estado salvo
+    fpsAtual = msg.atual;
+    broadcast({ type: "fps", modo: estado.fps ?? "auto", atual: fpsAtual });
+    logHora(`[fps] ao vivo normal: ${fpsAtual} quadros/s (${estado.fps ?? "auto"})`);
+    return;
+  }
   if (msg.type === "busca") {
     const onde = msg.endereco ? ` em ${msg.endereco}` : "";
     logHora(`[busca] câmera ${msg.channel}: ${msg.estado}${onde}${msg.manual ? " (pelo painel)" : ""}`);
@@ -621,6 +678,7 @@ detector.on("message", (msg: ServerMsg) => {
 // O detector sobe com o padrão; reaplica o estado salvo e o que está sendo visto.
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
+  detector.send({ type: "fps", modo: estado.fps ?? "auto" });
   detector.send({ type: "detectar", channels: estado.detectar });
   mandaAvisar();
   detector.send({ type: "ignorar", canais: estado.ignorar });
@@ -775,6 +833,7 @@ wss.on("connection", (ws, req) => {
         salvaEstado();
         mandaAvisar();
         broadcast(msgAvisos());
+        ajustaVigia(); // câmera que avisa com o alarme armado mantém o estado dele fresco
         break;
       case "avisosPerfil":
         estado.perfil = validaPerfil(msg.perfil);
@@ -824,6 +883,14 @@ wss.on("connection", (ws, req) => {
         logHora(`[painel] zona ${msg.zona} da câmera ${ch} -> ${msg.ligada ? "ligada" : "desligada"}`);
         break;
       }
+      case "fpsVivo":
+        if (fpsValido(msg.modo)) {
+          estado.fps = msg.modo;
+          salvaEstado();
+          detector.send({ type: "fps", modo: estado.fps });
+          logHora(`[painel] quadros por segundo do ao vivo -> ${estado.fps}`);
+        }
+        break;
       case "buscarCamera":
         if (config.busca.includes(msg.channel)) detector.send({ type: "buscar", channel: msg.channel });
         break;

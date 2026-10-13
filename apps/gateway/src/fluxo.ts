@@ -182,6 +182,11 @@ export class Fluxo {
     );
   }
 
+  /** Quadros mandados a este painel (com `descartados`, dá a fração que a rede não levou). */
+  get enviados(): number {
+    return this.#env;
+  }
+
   /** Ida e volta normal deste painel, em ms. */
   get base(): number {
     return Math.min(this.#minAtual, this.#minAnterior);
