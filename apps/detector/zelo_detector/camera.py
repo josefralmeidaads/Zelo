@@ -17,6 +17,7 @@ custa nada. As caixas são normalizadas [0..1] e valem para qualquer tamanho.
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 import select
 import socket
@@ -351,6 +352,15 @@ class Canal:
         # Resolução e compressão do vídeo normal: quem decide é o fps.Regente (painel ou
         # automático). "Menor" = ZELO_VIVO_LARGURA_<n>, ou 352 px se a câmera não tiver.
         self._larg_menor = cfg.vivo_largura.get(channel, LARGURA_MENOR)
+        # O ao vivo desta câmera não pode ser repassado ao econômico (13/10: Garagem e Recanto
+        # mandam HEVC, que o navegador não decodifica por esse caminho, e ficavam em "Abrindo…"
+        # no celular): quem pediu o econômico recebe o vídeo normal (JPEG) desta câmera.
+        self.sem_h264 = False
+        # Duas lentes empilhadas (Garagem): uma inferência por lente. Medido em 13/10 em 12 min
+        # da Garagem com o 26s: quadros com pessoa 400 -> 465 (+16%), pessoas 453 -> 597; a
+        # imagem inteira (640x720) entrava no modelo espremida em 341x384. Custa uma inferência a
+        # mais por vez só nesta câmera.
+        self._duas_lentes = channel in cfg.duas_lentes
         self._vivo_larg = 0
         self._jpeg_q = cfg.jpeg_quality
         # Falsos fixos a ignorar: os do .env (ZELO_IGNORAR_<canal>) mais os marcados pela tela.
@@ -536,13 +546,13 @@ class Canal:
                 decode_ms = (time.time() - t) * 1000
                 t = time.time()
                 if self._histerese is None:
-                    dets = self.model.infer(img)
+                    dets = self._infere(img)
                 else:
                     # Infere até FICA (PISO com Andando); fixos ignorados saem ANTES (nunca
                     # são "segurados").
                     todas = [
                         d
-                        for d in self.model.infer(img, FICA if self._andando is None else PISO)
+                        for d in self._infere(img, FICA if self._andando is None else PISO)
                         if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
                     ]
                     so_zona = forca and self._so_zona  # adiantada pela borda: não deixa rastro
@@ -611,14 +621,33 @@ class Canal:
                         self._det_cad.proximo = now + CONFIRMA_S
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
-        if sub == self.display_sub and st.assistindo and self._emit_cad.pronto(now):
+        quer_jpeg = st.assistindo or (st.h264 and self.sem_h264)
+        if sub == self.display_sub and quer_jpeg and self._emit_cad.pronto(now):
             if img is None:
                 t = time.time()
                 img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
             self._emite(img, now, codec, decode_ms, detectando)
-        elif sub == self.display_sub and st.h264 and not st.assistindo:
+        elif sub == self.display_sub and st.h264 and not quer_jpeg:
             self._ultimo_q = (frame, now)  # só a referência: nada é convertido aqui
+
+    def _infere(self, img: np.ndarray, conf: float | None = None) -> list[Detection]:
+        args = () if conf is None else (conf,)
+        if not self._duas_lentes:
+            return self.model.infer(img, *args)
+        h = img.shape[0] // 2
+        total = img.shape[0]
+        saida: list[Detection] = []
+        for k, parte in enumerate((img[:h], img[h:])):
+            for d in self.model.infer(parte, *args):
+                saida.append(dataclasses.replace(d, y=(d.y * h + k * h) / total, h=d.h * h / total))
+        return saida
+
+    def marca_h264(self, ok: bool) -> None:
+        """O stream do ao vivo abriu: diz ao gateway se esta câmera serve o econômico."""
+        if self.sem_h264 != (not ok):
+            self.sem_h264 = not ok
+            emit({"type": "semH264", "channel": self.channel, "sem": self.sem_h264})
 
     def on_pacote(
         self, dados: bytes, chave: bool, extradata: bytes | None, larg: int, alt: int
@@ -997,6 +1026,8 @@ class _Stream(threading.Thread):
                 codec = vstream.codec_context.name
                 ed = vstream.codec_context.extradata
                 repassa = self._repassa(vstream)
+                if self.sub == self.canal.display_sub:
+                    self.canal.marca_h264(vstream.codec_context.name == "h264")
                 # Gravação em mkv/mp4 guarda o H.264 em AVCC; o painel recebe como no RTSP
                 # (códigos de início, SPS/PPS junto do quadro-chave).
                 filtro = (
@@ -1058,6 +1089,8 @@ class _Stream(threading.Thread):
             # Do RTSP o H.264 já vem pronto para o navegador (códigos de início, SPS/PPS em
             # cada quadro-chave; conferido no MHDX em 11/10). Outro formato: só JPEG.
             repassa = self._repassa(vstream) and _anexo_b(ed)
+            if self.sub == self.canal.display_sub:
+                self.canal.marca_h264(repassa)
             for pacote in container.demux(vstream):
                 if self._parar.is_set():
                     break

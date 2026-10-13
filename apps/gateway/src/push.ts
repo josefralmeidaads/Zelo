@@ -225,6 +225,7 @@ export class Push {
   }
 
   async #envia1(i: Inscricao, corpo: Buffer): Promise<void> {
+    const t0 = performance.now();
     try {
       const url = new URL(i.endpoint);
       const aud = url.origin;
@@ -254,6 +255,10 @@ export class Push {
       } else if (r.status < 200 || r.status >= 300) {
         this.log(`[push] serviço respondeu ${r.status} ${r.texto.slice(0, 120)}`);
       }
+      // Só o que passa de meio segundo vai ao registro (13/10: o usuário viu a campainha tocar
+      // na hora no painel e o push chegar segundos depois; isto separa o nosso tempo do da Apple).
+      const ms = Math.round(performance.now() - t0);
+      if (ms > 500) this.log(`[push] ${url.host} levou ${ms} ms para aceitar o aviso`);
     } catch (e) {
       this.log(`[push] falhou: ${String(e).slice(0, 120)}`);
     }

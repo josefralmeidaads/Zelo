@@ -25,7 +25,7 @@ _TICK_S = 15.0
 # Aperto: qualquer um sustentado por _DESCE_S faz descer um degrau. 26s -> híbrido
 # com aperto comum; híbrido -> 26n só com aperto sério, porque o híbrido é o piso que
 # mantém a detecção no IR (o 26n perde carro e pessoa em IR, medido em 08–09/10).
-_APERTO = {"s": (120.0, 80.0, 600.0), "hibrido": (170.0, 92.0, 300.0)}  # lat ms, CPU %, RAM MB
+_APERTO = {"s": (120.0, 80.0, 450.0), "hibrido": (170.0, 92.0, 300.0)}  # lat ms, CPU %, RAM MB
 _RAM_CRITICA_MB = 300.0
 _DESCE_S = 30.0
 # Folga: todos juntos por _SOBE_S fazem subir um degrau.
@@ -35,7 +35,11 @@ _CPU_FOLGA = 60.0
 # Auto nunca saía do híbrido e de dia ficava no 26n, que vê a telha do canal 4 como pessoa
 # (0,75) e perde gente meio escondida. Subir para o 26s custa +59 MB (medido em 10/10) e a
 # descida é abaixo de 600: 850 deixa 250 MB de histerese.
-_RAM_FOLGA_MB = 850.0
+# 13/10: com 7 câmeras a máquina vive com 700–750 MB livres e o Auto ficava no 26n de dia; nas
+# gravações da Recanto das Flores o 26s viu pessoa em 243 quadros contra 150 do 26n (+62%,
+# conferido a olho: pessoas de verdade). Os 59 MB do 26s cabem: sobe com 700 e desce abaixo
+# de 450 (os mesmos 250 MB de histerese).
+_RAM_FOLGA_MB = 700.0
 _SOBE_S = 120.0
 _ESPERA_APOS_DESCER_S = 600.0
 _PESSOA_TRAVA_S = 30.0

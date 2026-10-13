@@ -223,6 +223,8 @@ export function useZeloSocket() {
               return { ...s, ignorado: { evento: msg.evento, ok: msg.ok } };
             case "teto":
               return { ...s, teto: { modo: msg.modo, ativas: msg.ativas, pausadas: msg.pausadas } };
+            case "semH264":
+              return s; // só do detector para o gateway
             case "redeLenta":
               return { ...s, redeLenta: true };
             case "busca":

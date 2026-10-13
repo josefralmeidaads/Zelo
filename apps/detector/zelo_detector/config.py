@@ -272,6 +272,12 @@ class Config:
         return self.fonte == "hibrido"
 
     @property
+    def duas_lentes(self) -> frozenset[int]:
+        """Câmeras de duas lentes empilhadas (a imagem é uma em cima da outra): cada metade
+        vira uma inferência (camera.Canal._infere). ZELO_DUAS_LENTES="6"."""
+        return _canais("ZELO_DUAS_LENTES")
+
+    @property
     def vivo_muitas(self) -> int:
         """Câmeras ao vivo no vídeo normal a partir das quais a resolução automática já é a
         menor (fps.Regente). ZELO_VIVO_MUITAS=0 desliga."""

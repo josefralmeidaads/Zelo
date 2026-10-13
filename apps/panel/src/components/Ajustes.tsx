@@ -201,7 +201,7 @@ export function Ajustes({
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             Econômico usa cerca de 10 vezes menos dados (bom para a rede móvel) e mostra o vídeo como a câmera
-            mandou. Automático: econômico no celular e em rede lenta, normal no computador.{" "}
+            mandou. Automático: normal no Wi-Fi e no cabo; passa ao econômico sozinho em rede lenta ou em dados móveis.{" "}
             {video.emUso
               ? "Em uso agora: econômico."
               : video.decodifica

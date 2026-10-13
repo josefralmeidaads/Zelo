@@ -505,6 +505,7 @@ export type ServerMsg =
   | FpsMsg
   | RedeLentaMsg
   | TetoMsg
+  | SemH264Msg
   | IgnoradoMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
@@ -564,6 +565,14 @@ export interface AlarmePedidoMsg {
 export interface BuscarCameraMsg {
   type: "buscarCamera";
   channel: number;
+}
+
+/** Detector → gateway: o ao vivo desta câmera não serve o econômico (HEVC); quem pediu o
+ * econômico recebe o JPEG dela. */
+export interface SemH264Msg {
+  type: "semH264";
+  channel: number;
+  sem: boolean;
 }
 
 /** Gateway → painéis: teto de detecção em vigor. */

@@ -214,6 +214,28 @@ def test_caixa_ignorada_com_tipo_vale_so_para_o_grupo_e_tolera_o_tamanho():
     assert c._ignorar[-1] == (0.1, 0.1, 0.2, 0.2) and c._ignorar_tip == ((grande, "veiculos"),)
 
 
+
+def test_duas_lentes_infere_cada_metade_e_devolve_na_imagem_inteira():
+    os.environ["ZELO_DUAS_LENTES"] = "6"
+    try:
+        from zelo_detector.model import Detection
+
+        vistos = []
+
+        class _Modelo:
+            def infer(self, img, *a):
+                vistos.append(img.shape[:2])
+                return [Detection("PESSOA", 0.9, 0.1, 0.5, 0.2, 0.4)]
+
+        c = Canal(load_config(), 6, _Modelo(), ChannelState())  # type: ignore[arg-type]
+        dets = c._infere(np.zeros((720, 640, 3), np.uint8))
+        assert vistos == [(360, 640), (360, 640)]  # uma inferência por lente
+        assert [(round(d.y, 3), round(d.h, 3)) for d in dets] == [(0.25, 0.2), (0.75, 0.2)]
+        assert not Canal(load_config(), 5, _Modelo(), ChannelState())._duas_lentes  # type: ignore[arg-type]
+    finally:
+        del os.environ["ZELO_DUAS_LENTES"]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_") and callable(f):

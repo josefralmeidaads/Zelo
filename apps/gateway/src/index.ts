@@ -319,6 +319,7 @@ let fpsAtual = FPS_VIVO_MAX;
 let videoAgora = { menor: false, economia: false };
 // Teto de detecção em vigor (o detector avisa; ver detector/teto.py).
 let tetoAgora: TetoEstado = { modo: "auto", ativas: 6, pausadas: [] };
+const semH264 = new Set<number>(); // câmeras sem ao vivo econômico (HEVC): ver detector/camera.py
 const tetoValido = (v: unknown): v is TetoModo => v === 4 || v === 6 || v === "auto";
 const msgVideo = (): FpsMsg => ({
   type: "fps",
@@ -672,7 +673,9 @@ detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
   for (const [ws, vendo] of clients) {
     if (!vendo.has(cab.channel) || ws.readyState !== ws.OPEN) continue;
     const f = fluxos.get(ws);
-    if (!f || f.h264 !== video) continue;
+    if (!f) continue;
+    // painel normal: só JPEG; econômico: só H.264, salvo câmera que não tem H.264
+    if (video ? !f.h264 : f.h264 && !semH264.has(cab.channel)) continue;
     const filaCheia = ws.bufferedAmount > MAX_BUFFERED;
     if (f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora)) ws.send(bin);
   }
@@ -710,6 +713,12 @@ detector.on("message", (msg: ServerMsg) => {
   }
   if (msg.type === "visita") {
     void avisos.recebe(msg); // não vai aos painéis: vira notificação (ou nada)
+    return;
+  }
+  if (msg.type === "semH264") {
+    // câmera cujo ao vivo não é H.264 (HEVC): os painéis econômicos recebem o JPEG dela
+    if (msg.sem) semH264.add(Number(msg.channel));
+    else semH264.delete(Number(msg.channel));
     return;
   }
   if (msg.type === "teto") {

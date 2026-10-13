@@ -44,7 +44,7 @@ async function uma(porta, n) {
   const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`);
   ws.binaryType = "arraybuffer";
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
-  const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [] };
+  const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [], inf: [] };
   const ultimo = {};
   let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois, trocou = 0;
   const canais = Array.from({ length: n }, (_, i) => i + 1);
@@ -84,6 +84,8 @@ async function uma(porta, n) {
     m.tipos[h.type] = (m.tipos[h.type] ?? 0) + 1;
     if (h.key) m.chaves++;
     m.atrasos.push(agora - h.ts);
+    // custo da detecção visto pelo painel: ms da inferência de cada quadro de câmera que detecta
+    if (h.stats?.inferMs > 0 && h.stats?.detectFps > 0) m.inf.push(h.stats.inferMs);
     if (ultimo[ch] && agora - ultimo[ch] > 1000) {
       m.buracos++;
       m.piorBuraco = Math.max(m.piorBuraco, agora - ultimo[ch]);
@@ -138,6 +140,8 @@ async function uma(porta, n) {
     segundos_medidos: porSegundo.reduce((n, v) => n + v.length, 0),
     q_s_por_camera: Object.fromEntries(canais.map((c, i) => [c, +fps[i].toFixed(1)])),
     atraso_ms_mediana: pct(m.atrasos, 0.5),
+    inferencia_ms_mediana: pct(m.inf, 0.5),
+    inferencia_ms_p95: pct(m.inf, 0.95),
     atraso_ms_p95: pct(m.atrasos, 0.95),
     buracos_1s: m.buracos,
     pior_buraco_ms: m.piorBuraco,

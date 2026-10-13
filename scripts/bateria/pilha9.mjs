@@ -8,6 +8,9 @@
 // serviço de push falso, que anota o atraso de cada aviso (linhas LAT). Central de alarme de
 // mentira. Tudo isso só aqui: ZELO_AVISOS_SEMPRE nunca vai para a produção.
 // Uso: HORA=dia|noite [FPS_MODO=auto|11..15] [RES_MODO=auto|inteira|menor] [CAMS=9] node scripts/bateria/pilha9.mjs
+// CENARIO=real7: as 7 câmeras de hoje com gravações de 13/10 manhã (1–3 do DVR, a 5 da
+// chácara, 6 Garagem e 7 Recanto, estas duas em HEVC de um stream só). DET="1,2,3,5,6,7"
+// escolhe quem detecta (na ordem) e TETO=4|6|auto o teto de detecção.
 // Derrubar: powershell -File scripts/bateria/mata9.ps1     Passo a passo: docs/specs/nove-cameras.md
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +21,9 @@ const AQUI = import.meta.dirname;
 const RAIZ = join(AQUI, "..", "..").replaceAll("\\", "/");
 const G = `${RAIZ}/apps/detector/gravacoes`;
 const HORA = process.env.HORA === "noite" ? "noite" : "dia";
-const CAMS = Math.min(9, Math.max(5, Number(process.env.CAMS ?? 9)));
+const REAL7 = process.env.CENARIO === "real7";
+const CAMS = REAL7 ? 7 : Math.min(9, Math.max(5, Number(process.env.CAMS ?? 9)));
+const DET = (process.env.DET ?? "1,2,3,5").split(",").map(Number).filter(Boolean);
 const DVR = {
   dia: ["dvr-dia-canal1", "dvr-dia-canal2", "dvr-loja-canal3", "dvr-dia4-canal4"],
   noite: ["dvr-noite-canal1", "dvr-noite-canal2", "dvr-c4noite2-canal4", "dvr-c4noite-canal4"],
@@ -40,7 +45,7 @@ const env = {
   ZELO_PORT: "4801",
   ZELO_DADOS: mkdtempSync(join(tmpdir(), "zelo-9c-")),
   DVR_CHANNELS: "4",
-  ZELO_MAX_DETECCOES: "4",
+  ZELO_MAX_DETECCOES: "6",
   ALARME_MAC: "001122334455",
   ALARME_SENHA: "1234",
   ZELO_ALARME_NUVEM: "127.0.0.1:9915",
@@ -49,14 +54,18 @@ const env = {
 };
 // nada da produção vaza para cá: as câmeras de endereço próprio são só as de mentira
 for (let n = 1; n <= 9; n++) for (const v of ["RTSP", "CAMERA", "BUSCA", "VIVO_LARGURA", "ARQUIVO"]) env[`ZELO_${v}_${n}`] = "";
-for (let i = 1; i <= 4; i++) env[`ZELO_ARQUIVO_${i}`] = `${G}/${DVR[i - 1]}.dav|${G}/sub2-${DVR[i - 1]}.mkv`;
+const DVR_REAL = ["dvr-m1310-canal1", "dvr-m1310-canal2", "dvr-m1310-canal3", "dvr-dia4-canal4"];
+for (let i = 1; i <= 4; i++) {
+  const a = REAL7 ? DVR_REAL[i - 1] : DVR[i - 1];
+  env[`ZELO_ARQUIVO_${i}`] = `${G}/${a}.dav|${G}/sub2-${a}.mkv`;
+}
 const servidas = [];
 const url = (porta) => `rtsp://teste:senha123@127.0.0.1:${porta}/v`;
 for (let n = 5; n <= Math.min(7, CAMS); n++) {
   const porta = 8600 + n * 10;
-  servidas.push(`${porta}=${G}/${CHACARA}`);
+  servidas.push(`${porta}=${G}/${REAL7 ? `cam${n}-1310-manha.mkv` : CHACARA}`);
   env[`ZELO_RTSP_${n}`] = `${url(porta)}|${url(porta)}`; // duas URLs iguais = uma conexão só
-  env[`ZELO_CAMERA_${n}`] = `|${["Chácara (teste)", "Garagem (teste)", "Entrada (teste)"][n - 5]}`;
+  env[`ZELO_CAMERA_${n}`] = `|${["Chácara (teste)", "Garagem (teste)", REAL7 ? "Recanto (teste)" : "Entrada (teste)"][n - 5]}`;
   env[`ZELO_VIVO_LARGURA_${n}`] = "352";
 }
 for (let n = 8; n <= CAMS; n++) {
@@ -86,9 +95,10 @@ const diz = (m) => ws.send(JSON.stringify(m));
 diz({ type: "modo", modo: process.env.MODO ?? "auto" });
 if (process.env.RES_MODO) diz({ type: "fpsVivo", res: process.env.RES_MODO });
 if (process.env.FPS_MODO) diz({ type: "fpsVivo", modo: process.env.FPS_MODO === "auto" ? "auto" : Number(process.env.FPS_MODO) });
-diz({ type: "detectar", channel: 4, enabled: false });
+if (process.env.TETO) diz({ type: "tetoDeteccao", modo: process.env.TETO === "auto" ? "auto" : Number(process.env.TETO) });
+for (const ch of [1, 2, 3, 4, 5, 6, 7, 8, 9]) if (!DET.includes(ch)) diz({ type: "detectar", channel: ch, enabled: false });
 await dorme(300);
-diz({ type: "detectar", channel: 5, enabled: true });
+for (const ch of DET) diz({ type: "detectar", channel: ch, enabled: true });
 diz({ type: "toggle", group: "animais", channel: 5, enabled: true });
 diz({ type: "avisoAparelho", acao: "inscrever", inscricao });
 const ZONAS = {
@@ -96,7 +106,7 @@ const ZONAS = {
   campainha: [[0.5, 0.5], [1.0, 0.5], [1.0, 1.0], [0.5, 1.0]],
 };
 const cameras = {};
-for (const ch of [1, 2, 3, 5]) {
+for (const ch of DET) {
   cameras[ch] = { pessoas: true, veiculos: true, sempre: true, ...(ch === 5 ? { animais: true } : {}) };
   for (const [zona, pontos] of Object.entries(ZONAS)) diz({ type: "zonaSalvar", channel: ch, zona, pontos });
 }

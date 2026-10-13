@@ -21,7 +21,7 @@ import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
 import { destravaSom, religaSom } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
-import { ehCelular, h264Falhou, lerModoVideo, marcaH264Falhou, type ModoVideo, salvarModoVideo, suportaH264 } from "@/lib/video";
+import { emDadosMoveis, h264Falhou, lerModoVideo, marcaH264Falhou, type ModoVideo, salvarModoVideo, suportaH264 } from "@/lib/video";
 
 /**
  * Seções do painel. No celular ficam numa barra embaixo, ao alcance do polegar; no PC, no
@@ -121,7 +121,7 @@ export function App() {
     state.h264Disponivel &&
     decodifica &&
     !semH264 &&
-    (modoVideo === "economico" || (modoVideo === "auto" && (ehCelular || state.redeLenta)));
+    (modoVideo === "economico" || (modoVideo === "auto" && (emDadosMoveis() || state.redeLenta)));
   const trocaModoVideo = (m: ModoVideo) => {
     salvarModoVideo(m);
     setModoVideo(m);

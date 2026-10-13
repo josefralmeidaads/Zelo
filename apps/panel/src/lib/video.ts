@@ -63,6 +63,14 @@ export function marcaH264Falhou(): void {
 }
 
 /** Celular ou tablet: tela de toque sem mouse (é onde a rede costuma ser a móvel). */
+/** Aparelho diz que está em dados móveis (Android/Chrome informa; o iPhone não informa, e
+ * aí vale o aviso de rede lenta do gateway). Em Wi-Fi ou cabo o "Automático" fica no normal
+ * (pedido do usuário em 13/10: no Wi-Fi bom o celular entrava no econômico). */
+export function emDadosMoveis(): boolean {
+  const c = (navigator as Navigator & { connection?: { type?: string } }).connection;
+  return c?.type === "cellular";
+}
+
 export const ehCelular =
   typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 
