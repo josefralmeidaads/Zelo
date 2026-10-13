@@ -119,6 +119,41 @@ def test_sonda_desligada_volta_ao_jeito_antigo():
         del os.environ["ZELO_CAMINHO_SONDA"]
 
 
+
+def test_camera_lenta_para_abrir_ganha_mais_prazo_e_volta_ao_normal_quando_transmite():
+    os.environ["ZELO_CAMINHO_SONDA"] = "0"  # aqui só interessa o prazo de abrir
+    try:
+        cfg = load_config()
+        canal = Canal(cfg, 5, None, ChannelState())  # type: ignore[arg-type]
+        canal.phase = lambda *a, **k: None  # type: ignore[method-assign]
+        st = camera._Stream(canal, 1)
+        st._abrir_s = 0.2  # prazo curto só para o teste não demorar
+        prazos: list[float] = []
+
+        def ler() -> None:
+            prazos.append(st._prazos()[0])
+            if len(prazos) <= 2:
+                time.sleep(st._abrir_s)  # "estoura" o prazo de abrir, sem transmitir
+                raise TimeoutError("abrir demorou")
+            if len(prazos) == 3:
+                st._transmitiu = True  # agora abriu e transmitiu, depois caiu
+                raise TimeoutError("caiu")
+            st._parar.wait(5)
+
+        st._ler = ler  # type: ignore[method-assign]
+        st.start()
+        t0 = time.time()
+        while len(prazos) < 4 and time.time() - t0 < 15:
+            time.sleep(0.02)
+        st.stop()
+        st.join(3)
+        assert prazos[:3] == [0.2, 0.4, 0.8], prazos  # dobra a cada estouro
+        assert prazos[3] == camera._PRAZOS_VIVO[0]  # transmitiu: volta aos 8 s
+        assert camera._ABRIR_MAX_S < 45  # nunca passa da vigia de stream travado
+    finally:
+        del os.environ["ZELO_CAMINHO_SONDA"]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):

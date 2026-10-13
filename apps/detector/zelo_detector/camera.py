@@ -60,6 +60,11 @@ _RTSP_OPTS = {"rtsp_transport": "tcp", "stimeout": "5000000", "max_delay": "5000
 # volta sempre em ~9 s.
 _PRAZOS_VIVO = (8.0, 3.0)
 _PRAZOS_DETECCAO = (8.0, 4.0)
+# Câmera lenta para abrir (13/10: a da chácara, nos minutos ruins dela, levou 13,6 s para
+# abrir e ficou parada porque toda tentativa estourava os 8 s): quem estoura o prazo de
+# abrir sem chegar a transmitir ganha o dobro na próxima, até _ABRIR_MAX_S; transmitiu,
+# volta aos 8 s. Menor que os 45 s da vigia (__main__._vigia), que acharia o stream travado.
+_ABRIR_MAX_S = 30.0
 # Religar depois de uma queda: quase na hora se o stream vinha estável; ver _Stream.run.
 _GOP_MAX = 64  # pacotes guardados do grupo de quadros atual (o DVR manda 30 por grupo)
 _ESPERA_MIN_S = 0.3
@@ -830,6 +835,7 @@ class _Stream(threading.Thread):
         self._parar = threading.Event()
         self._transmitiu = False  # a tentativa atual chegou a receber quadros
         self._falhas = 0  # tentativas seguidas sem vídeo (ver busca.py)
+        self._abrir_s = _PRAZOS_VIVO[0]  # prazo para abrir; cresce com câmera lenta
         # Último sinal de vida desta thread (pacote lido, tentativa, erro, espera). Stream
         # aberto que fica muito tempo sem sinal está travado: ver __main__._vigia.
         self.sinal = time.time()
@@ -864,6 +870,11 @@ class _Stream(threading.Thread):
                 # ter mudado de endereço: procura em segundo plano. Quem não tem busca, ou
                 # buscou há pouco, não faz nada aqui.
                 self._falhas = 0 if self._transmitiu else self._falhas + 1
+                if self._transmitiu:
+                    self._abrir_s = _PRAZOS_VIVO[0]
+                elif time.time() - inicio >= self._abrir_s - 0.5:
+                    # estourou o prazo de abrir: a câmera está lenta, espera mais da próxima
+                    self._abrir_s = min(self._abrir_s * 2, _ABRIR_MAX_S)
                 if self._falhas >= busca.FALHAS_PARA_BUSCAR:
                     busca.pede(self.canal.channel)
                 if self._transmitiu and time.time() - inicio >= _ESTAVEL_S:
@@ -943,7 +954,8 @@ class _Stream(threading.Thread):
     def _prazos(self) -> tuple[float, float]:
         cfg = self.canal.cfg
         so_vivo = self.sub == self.canal.display_sub and self.sub != self.canal.detect_sub
-        return _PRAZOS_VIVO if so_vivo else _PRAZOS_DETECCAO
+        ler = (_PRAZOS_VIVO if so_vivo else _PRAZOS_DETECCAO)[1]
+        return (self._abrir_s, ler)
 
     def _repassar(self, dados: bytes, chave: bool, vstream: av.VideoStream) -> None:
         """Pacote H.264 do ao vivo: guarda o grupo de quadros atual e, havendo painel
