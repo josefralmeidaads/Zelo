@@ -6,6 +6,8 @@
   agendadas): perdia CPU para os outros programas. Agora prioridade 4 (normal), conferido nos processos.
 - [x] Garagem: objeto de 14×13 px no balcão saía PESSOA 0,41 em 78% dos quadros → marcado "não é
   pessoa" ali. Regra geral de forma (caixa minúscula e quadrada não é pessoa) em avaliação.
+- [x] Garagem: PESSOA falsa em cima das motos estacionadas no fundo (26n, 0,33; aparece quando o
+  Auto desce para o 26n por falta de RAM) → marcada "não é pessoa" só naquele ponto.
 - [x] Canal 3: "CARRO" falso na prateleira da esquerda (0,41) e na borda de baixo (0,33) → marcados
   "não é veículo"; o carro real na porta continua detectado.
 - [x] Canal 3 e Chácara sem detecção (estavam fora da lista) → religados. Lista atual: 1, 2, 3, 4,
