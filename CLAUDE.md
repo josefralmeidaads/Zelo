@@ -315,7 +315,17 @@ uv run zelo-detector    # roda o detector standalone
   parado) não os deixa passar. Os avisos de pessoa/veículo estão desligados em todas as
   câmeras no painel (escolha do usuário). Pilhas de teste: `g4/pilha5.mjs` (5 câmeras, `VAR`,
   `HORA`, `FPS_MODO`, `LAT=1` mede o atraso dos avisos) e `g4/pilha8.mjs` (8; zerar
-  `ZELO_RTSP_5` nela, senão herda a câmera da chácara do `.env`). Rollback:
+  `ZELO_RTSP_5` nela, senão herda a câmera da chácara do `.env`). **Depois (22h–23h):** o
+  `Regente` virou uma **escada** (resolução menor → 13 → 12 quadros/s → JPEG qualidade 55) com
+  dois seletores no painel (quadros e resolução; `VideoNormal`/`ResVivo` no protocolo;
+  `Canal.define_video`); **"Não é veículo/pessoa" no cartão do aviso** (`ignorarEvento`; caixa
+  ignorada com 5º número = grupo, regra `camera._no_lugar`; caixas dos avisos em
+  `.zelo-eventos/caixas.json`); **caminhão/carreta** são `sub` da caixa (por dentro CARRO;
+  carreta = heurística de forma, sem validação) e **cachorro** é o grupo `animais` (COCO 16),
+  desligado por padrão e só nas câmeras de `config.animais` (as fora do DVR). Rejeitado:
+  `skip_loop_filter` no decode (perde caixas à noite). `ZELO_FAROL=1` já estava em uso. As
+  quedas de 5–8 s são o caminho direto do Tailscale até o escritório morrendo (o da chácara,
+  por IPv6, é estável): pedir IPv6 no roteador do escritório. Rollback:
   `backup/2026-10-12-antes-autonomo`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.

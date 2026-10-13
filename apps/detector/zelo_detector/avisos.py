@@ -596,7 +596,9 @@ class AvisosCamera:
         self._abertos[visita] = (g, agora, novas)
         contagem: dict[str, int] = {}
         for t in novas:
-            contagem[t.caixa["cls"]] = contagem.get(t.caixa["cls"], 0) + 1
+            # caminhão e carreta são CARRO por dentro; no texto do aviso vale o tipo
+            nome = t.caixa.get("sub") or t.caixa["cls"]
+            contagem[nome] = contagem.get(nome, 0) + 1
         foto = self._foto(g, img, [t.caixa for t in novas])
         self._fotos[visita] = (sum(t.caixa["w"] * t.caixa["h"] for t in novas), agora, 0)
         # As caixas vão junto só para o log do gateway: aviso falso num ponto fixo (telhado,

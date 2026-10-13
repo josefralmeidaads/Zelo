@@ -31,6 +31,7 @@ from av.bitstream import BitStreamFilterContext
 from av.codec.hwaccel import HWAccel
 
 from . import busca
+from .fps import LARGURA_MENOR, QUALIDADE_ECON
 from .avisos import _LETRA, AvisosCamera, foto_teste
 from .config import Caixa, Config
 from .dianoite import Seletor
@@ -41,7 +42,7 @@ from .movimento import Portao, mini_luma
 from .zoom import Zoom
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
-CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos"}
+CLASS_GROUP = {"PESSOA": "pessoas", "CARRO": "veiculos", "MOTO": "veiculos", "CACHORRO": "animais"}
 
 _RTSP_OPTS = {"rtsp_transport": "tcp", "stimeout": "5000000", "max_delay": "500000"}
 # Prazos do PyAV (abrir, ler), medidos nas trocas de caminho do Tailscale (direto -> relay),
@@ -171,9 +172,10 @@ class _Cadencia:
 class Toggles:
     pessoas: bool = True
     veiculos: bool = True
+    animais: bool = False  # cachorro: só nas câmeras em que o painel ligar
 
     def any_on(self) -> bool:
-        return self.pessoas or self.veiculos
+        return self.pessoas or self.veiculos or self.animais
 
 
 @dataclass
@@ -263,6 +265,7 @@ def _filtra(
             "y": round(d.y, 4),
             "w": round(d.w, 4),
             "h": round(d.h, 4),
+            **({"sub": d.sub} if getattr(d, "sub", "") else {}),
         }
         for d in dets
         if getattr(toggles, CLASS_GROUP[d.cls])
@@ -283,7 +286,10 @@ class Canal:
         # Fechar o ao vivo espera cfg.vivo_espera_s (ver config): até quando o stream fica.
         self._fecha_vivo: float | None = None
         self._timer: threading.Timer | None = None
-        self._vivo_larg = cfg.vivo_largura.get(channel, 0)
+        # Resolução e compressão do vídeo normal: quem decide é o fps.Regente (painel ou
+        # automático). "Menor" = ZELO_VIVO_LARGURA_<n>, ou 352 px se a câmera não tiver.
+        self._larg_menor = cfg.vivo_largura.get(channel, LARGURA_MENOR)
+        self._vivo_larg = 0
         self._jpeg_q = cfg.jpeg_quality
         # Falsos fixos a ignorar: os do .env (ZELO_IGNORAR_<canal>) mais os marcados pela tela.
         self._ignorar_env = cfg.ignorar.get(channel, ())
@@ -337,12 +343,11 @@ class Canal:
     def detectando(self) -> bool:
         return self.state.detectar and self.state.toggles.any_on()
 
-    def define_fps(self, hz: int) -> None:
+    def define_video(self, hz: int, menor: bool, economia: bool) -> None:
+        """Vídeo normal: teto de quadros, resolução menor e JPEG mais comprimido (fps.Regente)."""
         self._emit_cad.define_hz(hz)
-
-    def define_qualidade(self, q: int) -> None:
-        """Qualidade do JPEG do ao vivo normal (fps.Regente baixa em rede que não dá conta)."""
-        self._jpeg_q = q
+        self._vivo_larg = self._larg_menor if menor else 0
+        self._jpeg_q = min(self.cfg.jpeg_quality, QUALIDADE_ECON) if economia else self.cfg.jpeg_quality
 
     def aplicar(self) -> None:
         """Abre o que falta e fecha o que ninguém usa. Chamado a cada mudança de estado."""

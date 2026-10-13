@@ -33,6 +33,8 @@ import {
   FPS_VIVO_MIN,
   type FpsVivo,
   type IgnoradoMsg,
+  type FpsMsg,
+  type ResVivo,
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
@@ -127,6 +129,7 @@ interface EstadoSalvo {
   zonasDesligadas: Record<number, TipoZona[]>; // desenhadas mas desligadas (não alertam)
   perfil: PerfilAvisos; // quantidade de avisos de pessoa/veículo
   fps?: FpsVivo; // teto do ao vivo normal: "auto" ou 11..15 (ausente = "auto")
+  res?: ResVivo; // resolução do vídeo normal (ausente = "auto")
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
 }
 
@@ -135,7 +138,11 @@ function validaGrupos(g: unknown): Record<number, GruposCanal> {
   const src = (g && typeof g === "object" ? g : {}) as Record<string, Partial<GruposCanal>>;
   for (let ch = 1; ch <= config.channels; ch++) {
     const v = src[ch] ?? {};
-    out[ch] = { pessoas: v.pessoas !== false, veiculos: v.veiculos !== false };
+    out[ch] = {
+      pessoas: v.pessoas !== false,
+      veiculos: v.veiculos !== false,
+      animais: v.animais === true && config.animais.includes(ch),
+    };
   }
   return out;
 }
@@ -262,6 +269,10 @@ function fpsValido(m: unknown): m is FpsVivo {
   return m === "auto" || (Number.isInteger(m) && (m as number) >= FPS_VIVO_MIN && (m as number) <= FPS_VIVO_MAX);
 }
 
+function resValida(r: unknown): r is ResVivo {
+  return r === "auto" || r === "inteira" || r === "menor";
+}
+
 function carregaEstado(): EstadoSalvo {
   const padrao: EstadoSalvo = {
     detectar: validaDetectar(Array.from({ length: config.channels }, (_, i) => i + 1)),
@@ -287,6 +298,7 @@ function carregaEstado(): EstadoSalvo {
       perfil: validaPerfil(s.perfil),
       ignorar: validaIgnorar(s.ignorar),
       fps: fpsValido(s.fps) ? s.fps : "auto",
+      res: resValida(s.res) ? s.res : "auto",
     };
   } catch {
     return padrao;
@@ -296,6 +308,14 @@ function carregaEstado(): EstadoSalvo {
 const estado = carregaEstado();
 // Teto do ao vivo normal em vigor agora (o detector avisa quando muda; ver detector/fps.py).
 let fpsAtual = FPS_VIVO_MAX;
+let videoAgora = { menor: false, economia: false };
+const msgVideo = (): FpsMsg => ({
+  type: "fps",
+  modo: estado.fps ?? "auto",
+  res: estado.res ?? "auto",
+  atual: fpsAtual,
+  ...videoAgora,
+});
 
 function salvaEstado(): void {
   try {
@@ -362,7 +382,15 @@ const hello = (): HelloMsg => ({
   nomes: config.nomes,
   h264: h264Disponivel,
   busca: config.busca,
-  fps: { modo: estado.fps ?? "auto", atual: fpsAtual, min: FPS_VIVO_MIN, max: FPS_VIVO_MAX },
+  animais: config.animais,
+  fps: {
+    modo: estado.fps ?? "auto",
+    atual: fpsAtual,
+    min: FPS_VIVO_MIN,
+    max: FPS_VIVO_MAX,
+    res: estado.res ?? "auto",
+    ...videoAgora,
+  },
 });
 
 // "Último frame vence" também na saída: cliente que não está lendo (janela
@@ -659,8 +687,11 @@ detector.on("message", (msg: ServerMsg) => {
   if (msg.type === "fps") {
     // o detector só diz o teto de agora; a escolha (auto ou fixo) é do estado salvo
     fpsAtual = msg.atual;
-    broadcast({ type: "fps", modo: estado.fps ?? "auto", atual: fpsAtual });
-    logHora(`[fps] ao vivo normal: ${fpsAtual} quadros/s (${estado.fps ?? "auto"})`);
+    videoAgora = { menor: msg.menor === true, economia: msg.economia === true };
+    broadcast(msgVideo());
+    logHora(
+      `[fps] vídeo normal: ${fpsAtual} quadros/s (${estado.fps ?? "auto"}), resolução ${videoAgora.menor ? "menor" : "inteira"} (${estado.res ?? "auto"})${videoAgora.economia ? ", JPEG mais comprimido" : ""}`,
+    );
     return;
   }
   if (msg.type === "busca") {
@@ -684,7 +715,7 @@ detector.on("message", (msg: ServerMsg) => {
 // O detector sobe com o padrão; reaplica o estado salvo e o que está sendo visto.
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
-  detector.send({ type: "fps", modo: estado.fps ?? "auto" });
+  detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
   detector.send({ type: "detectar", channels: estado.detectar });
   mandaAvisar();
   detector.send({ type: "ignorar", canais: estado.ignorar });
@@ -692,6 +723,7 @@ detector.on("spawn", () => {
   for (const [ch, g] of Object.entries(estado.grupos)) {
     detector.send({ type: "toggle", group: "pessoas", enabled: g.pessoas, channel: Number(ch) });
     detector.send({ type: "toggle", group: "veiculos", enabled: g.veiculos, channel: Number(ch) });
+    detector.send({ type: "toggle", group: "animais", enabled: g.animais === true, channel: Number(ch) });
   }
   atualizaAssistir(true);
 });
@@ -781,7 +813,9 @@ wss.on("connection", (ws, req) => {
     }
     switch (msg.type) {
       case "toggle": {
-        if (msg.group !== "pessoas" && msg.group !== "veiculos") break;
+        if (msg.group !== "pessoas" && msg.group !== "veiculos" && msg.group !== "animais") break;
+        // cachorro: só por câmera, e só nas que têm a opção
+        if (msg.group === "animais" && !(msg.channel && config.animais.includes(msg.channel))) break;
         const alvo = msg.channel ? [msg.channel] : Object.keys(estado.grupos).map(Number);
         for (const ch of alvo) {
           const g = estado.grupos[ch];
@@ -917,11 +951,12 @@ wss.on("connection", (ws, req) => {
         break;
       }
       case "fpsVivo":
-        if (fpsValido(msg.modo)) {
-          estado.fps = msg.modo;
+        if (fpsValido(msg.modo) || resValida(msg.res)) {
+          if (fpsValido(msg.modo)) estado.fps = msg.modo;
+          if (resValida(msg.res)) estado.res = msg.res;
           salvaEstado();
-          detector.send({ type: "fps", modo: estado.fps });
-          logHora(`[painel] quadros por segundo do ao vivo -> ${estado.fps}`);
+          detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
+          logHora(`[painel] vídeo normal -> ${estado.fps ?? "auto"} quadros/s, resolução ${estado.res ?? "auto"}`);
         }
         break;
       case "buscarCamera":

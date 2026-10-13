@@ -1,4 +1,4 @@
-"""Teto de quadros por segundo do ao vivo: fixo ou automático (fps.Regente). Sem câmera.
+"""Vídeo normal do ao vivo: quadros por segundo e resolução, fixos ou automáticos (fps.Regente).
 
 Rodar (dentro de apps/detector): PYTHONPATH=. .venv/Scripts/python tests/test_fps.py
 """
@@ -20,79 +20,83 @@ def _regente(teto: int = 15, ram: float = 2000.0) -> tuple[fps.Regente, _Cpu]:
     return r, cpu
 
 
-def test_escolha_fixa_fica_entre_11_e_15_e_o_env_e_o_limite_de_cima():
-    r, _ = _regente()
-    assert r.define(13) == 13 and r.modo == 13
-    assert r.define(9) == 11 and r.define(40) == 15
-    assert r.define("auto") == 15 and r.modo == "auto"
-    assert r.define(None) == 15 and r.define(True) == 15  # lixo = automático
-    r, _ = _regente(teto=12)  # ZELO_DISPLAY_FPS=12: o automático e o fixo não passam de 12
-    assert r.define("auto") == 12 and r.define(15) == 12 and r.define(11) == 11
-    # fixo não muda com aperto nenhum
-    r, cpu = _regente()
-    r.define(14)
-    cpu.valor = 99.0
-    r.rede(0.9)
-    assert all(r.passo(t, True, 300.0) is None for t in range(0, 120, 5)) and r.atual == 14
+def _anda(r: fps.Regente, de: int, ate: int, lat: float = 20.0) -> list[tuple[int, bool, bool]]:
+    """Passa de 5 em 5 s e devolve cada estado novo (quadros, resolução menor, mais comprimido)."""
+    vistos = []
+    for t in range(de, ate, 5):
+        if r.passo(t, True, lat):
+            vistos.append(r.estado())
+    return vistos
 
 
-def test_automatico_desce_no_aperto_e_volta_devagar():
+def test_escolhas_fixas_ficam_nos_limites_e_o_env_e_o_limite_de_cima():
     r, cpu = _regente()
+    r.define(13)
+    assert r.atual == 13 and r.modo == 13
+    r.define(9)
+    assert r.atual == 11
+    r.define(40)
+    assert r.atual == 15
     r.define("auto")
-    assert all(r.passo(t, True, 20.0) is None for t in (0, 5, 10))  # folga e já no máximo
-    r.rede(0.5)  # metade dos quadros não chega aos painéis (rede lenta)
-    assert r.passo(100, True, 20.0) is None and r.passo(105, True, 20.0) is None
-    assert r.passo(110, True, 20.0) == 13  # 10 s de aperto: desce 2
-    assert r.passo(115, True, 20.0) is None and r.passo(120, True, 20.0) == 12
-    assert all(r.passo(t, True, 20.0) is None for t in range(125, 200, 5)) and r.atual == 12  # piso do automático
-    r.rede(0.0)  # a rede melhorou
-    assert r.passo(200, True, 20.0) is None and r.passo(205, True, 20.0) is None
-    assert r.passo(210, True, 20.0) == 13 and r.passo(215, True, 20.0) is None  # 1 a cada 10 s
-    assert r.passo(220, True, 20.0) == 14
-    r.define("auto"); r.atual = 13
-    # zona morta: nem aperto nem folga = fica onde está
-    cpu.valor = 78.0
-    assert all(r.passo(t, True, 20.0) is None for t in range(265, 400, 5)) and r.atual == 13
-    # cada sinal sozinho é aperto: CPU, RAM livre, latência da inferência
+    assert r.atual == 15 and r.modo == "auto"
+    r.define(True)  # lixo = automático
+    assert r.modo == "auto"
+    r, _ = _regente(teto=12)  # ZELO_DISPLAY_FPS=12: nada passa de 12
+    assert r.atual == 12
+    r.define(15)
+    assert r.atual == 12
+    # resolução: três escolhas; o que não for conhecido = automática; uma não mexe na outra
+    r, _ = _regente()
+    r.define(res="menor")
+    assert r.menor and r.modo == "auto"
+    r.define(res="inteira")
+    assert not r.menor
+    r.define(modo=14)
+    assert r.res == "inteira" and r.atual == 14
+    r.define(res="qualquer")
+    assert r.res == "auto" and r.atual == 14
+
+
+def test_automatico_desce_a_escada_na_ordem_e_sobe_de_volta():
+    r, cpu = _regente()
+    assert _anda(r, 0, 30) == []  # folga e no topo: nada muda
+    r.rede(0.6)  # a maioria dos quadros não chega a nenhum painel
+    # um degrau a cada 10 s: resolução, 13 quadros, 12 quadros, JPEG mais comprimido
+    assert _anda(r, 100, 160) == [(15, True, False), (13, True, False), (12, True, False), (12, True, True)]
+    assert _anda(r, 160, 260) == []  # no fim da escada não há mais para onde descer
+    r.rede(0.15)  # zona morta (nem aperto nem folga): fica onde está, sem ir e voltar
+    assert _anda(r, 260, 400) == []
+    r.rede(0.0)  # a rede voltou: sobe pelos mesmos degraus, ao contrário
+    assert _anda(r, 400, 460) == [(12, True, False), (13, True, False), (15, True, False), (15, False, False)]
+    # cada sinal da máquina sozinho também é aperto
     for mexe in ("cpu", "ram", "lat"):
         r, cpu = _regente(ram=200.0 if mexe == "ram" else 2000.0)
-        r.define("auto")
         cpu.valor = 95.0 if mexe == "cpu" else 30.0
-        lat = 200.0 if mexe == "lat" else 20.0
-        assert [r.passo(t, True, lat) for t in (0, 5, 10)] == [None, None, 13], mexe
+        assert _anda(r, 0, 15, 200.0 if mexe == "lat" else 20.0) == [(15, True, False)], mexe
 
 
-def test_jpeg_mais_comprimido_so_no_piso_com_a_rede_ainda_perdendo():
+def test_o_que_e_fixo_nao_entra_na_escada():
     r, _ = _regente()
-    r.define("auto")
-    r.rede(0.6)
-    passos = {t: r.passo(t, True, 20.0) for t in range(0, 45, 5)}
-    assert passos[10] == 13 and passos[20] == 12  # primeiro baixa os quadros
-    assert not r.economia or passos[20] == 12
-    r2 = [r.passo(t, True, 20.0) for t in range(45, 70, 5)]
-    assert r.economia and all(x is None for x in r2)  # no piso e ainda perdendo: comprime mais
-    r.rede(0.15)  # melhorou um pouco (zona morta): fica como está, sem ir e voltar
-    assert all(r.passo(t, True, 20.0) is None for t in range(70, 200, 5)) and r.economia and r.atual == 12
-    r.rede(0.0)  # rede boa: os quadros sobem primeiro; a qualidade só volta 60 s depois, no teto
-    for t in range(200, 245, 5):
-        r.passo(t, True, 20.0)
-    assert r.atual == 15 and r.economia
-    for t in range(245, 320, 5):
-        r.passo(t, True, 20.0)
-    assert not r.economia
-    # escolha fixa nunca mexe na qualidade
-    r.define(13)
+    r.define(modo=14, res="inteira")  # tudo fixo: aperto nenhum mexe em nada
     r.rede(0.9)
-    assert all(r.passo(t, True, 20.0) is None for t in range(400, 500, 5)) and not r.economia
+    assert _anda(r, 0, 200) == [] and r.estado() == (14, False, False)
+    r.define(modo=14, res="auto")  # só a resolução é automática: resolução, depois compressão
+    assert _anda(r, 300, 400) == [(14, True, False), (14, True, True)]
+    r.define(modo="auto", res="inteira")  # só os quadros: 13, 12, depois compressão
+    assert _anda(r, 500, 600) == [(13, False, False), (12, False, False), (12, False, True)]
+    r.define(modo="auto", res="menor")  # resolução menor escolhida à mão vale desde o começo
+    assert r.estado() == (15, True, False)
+    r, _ = _regente(teto=13)  # teto do .env em 13: um degrau de quadros só
+    r.rede(0.9)
+    assert _anda(r, 0, 100) == [(13, True, False), (12, True, False), (12, True, True)]
 
 
-def test_sem_ninguem_assistindo_nao_decide_nada_e_volta_ao_maximo():
-    r, cpu = _regente()
-    r.define("auto")
+def test_sem_ninguem_assistindo_nao_decide_nada_e_volta_ao_topo():
+    r, _ = _regente()
     r.rede(0.8)
-    assert [r.passo(t, True, 20.0) for t in (0, 5, 10)] == [None, None, 13]
-    assert r.passo(15, False, 20.0) == 15  # fecharam o painel: o próximo começa do máximo
-    assert all(r.passo(t, False, 500.0) is None for t in range(20, 80, 5))  # sem painel: nada
+    assert _anda(r, 0, 25) == [(15, True, False), (13, True, False)]
+    assert r.passo(30, False, 20.0) and r.estado() == (15, False, False)  # fecharam: volta ao topo
+    assert not any(r.passo(t, False, 500.0) for t in range(35, 100, 5))  # sem painel: nada
 
 
 def test_trocar_o_teto_com_o_video_correndo_mantem_a_folga():

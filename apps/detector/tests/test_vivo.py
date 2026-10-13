@@ -119,9 +119,40 @@ def test_largura_do_ao_vivo_so_na_camera_marcada():
     for ch, esperado in ((5, (352, 198)), (2, (640, 360))):
         c = _canal(ch, 0.0)
         quadros.clear()
+        c._emite(img, time.time(), "h264", 0.0, False)  # resolução inteira: como a câmera manda
+        assert (quadros[0]["stats"]["width"], quadros[0]["stats"]["height"]) == (640, 360)
+        c.define_video(15, True, False)  # resolução menor (painel ou automático)
         c._emite(img, time.time(), "h264", 0.0, False)
-        assert (quadros[0]["stats"]["width"], quadros[0]["stats"]["height"]) == esperado
+        assert (quadros[1]["stats"]["width"], quadros[1]["stats"]["height"]) == (352, 198)
         assert c._ultimo[0].shape[:2] == (360, 640)  # a foto de quando fecha fica inteira
+        assert c._jpeg_q == 70
+        c.define_video(12, True, True)  # último degrau: JPEG mais comprimido, 12 quadros
+        assert c._jpeg_q == 55 and abs(c._emit_cad.intervalo - 1 / 12) < 1e-9
+    # imagem que já é do tamanho do substream do DVR não muda com a resolução menor
+    c = _canal(2, 0.0)
+    c.define_video(15, True, False)
+    quadros.clear()
+    c._emite(np.zeros((240, 352, 3), np.uint8), time.time(), "h264", 0.0, False)
+    assert (quadros[0]["stats"]["width"], quadros[0]["stats"]["height"]) == (352, 240)
+
+
+def test_caminhao_e_cachorro_sao_rotulo_e_grupo_novos_sem_mexer_no_resto():
+    from zelo_detector.camera import CLASS_GROUP, Toggles, _filtra
+    from zelo_detector.model import COCO_TO_ZELO, Detection
+
+    assert COCO_TO_ZELO[7] == "CARRO" and COCO_TO_ZELO[16] == "CACHORRO"  # caminhão é CARRO por dentro
+    assert CLASS_GROUP["CACHORRO"] == "animais"
+    dets = [
+        Detection("CARRO", 0.9, 0.1, 0.1, 0.5, 0.3, "CAMINHAO"),
+        Detection("CARRO", 0.8, 0.5, 0.5, 0.2, 0.2),
+        Detection("CACHORRO", 0.7, 0.3, 0.6, 0.1, 0.1),
+    ]
+    # cachorro só aparece com o grupo ligado (desligado por padrão)
+    assert [d["cls"] for d in _filtra(dets, Toggles())] == ["CARRO", "CARRO"]
+    fica = _filtra(dets, Toggles(animais=True))
+    assert [d["cls"] for d in fica] == ["CARRO", "CARRO", "CACHORRO"]
+    assert fica[0]["sub"] == "CAMINHAO" and "sub" not in fica[1]  # o tipo vai só quando existe
+    assert not Toggles(pessoas=False, veiculos=False).any_on() and Toggles(pessoas=False, veiculos=False, animais=True).any_on()
 
 
 def test_cadencia_do_ao_vivo_recupera_atraso_sem_passar_do_teto():

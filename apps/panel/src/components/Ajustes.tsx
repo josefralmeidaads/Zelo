@@ -1,4 +1,4 @@
-import type { DetectGroup, FpsVivo, GruposCanal, ModoModelo } from "@zelo/protocol";
+import type { DetectGroup, FpsVivo, GruposCanal, ModoModelo, ResVivo, VideoNormal } from "@zelo/protocol";
 import { Switch } from "@/components/ui/switch";
 import type { ModoVideo } from "@/lib/video";
 
@@ -21,8 +21,15 @@ interface Props {
   // Vídeo ao vivo neste aparelho (ausente = o gateway não oferece o econômico).
   video?: { modo: ModoVideo; emUso: boolean; decodifica: boolean; onModo: (m: ModoVideo) => void };
   // Quadros por segundo do ao vivo normal (vale para todos os aparelhos).
-  fps?: { modo: FpsVivo; atual: number; min: number; max: number; onModo: (m: FpsVivo) => void };
+  fps?: VideoNormal & { onModo: (m: FpsVivo) => void; onRes: (r: ResVivo) => void };
+  comAnimais?: number[]; // câmeras com a opção "Cachorros"
 }
+
+const RESOLUCOES: { valor: ResVivo; texto: string }[] = [
+  { valor: "auto", texto: "Automática" },
+  { valor: "inteira", texto: "Inteira" },
+  { valor: "menor", texto: "Menor" },
+];
 
 const VIDEOS: { valor: ModoVideo; texto: string }[] = [
   { valor: "auto", texto: "Automático" },
@@ -59,6 +66,7 @@ export function Ajustes({
   onTodos,
   video,
   fps,
+  comAnimais = [],
 }: Props) {
   const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
   const escolhido = MODOS.find((m) => m.valor === modo);
@@ -129,9 +137,38 @@ export function Ajustes({
             })}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Vale para o vídeo normal, em todos os aparelhos. Automático começa em {fps.max} e baixa até {fps.min}{" "}
-            quando a máquina fica sem folga ou a rede de quem assiste não dá conta; depois volta a subir. Em uso
-            agora: {fps.atual}. O econômico vem sempre no ritmo da câmera.
+            Vale para o vídeo normal, em todos os aparelhos. Em uso agora: {fps.atual}. O econômico vem sempre no
+            ritmo da câmera.
+          </p>
+          <h3 id="aj-res" className="mb-2 mt-3 font-medium">
+            Resolução do vídeo normal
+          </h3>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-labelledby="aj-res">
+            {RESOLUCOES.map((r) => {
+              const ativo = fps.res === r.valor;
+              return (
+                <button
+                  key={r.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={!conectado}
+                  onClick={() => !ativo && fps.onRes(r.valor)}
+                  className={`min-h-11 rounded-md px-1 md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {r.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Só muda câmera com imagem maior que 352 px de largura (hoje, a da chácara: 640×360 inteira, 352×198
+            menor). Em uso agora: {fps.menor ? "menor" : "inteira"}
+            {fps.economia ? ", com a imagem mais comprimida" : ""}. No automático, quando a máquina fica sem folga
+            ou a rede de quem assiste não dá conta, o sistema baixa primeiro a resolução, depois os quadros (até
+            12) e por último comprime mais a imagem; quando a folga volta, sobe de novo.
           </p>
         </section>
       )}
@@ -195,7 +232,7 @@ export function Ajustes({
                   <span className="truncate font-medium">{nome(ch)}</span>
                   <Switch checked={on} disabled={!conectado} onCheckedChange={(v) => onDetectar(ch, v)} />
                 </label>
-                <div className="flex basis-full items-center gap-5 sm:basis-auto">
+                <div className="flex basis-full flex-wrap items-center gap-x-5 sm:basis-auto">
                   <label className="flex min-h-11 items-center gap-2">
                     <span className={on ? "text-[color:var(--color-ok)]" : "text-muted-foreground"}>Pessoas</span>
                     <Switch checked={g.pessoas} disabled={!on || !conectado} onCheckedChange={(v) => onGrupo(ch, "pessoas", v)} />
@@ -204,6 +241,12 @@ export function Ajustes({
                     <span className={on ? "" : "text-muted-foreground"}>Veículos</span>
                     <Switch checked={g.veiculos} disabled={!on || !conectado} onCheckedChange={(v) => onGrupo(ch, "veiculos", v)} />
                   </label>
+                  {comAnimais.includes(ch) && (
+                    <label className="flex min-h-11 items-center gap-2">
+                      <span className={on ? "" : "text-muted-foreground"}>Cachorros</span>
+                      <Switch checked={g.animais === true} disabled={!on || !conectado} onCheckedChange={(v) => onGrupo(ch, "animais", v)} />
+                    </label>
+                  )}
                 </div>
               </li>
             );

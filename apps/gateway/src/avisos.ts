@@ -21,6 +21,8 @@ const NOMES: Record<string, [string, string]> = {
   PESSOA: ["pessoa", "pessoas"],
   CARRO: ["carro", "carros"],
   MOTO: ["moto", "motos"],
+  CAMINHAO: ["caminhão", "caminhões"],
+  CARRETA: ["carreta", "carretas"],
 };
 
 /** "1 pessoa", "2 pessoas", "1 carro, 1 moto". */

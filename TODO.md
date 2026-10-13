@@ -2,6 +2,28 @@
 
 ## Branch feat/autonomo (12/10/2026, noite) — relatório em docs/relatorio-2026-10-12-autonomo.md
 
+- [x] **Escada do vídeo normal** (`detector/fps.py`): resolução menor → 13 → 12 quadros/s →
+  JPEG mais comprimido, um degrau a cada 10 s; seletores de quadros (Automático · 11–15) e de
+  resolução (Automática · Inteira · Menor) em Ajustes. 4G bom: 7,0 → 9,0 quadros/s; em rede
+  boa a automática fica na imagem inteira.
+- [x] **"Não é veículo" / "Não é pessoa" no cartão do aviso** (caixa ignorada com tipo, mais
+  tolerante ao tamanho). A mercadoria da câmera 3 que virava CARRO à noite ficou marcada.
+- [x] **Caminhão/carreta** como rótulo (por dentro continua CARRO) e **cachorro** como grupo
+  novo, ligado só na câmera da chácara.
+- [x] Rejeitado com medida: decodificar sem o filtro de suavização (−15% de tempo, mas perde
+  6,6% das caixas, 25% numa gravação noturna).
+- [ ] **Carreta sem validação:** não há carreta nas gravações. Baixar um trecho com uma e
+  conferir a regra (largura ≥ 3,2× a altura e mais de metade do quadro).
+- [ ] **Cachorro:** acerto não medido (sem cachorro nas gravações) e ainda sem aviso no
+  celular. Gravar um cachorro na chácara, medir, e só então decidir o aviso.
+- [ ] Caminhonete às vezes sai CAMINHÃO (limite do modelo: "truck" inclui picape).
+- [ ] **Moto com farol ao lado do caminhão, canal 1 à noite: não detectada** mesmo com o
+  farol ligado e o 26s. Baixar o trecho (12/10, 22h22) e estudar.
+- [ ] **Quedas de conexão (5–8 s, várias por hora): é o caminho direto do Tailscale até o
+  escritório caindo.** O da chácara, por IPv6, é estável. Usuário: ligar o IPv6 no roteador do
+  escritório (ou IP público + UDP 41641; ou detecção no PC ao lado do DVR). Relay fica como
+  última opção, a pedido dele.
+
 - [x] **Seletor de quadros por segundo do ao vivo** (Ajustes: Automático · 11 a 15) e **modo
   automático** (`detector/fps.py`): baixa de 15 até 12 quando nenhum painel recebe os quadros
   ou a máquina está sem folga (CPU > 85%, RAM livre < 350 MB, inferência > 120 ms) e volta

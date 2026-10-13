@@ -7,7 +7,7 @@ import {
   type AlarmeMsg,
   type ChannelPhase,
   type BuscaMsg,
-  type FpsVivo,
+  type VideoNormal,
   type ChannelStats,
   type ClientMsg,
   decodeFrameBin,
@@ -42,8 +42,9 @@ export interface ZeloState {
   h264Disponivel: boolean; // o gateway pode mandar o ao vivo em H.264 (econômico)
   nomes: Record<number, string>; // nome de cada câmera (do .env, via gateway)
   comBusca: number[]; // câmeras com o botão "Procurar câmera"
+  comAnimais: number[]; // câmeras com a opção "Cachorros"
   // Quadros por segundo do ao vivo normal: a escolha (auto ou fixo) e o teto de agora.
-  fps: { modo: FpsVivo; atual: number; min: number; max: number } | null;
+  fps: VideoNormal | null;
   ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
   busca: Record<number, BuscaMsg>; // último estado da busca de cada uma
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
@@ -88,6 +89,7 @@ export function useZeloSocket() {
     grupos: {},
     nomes: {},
     comBusca: [],
+    comAnimais: [],
     busca: {},
     fps: null,
     ignorado: null,
@@ -194,10 +196,23 @@ export function useZeloSocket() {
                 h264Disponivel: msg.h264 === true,
                 nomes: msg.nomes ?? {},
                 comBusca: msg.busca ?? [],
+                comAnimais: msg.animais ?? [],
                 fps: msg.fps ?? null,
               };
             case "fps":
-              return s.fps ? { ...s, fps: { ...s.fps, modo: msg.modo ?? s.fps.modo, atual: msg.atual } } : s;
+              return s.fps
+                ? {
+                    ...s,
+                    fps: {
+                      ...s.fps,
+                      modo: msg.modo ?? s.fps.modo,
+                      res: msg.res ?? s.fps.res,
+                      atual: msg.atual,
+                      menor: msg.menor ?? s.fps.menor,
+                      economia: msg.economia ?? s.fps.economia,
+                    },
+                  }
+                : s;
             case "ignorado":
               return { ...s, ignorado: { evento: msg.evento, ok: msg.ok } };
             case "busca":

@@ -1,4 +1,4 @@
-import { type Box, CLASS_COLOR, type Ponto, type TipoZona, type ZonasCamera } from "@zelo/protocol";
+import { type Box, CLASS_COLOR, type Ponto, ROTULO, type TipoZona, type ZonasCamera } from "@zelo/protocol";
 
 export const COR_ZONA: Record<TipoZona, string> = { invasao: "#ef4444", campainha: "#f59e0b" };
 
@@ -150,7 +150,7 @@ export function desenha(
     ctx.strokeRect(x, y, b.w * w, b.h * h);
 
     // rótulo grande com fundo para contraste; a confiança vem na mesma mensagem (custo zero)
-    const texto = `${b.cls} ${Math.round(b.conf * 100)}%`;
+    const texto = `${ROTULO[b.sub ?? b.cls] ?? b.cls} ${Math.round(b.conf * 100)}%`;
     const padX = fontSize * 0.3;
     const tw = ctx.measureText(texto).width + padX * 2;
     const th = fontSize * 1.25;

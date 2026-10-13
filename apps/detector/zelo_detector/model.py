@@ -25,7 +25,18 @@ COCO_TO_ZELO: dict[int, str] = {
     3: "MOTO",  # motorcycle
     5: "CARRO",  # bus
     7: "CARRO",  # truck
+    16: "CACHORRO",  # dog (grupo "animais": desligado até a câmera pedir)
 }
+# Tipo de veículo só para MOSTRAR (rótulo na imagem, texto do aviso). Por dentro o caminhão
+# continua sendo CARRO: rastreio, histerese, avisos e NMS não mudam — o mesmo veículo que o
+# modelo chama de "car" num quadro e de "truck" no outro não vira dois.
+# Carreta não existe no COCO: é o "truck" comprido e grande na imagem (visto de lado). De
+# frente ou de trás ela aparece como caminhão; é uma aproximação, não uma classe do modelo.
+SUB_CAMINHAO = 7
+# Medido em 12/10: com 2,4 e 40% o caminhão-baú estacionado do canal 1 saía "carreta" em 9 de
+# 988 quadros à noite; com 3,2 e 50% nunca.
+CARRETA_ASPECTO = 3.2  # largura/altura da caixa, em pixels
+CARRETA_LARGURA = 0.50  # fração da largura do quadro
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 INPUT_SIZE = 640
@@ -123,6 +134,7 @@ class Detection:
     y: float
     w: float
     h: float
+    sub: str = ""  # "CAMINHAO" | "CARRETA": só rótulo (ver SUB_CAMINHAO)
 
 
 def _ov_config(core: ov.Core, device: str) -> dict[str, str]:
@@ -240,10 +252,15 @@ class Model:
             by = y1 / nh
             bw = (x2 - x1) / nw
             bh = (y2 - y1) / nh
+            sub = ""
+            if int(cls_id) == SUB_CAMINHAO:
+                comprida = (x2 - x1) >= CARRETA_ASPECTO * (y2 - y1) and bw >= CARRETA_LARGURA
+                sub = "CARRETA" if comprida else "CAMINHAO"
             dets.append(
                 Detection(
                     cls=zelo,
                     conf=float(conf),
+                    sub=sub,
                     x=float(np.clip(bx, 0, 1)),
                     y=float(np.clip(by, 0, 1)),
                     w=float(np.clip(bw, 0, 1)),

@@ -2,15 +2,19 @@
 // Mudou o formato? Muda aqui primeiro.
 
 /** Classes que o Zelo reporta (mapeadas a partir do COCO no detector). */
-export type ZeloClass = "PESSOA" | "CARRO" | "MOTO";
+export type ZeloClass = "PESSOA" | "CARRO" | "MOTO" | "CACHORRO";
 
-/** Grupos que o painel liga/desliga. PESSOA = pessoas; CARRO/MOTO = veículos. */
-export type DetectGroup = "pessoas" | "veiculos";
+/**
+ * Grupos que o painel liga/desliga. PESSOA = pessoas; CARRO/MOTO = veículos; CACHORRO =
+ * animais (desligado até a câmera pedir).
+ */
+export type DetectGroup = "pessoas" | "veiculos" | "animais";
 
 export const CLASS_GROUP: Record<ZeloClass, DetectGroup> = {
   PESSOA: "pessoas",
   CARRO: "veiculos",
   MOTO: "veiculos",
+  CACHORRO: "animais",
 };
 
 /** Cor do overlay por classe (desenhada no navegador). */
@@ -18,11 +22,28 @@ export const CLASS_COLOR: Record<ZeloClass, string> = {
   PESSOA: "#1e3a8a", // azul escuro
   CARRO: "#ffffff", // branco
   MOTO: "#ffffff", // branco
+  CACHORRO: "#f59e0b", // âmbar
+};
+
+/**
+ * Tipo de veículo só para mostrar: por dentro o caminhão continua sendo CARRO (rastreio e
+ * avisos não mudam). Carreta = caminhão comprido visto de lado (aproximação, não é classe do
+ * modelo).
+ */
+export type ZeloSub = "CAMINHAO" | "CARRETA";
+export const ROTULO: Record<ZeloClass | ZeloSub, string> = {
+  PESSOA: "PESSOA",
+  CARRO: "CARRO",
+  MOTO: "MOTO",
+  CACHORRO: "CACHORRO",
+  CAMINHAO: "CAMINHÃO",
+  CARRETA: "CARRETA",
 };
 
 /** Uma caixa de detecção. Coordenadas normalizadas [0..1] sobre o frame. */
 export interface Box {
   cls: ZeloClass;
+  sub?: ZeloSub;
   conf: number;
   x: number;
   y: number;
@@ -131,6 +152,7 @@ export interface EstadoMsg {
 export interface GruposCanal {
   pessoas: boolean;
   veiculos: boolean;
+  animais?: boolean; // cachorro; ausente = desligado
 }
 
 /**
@@ -160,7 +182,21 @@ export interface HelloMsg {
   nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
   h264?: boolean; // o ao vivo pode ir em H.264 (o stream de exibição é o substream do DVR)
   busca?: number[]; // câmeras que podem ser procuradas se mudarem de endereço (ZELO_BUSCA_<n>)
-  fps?: { modo: FpsVivo; atual: number; min: number; max: number }; // teto do ao vivo normal
+  fps?: VideoNormal; // vídeo normal: quadros por segundo e resolução, escolha e em vigor
+  animais?: number[]; // câmeras que têm a opção "Cachorros" (ZELO_CACHORRO ou as fora do DVR)
+}
+
+/** Resolução do vídeo normal: como a câmera manda, ou 352 px de largura, ou o sistema decide. */
+export type ResVivo = "auto" | "inteira" | "menor";
+
+export interface VideoNormal {
+  modo: FpsVivo; // quadros por segundo: escolha
+  atual: number; // em vigor agora
+  min: number;
+  max: number;
+  res: ResVivo; // resolução: escolha
+  menor: boolean; // resolução menor em vigor agora
+  economia: boolean; // JPEG mais comprimido em vigor agora (último degrau do automático)
 }
 
 /**
@@ -172,11 +208,14 @@ export type FpsVivo = "auto" | number;
 export const FPS_VIVO_MIN = 11;
 export const FPS_VIVO_MAX = 15;
 
-/** Escolha em vigor e o teto de agora (gateway → painéis; do detector vem só `atual`). */
+/** Escolhas e o que vale agora (gateway → painéis; do detector vêm atual/menor/economia). */
 export interface FpsMsg {
   type: "fps";
   modo?: FpsVivo;
+  res?: ResVivo;
   atual: number;
+  menor?: boolean;
+  economia?: boolean;
 }
 
 /**
@@ -509,10 +548,11 @@ export interface BuscarCameraMsg {
   channel: number;
 }
 
-/** Seletor de quadros por segundo do ao vivo normal (vale para todos os painéis). */
+/** Seletores do vídeo normal (valem para todos os painéis): quadros e/ou resolução. */
 export interface FpsVivoMsg {
   type: "fpsVivo";
-  modo: FpsVivo;
+  modo?: FpsVivo;
+  res?: ResVivo;
 }
 
 export type ClientMsg =

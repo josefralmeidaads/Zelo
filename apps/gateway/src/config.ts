@@ -54,6 +54,17 @@ const busca = Object.keys(nomes)
       Boolean(process.env[`ZELO_BUSCA_${n}`]?.trim()),
   );
 
+// Câmeras com a opção de detectar cachorro: ZELO_CACHORRO="5,…"; sem ela, as câmeras fora do
+// DVR (ZELO_RTSP_<n>) — hoje, a da chácara. Nas outras o grupo "animais" nem pode ser ligado.
+const cachorroEnv = process.env.ZELO_CACHORRO?.trim();
+const animais = Object.keys(nomes)
+  .map(Number)
+  .filter((n) =>
+    cachorroEnv !== undefined
+      ? cachorroEnv.split(",").map(Number).includes(n)
+      : /^rtsps?:\/\//i.test(process.env[`ZELO_RTSP_${n}`]?.trim() ?? ""),
+  );
+
 export const config = {
   port: num(process.env.ZELO_PORT, 4800),
   // Só esta máquina por padrão: o painel não tem senha. Acesso de fora (celular)
@@ -62,6 +73,7 @@ export const config = {
   channels: Object.keys(nomes).length,
   nomes,
   busca,
+  animais,
   model: process.env.ZELO_MODEL ?? "yolo26n",
   // Opcional: modelo usado por canal quando a câmera entra em IR (ver detector/dianoite.py).
   modelNoite: process.env.ZELO_MODEL_NOITE?.trim() || undefined,
