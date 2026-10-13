@@ -154,6 +154,34 @@ def test_camera_lenta_para_abrir_ganha_mais_prazo_e_volta_ao_normal_quando_trans
         del os.environ["ZELO_CAMINHO_SONDA"]
 
 
+
+def test_pacote_corrompido_e_pulado_e_so_muitos_seguidos_reabrem():
+    import av
+
+    cfg = load_config()
+    canal = Canal(cfg, 5, None, ChannelState())  # type: ignore[arg-type]
+    st = camera._Stream(canal, 1)
+
+    class _Pacote:
+        def __init__(self, ruim: bool) -> None:
+            self.ruim = ruim
+
+        def decode(self):
+            if self.ruim:
+                raise av.error.InvalidDataError(1094995529, "Invalid data found when processing input")
+            return ["quadro"]
+
+    assert st._decodifica(_Pacote(True)) == []  # um ruim: pula, não derruba
+    assert st._decodifica(_Pacote(False)) == ["quadro"] and st._ruins == 0
+    for _ in range(camera._RUINS_MAX):
+        st._decodifica(_Pacote(True))
+    try:
+        st._decodifica(_Pacote(True))
+        raise AssertionError("devia reabrir com muitos seguidos")
+    except av.error.InvalidDataError:
+        pass
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):

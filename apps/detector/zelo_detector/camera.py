@@ -66,6 +66,11 @@ _PRAZOS_DETECCAO = (8.0, 4.0)
 # abrir sem chegar a transmitir ganha o dobro na próxima, até _ABRIR_MAX_S; transmitiu,
 # volta aos 8 s. Menor que os 45 s da vigia (__main__._vigia), que acharia o stream travado.
 _ABRIR_MAX_S = 30.0
+# Pacote corrompido não derruba mais a conexão (13/10: a Recanto e canais do DVR caíam inteiros
+# por um pacote ruim — "Invalid data found" — e levavam 1–2 s reconectando): o pacote é
+# pulado e o decodificador se acerta no próximo quadro-chave. Muitos seguidos = stream
+# estragado de verdade: reabre como antes.
+_RUINS_MAX = 30
 # Religar depois de uma queda: quase na hora se o stream vinha estável; ver _Stream.run.
 _GOP_MAX = 64  # pacotes guardados do grupo de quadros atual (o DVR manda 30 por grupo)
 _ESPERA_MIN_S = 0.3
@@ -875,6 +880,7 @@ class _Stream(threading.Thread):
         self._transmitiu = False  # a tentativa atual chegou a receber quadros
         self._falhas = 0  # tentativas seguidas sem vídeo (ver busca.py)
         self._abrir_s = _PRAZOS_VIVO[0]  # prazo para abrir; cresce com câmera lenta
+        self._ruins = 0  # pacotes corrompidos seguidos
         # Último sinal de vida desta thread (pacote lido, tentativa, erro, espera). Stream
         # aberto que fica muito tempo sem sinal está travado: ver __main__._vigia.
         self.sinal = time.time()
@@ -1111,7 +1117,18 @@ class _Stream(threading.Thread):
                 if repassa:
                     # antes de decodificar: o pacote sai para o painel sem esperar nada daqui
                     self._repassar(bytes(pacote), pacote.is_keyframe, vstream)
-                for frame in pacote.decode():
+                for frame in self._decodifica(pacote):
                     self.canal.on_frame(self.sub, frame, codec)
         finally:
             container.close()
+
+    def _decodifica(self, pacote) -> list:
+        try:
+            quadros = pacote.decode()
+        except av.error.InvalidDataError:
+            self._ruins += 1
+            if self._ruins > _RUINS_MAX:
+                raise
+            return []
+        self._ruins = 0
+        return quadros
