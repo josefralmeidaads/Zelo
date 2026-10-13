@@ -47,3 +47,4 @@ scripts/bateria/saida/
 
 # registros da produção (scripts/reinicia-producao.ps1)
 logs/
+.zelo-backup/

@@ -28,7 +28,17 @@ function brotli(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), brotli()],
   resolve: {
-    alias: { "@": resolve(__dirname, "src") },
+    // Preact no lugar do React (13/10): o código do painel continua escrito em React; no build,
+    // "react" e "react-dom" viram o preact/compat. react-dom era 66% do JavaScript do painel.
+    // Voltar ao React: apagar as cinco linhas de react* abaixo.
+    alias: [
+      { find: /^react\/jsx-runtime$/, replacement: "preact/compat/jsx-runtime" },
+      { find: /^react\/jsx-dev-runtime$/, replacement: "preact/compat/jsx-dev-runtime" },
+      { find: /^react-dom\/client$/, replacement: "preact/compat/client" },
+      { find: /^react-dom$/, replacement: "preact/compat" },
+      { find: /^react$/, replacement: "preact/compat" },
+      { find: "@", replacement: resolve(__dirname, "src") },
+    ],
   },
   server: {
     port: 5173,

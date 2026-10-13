@@ -1,5 +1,7 @@
 import {
   createReadStream,
+  copyFileSync,
+  rmSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -8,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize, resolve } from "node:path";
+import { basename, extname, join, normalize, resolve } from "node:path";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -79,9 +81,35 @@ function cacheControl(urlPath: string): string {
 // pilha de teste (ex.: teste de carga em outra porta) não mexer nos dados de produção.
 const dadosDir = process.env.ZELO_DADOS?.trim() ? resolve(process.env.ZELO_DADOS) : resolve(here, "../../..");
 const eventosDir = join(dadosDir, ".zelo-eventos");
+// Saúde (13/10): GET /saude responde em JSON o que está de pé, sem custo quando ninguém pergunta.
+// Guardado aqui: a última fase de cada conexão de câmera e quando o detector falou por último.
+const subiuEm = Date.now();
+const fases = new Map<string, { fase: string; desde: number }>();
+let detectorFalouEm = 0;
 
 const http = createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url ?? "/").split("?")[0]);
+  if (urlPath === "/saude") {
+    const agora = Date.now();
+    const cameras = Object.fromEntries(
+      [...fases].map(([k, v]) => [k, { fase: v.fase, ha_s: Math.round((agora - v.desde) / 1000) }]),
+    );
+    const quedas = [...fases.values()].filter((v) => v.fase !== "streaming" && v.fase !== "parado").length;
+    const corpo = {
+      ok: agora - detectorFalouEm < 30_000 && quedas === 0,
+      ligado_ha_min: Math.round((agora - subiuEm) / 60_000),
+      detector_falou_ha_s: detectorFalouEm ? Math.round((agora - detectorFalouEm) / 1000) : null,
+      conexoes_com_problema: quedas,
+      cameras,
+      teto: tetoAgora,
+      painéis: clients.size,
+      aparelhos_push: push.aparelhos,
+      memoria_gateway_mb: Math.round(process.memoryUsage().rss / 1048576),
+    };
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    res.end(JSON.stringify(corpo, null, 1));
+    return;
+  }
   const evento = /^\/eventos\/([^/]+)\.jpg$/.exec(urlPath);
   if (evento) {
     const arq = join(eventosDir, `${evento[1]}.jpg`);
@@ -328,6 +356,25 @@ const msgVideo = (): FpsMsg => ({
   atual: fpsAtual,
   ...videoAgora,
 });
+
+// Backup diário (13/10): cópia do estado e das caixas dos avisos em .zelo-backup/AAAA-MM-DD/,
+// guardando 14 dias. Roda na partida e a cada 24 h; custo: copiar dois arquivos pequenos.
+function fazBackup(): void {
+  try {
+    const raiz = join(dadosDir, ".zelo-backup");
+    const dia = new Date().toISOString().slice(0, 10);
+    const pasta = join(raiz, dia);
+    mkdirSync(pasta, { recursive: true });
+    for (const arq of [estadoPath, join(eventosDir, "caixas.json")]) {
+      if (existsSync(arq)) copyFileSync(arq, join(pasta, basename(arq)));
+    }
+    for (const velho of readdirSync(raiz).sort().slice(0, -14)) rmSync(join(raiz, velho), { recursive: true, force: true });
+  } catch (err) {
+    console.error(`[gateway] backup falhou: ${(err as Error).message}`);
+  }
+}
+setTimeout(fazBackup, 60_000).unref();
+setInterval(fazBackup, 24 * 3600_000).unref();
 
 function salvaEstado(): void {
   try {
@@ -682,6 +729,8 @@ detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
 });
 
 detector.on("message", (msg: ServerMsg) => {
+  detectorFalouEm = Date.now();
+  if (msg.type === "phase") fases.set(`${msg.channel}/${msg.stream ?? "video"}`, { fase: msg.phase, desde: Date.now() });
   if (msg.type === "frame") {
     // Compatibilidade: quadro em JSON (detector antigo) vira binário aqui.
     let bin: Uint8Array | undefined;

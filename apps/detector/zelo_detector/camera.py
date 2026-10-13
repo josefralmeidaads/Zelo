@@ -934,7 +934,11 @@ class _Stream(threading.Thread):
                     break
                 self.sinal = time.time()
                 backoff = min(max(backoff * 2, 2), 15)
-        self.canal.phase(self.sub, "parado")
+        # Só avisa "parado" se ninguém tomou o lugar desta conexão: a troca de stream (ex.: teto
+        # de detecção mudou) sobe uma nova que avisa "streaming" antes desta terminar, e o
+        # "parado" atrasado deixava a câmera "parada" no painel e na /saude (13/10).
+        if self.canal._streams.get(self.sub) in (None, self):
+            self.canal.phase(self.sub, "parado")
 
     def _espera_caminho(self) -> bool:
         """Fica na sonda de caminho até a câmera aceitar conexão (True) ou mandarem parar
