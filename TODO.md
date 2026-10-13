@@ -24,6 +24,12 @@ Regra que continua valendo em tudo: **usar e medir sempre a versão buildada**
 - [ ] **Ligar as câmeras que faltam** (Garagem, Entrada da Chácara — nome a confirmar —,
   Recanto das Flores): depende de instalação e do endereço de cada uma (usuário). Roteiro na
   spec; senha quem digita é o usuário.
+- [ ] **Garagem e Recanto das Flores não estão na rede do DVR** (13/10: faixa `10.0.0.x`
+  checada pelo usuário, só o DVR atende vídeo). Devem estar na `192.168.1.x` do escritório
+  (`.109` e `.104`, do projeto antigo; são câmeras Xiongmai). Só dá para confirmar no
+  computador de lá: roteiro em `docs/passo-a-passo-escritorio.md`.
+- [ ] Volta lenta quando o caminho cai de novo no meio da reabertura (13/10, 08:44: 16 s numa
+  câmera; o prazo de abertura é de 8 s). Medir um prazo menor sem prejudicar a câmera da chácara.
 - [ ] **Cachorro e carreta continuam sem gravação para validar.** A câmera da chácara gravou
   14 min na manhã de 13/10 sem cachorro. Quando aparecer um aviso de cachorro, conferir a foto.
 - [ ] **Guincho e trator com carreta** ficam "veículo" (porte entre 1,38 e 1,48): aceito.
