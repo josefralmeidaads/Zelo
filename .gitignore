@@ -44,3 +44,6 @@ scripts/bateria/*.pem
 scripts/bateria/inscricao.json
 scripts/bateria/*.pid
 scripts/bateria/saida/
+
+# registros da produção (scripts/reinicia-producao.ps1)
+logs/

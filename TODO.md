@@ -1,5 +1,31 @@
 # TODO
 
+## Plano combinado em 13/10/2026 (pesquisa em docs/pesquisa-2026-10-13-infra.md)
+
+Decisão do usuário: otimizar e escalar **nesta máquina, com 8 GB** (os 16 GB ficam para depois).
+
+**Agora (o que mais rende nesta máquina):**
+- [ ] Teste automático na pilha de teste antes de cada reinício da produção.
+- [ ] Zelo subindo sozinho no boot e religando se cair (tarefa agendada do Windows; o usuário instala).
+- [ ] Página de saúde (`/saude`), métricas e backup diário do estado (zonas, avisos, ajustes).
+- [ ] Remedir o 4G bom com as 7 câmeras (74 ms × 0,5–0,9 s entre as duas últimas baterias).
+- [ ] Configuração num arquivo só, conferida na partida (~60 opções hoje espalhadas).
+- [ ] Painel em Preact (~40 KB comprimidos a menos), com teste completo no PC e no celular.
+
+**Só com outra máquina ou 16+ câmeras** (nesta, o que falta é RAM; mais processos comeriam RAM e
+lote aumentaria o atraso na Iris Xe):
+- [ ] Detector em vários processos (fila comum) e detecção em lote entre câmeras, atrás de chave.
+- [ ] Motor de detecção trocável (OpenVINO nativo em Intel; ONNX Runtime em NVIDIA/AMD/ARM).
+  OpenVINO × ONNX Runtime nesta Iris Xe: teste de ~1 h se o usuário quiser números (expectativa:
+  sem ganho; o ORT usaria o próprio OpenVINO por baixo ou o DirectML, mais lento).
+- [ ] Medição de CPU/RAM para qualquer sistema (hoje fora do Windows ela diz "sempre folga").
+- [ ] Pacote assinado (certificado comprado: o serviço da Microsoft não atende o Brasil) e Docker Linux.
+- [ ] WebRTC para o ao vivo, só se precisar.
+
+**Do lado do usuário:** IPv6 no roteador do escritório ou caminho fixo com IP público; TV box da
+chácara estável ("VPN sempre ativa"); Garagem e Recanto em H.264 a 15 quadros/s; contraluz (WDR)
+no canal 3; 16 GB de RAM quando der (conferir se a memória do notebook não é soldada).
+
 ## Branch feat/estabilidade-7 (13/10/2026, tarde) — relatório em docs/relatorio-2026-10-13-estabilidade-7.md
 
 - [x] Seletor do teto 4 · 5 · 6 · Auto; bateria 4×5×6 com as 7 câmeras reais.

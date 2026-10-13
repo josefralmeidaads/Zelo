@@ -1,0 +1,111 @@
+// Teste de fumaça: prova que o build atual roda ANTES de ele ir para a produção.
+// Sobe a pilha de teste (porta 4801, gravações, push falso, central de mentira; ver
+// scripts/bateria/pilha9.mjs) com as 7 câmeras, confere que todas entregam vídeo no normal e no
+// econômico, que o teto de detecção responde e que o detector não quebrou; derruba a pilha.
+// Com --porta=4800 --so-conferir só confere a produção (não sobe nem derruba nada).
+// Saída: 0 = passou, 1 = falhou (o motivo vai na última linha).
+// Uso: node scripts/fumaca.mjs            |  node scripts/fumaca.mjs --porta=4800 --so-conferir
+import { execSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const RAIZ = join(import.meta.dirname, "..");
+const B = join(RAIZ, "scripts", "bateria");
+const args = process.argv.slice(2);
+const opc = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split("=")[1] ?? d;
+const PORTA = Number(opc("porta", "4801"));
+const SO_CONFERIR = args.includes("--so-conferir");
+const MIN_QS = Number(opc("min", "8")); // quadros/s mínimos por câmera nos 10 s medidos
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const falha = (m) => {
+  console.log(`FUMACA FALHOU: ${m}`);
+  if (!SO_CONFERIR) derruba();
+  process.exit(1);
+};
+const derruba = () => {
+  try {
+    execSync(`powershell -NoProfile -File "${join(B, "mata9.ps1")}" -Rede`, { stdio: "ignore" });
+  } catch {}
+};
+
+let log = "";
+if (!SO_CONFERIR) {
+  derruba();
+  mkdirSync(join(B, "saida"), { recursive: true });
+  log = join(B, "saida", "fumaca.log");
+  writeFileSync(log, "");
+  const reais = existsSync(join(RAIZ, "apps/detector/gravacoes/cam6-1310-manha.mkv"));
+  const env = {
+    ...process.env,
+    ...(reais ? { CENARIO: "real7", DET: "1,2,3,5,6,7", ZELO_DUAS_LENTES: "6" } : { CAMS: "7", HORA: "dia" }),
+    TETO: "auto",
+  };
+  const p = spawn("node", [join(B, "pilha9.mjs")], { env, stdio: ["ignore", "pipe", "pipe"] });
+  const anota = (d) => {
+    try {
+      writeFileSync(log, readFileSync(log, "utf8") + d);
+    } catch {}
+  };
+  p.stdout.on("data", anota);
+  p.stderr.on("data", anota);
+  const t0 = Date.now();
+  while (!readFileSync(log, "utf8").includes("PILHA9 NO AR")) {
+    if (Date.now() - t0 > 150_000) falha("a pilha de teste não subiu em 150 s");
+    await dorme(1000);
+  }
+  await dorme(20_000); // câmeras abrindo, detector aquecendo
+}
+
+async function mede(h264) {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORTA}/ws`);
+  ws.binaryType = "arraybuffer";
+  const got = {};
+  let hello = null;
+  let teto = null;
+  ws.onmessage = (e) => {
+    if (typeof e.data === "string") {
+      const m = JSON.parse(e.data);
+      if (m.type === "hello") hello = m;
+      if (m.type === "teto") teto = m;
+      return;
+    }
+    const k = new DataView(e.data).getUint32(0, true);
+    const h = JSON.parse(new TextDecoder().decode(new Uint8Array(e.data, 4, k)));
+    got[h.channel] = (got[h.channel] ?? 0) + 1;
+  };
+  await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro))).catch(() => falha(`gateway não responde na porta ${PORTA}`));
+  await dorme(500);
+  const cams = Object.keys(hello?.nomes ?? {}).map(Number);
+  ws.send(JSON.stringify({ type: "assistir", channels: cams, ...(h264 ? { h264: true } : {}) }));
+  await dorme(5000);
+  for (const c in got) got[c] = 0;
+  await dorme(10_000);
+  ws.close();
+  return { cams, qs: Object.fromEntries(cams.map((c) => [c, (got[c] ?? 0) / 10])), teto: teto ?? hello?.teto, hello };
+}
+
+const normal = await mede(false);
+const econ = await mede(true);
+const linha = (r) => r.cams.map((c) => `${c}:${r.qs[c].toFixed(1)}`).join(" ");
+console.log(`normal    ${linha(normal)}`);
+console.log(`econômico ${linha(econ)}`);
+console.log(`teto: ${JSON.stringify(normal.teto)}  detectando: ${JSON.stringify(normal.hello?.detectar)}`);
+
+const fracas = (r) => r.cams.filter((c) => r.qs[c] < MIN_QS);
+const problemas = [];
+if (!normal.cams.length) problemas.push("nenhuma câmera no hello");
+if (!normal.teto) problemas.push("o teto de detecção não respondeu");
+if (log && /Traceback|Error:/.test(readFileSync(log, "utf8"))) problemas.push("o registro da pilha tem erro (Traceback)");
+// Na produção, câmera fora do ar (ex.: TV box da chácara desligada) é aviso, não falha do build.
+const fn = fracas(normal);
+const fe = fracas(econ);
+if (SO_CONFERIR) {
+  if (fn.length || fe.length) console.log(`AVISO: câmeras abaixo de ${MIN_QS} quadros/s — normal [${fn}] econômico [${fe}]`);
+} else {
+  if (fn.length) problemas.push(`normal abaixo de ${MIN_QS} quadros/s nas câmeras ${fn}`);
+  if (fe.length) problemas.push(`econômico abaixo de ${MIN_QS} quadros/s nas câmeras ${fe}`);
+}
+if (problemas.length) falha(problemas.join("; "));
+if (!SO_CONFERIR) derruba();
+console.log("FUMACA OK");
+process.exit(0);
