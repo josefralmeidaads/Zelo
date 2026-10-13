@@ -16,15 +16,25 @@ if (-not $SemTeste) {
   if ($LASTEXITCODE -ne 0) { "TESTE FALHOU: produção intocada"; exit 1 }
 }
 
-# Para só o Zelo de produção: gateway (dist/index.js), detector e o start.cmd. A pilha de teste já
-# foi derrubada pelo teste; outros node (medidores, ferramentas) não casam com o filtro.
+# Com a tarefa do Windows instalada (scripts\instala-servico.ps1) o reinício passa por ela: parar a
+# tarefa primeiro, senão o Windows "religa" o que acabamos de parar e sobem dois.
+$tarefa = Get-ScheduledTask -TaskName "Zelo" -ErrorAction SilentlyContinue
+if ($tarefa) { Stop-ScheduledTask -TaskName "Zelo" }
+
+# Para só o Zelo de produção: gateway (dist/index.js), detector, start.cmd/servico.cmd. A pilha de
+# teste já foi derrubada pelo teste; outros node (medidores, ferramentas) não casam com o filtro.
 Get-CimInstance Win32_Process | Where-Object {
-  ($_.CommandLine -match 'dist[\\/]index|zelo_detector|start\.cmd') -and $_.Name -match '^(cmd|node|python)\.exe$'
+  ($_.CommandLine -match 'dist[\\/]index|zelo_detector|start\.cmd|servico\.cmd') -and $_.Name -match '^(cmd|node|python)\.exe$'
 } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep 3
 
-$log = Join-Path $logs ("producao-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".log")
-Start-Process cmd -ArgumentList '/c', (Join-Path $raiz 'scripts\start.cmd'), '>', $log, '2>&1' -WindowStyle Hidden | Out-Null
+if ($tarefa) {
+  Start-ScheduledTask -TaskName "Zelo"
+  $log = Join-Path $logs "servico.log"
+} else {
+  $log = Join-Path $logs ("producao-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".log")
+  Start-Process cmd -ArgumentList '/c', (Join-Path $raiz 'scripts\start.cmd'), '>', $log, '2>&1' -WindowStyle Hidden | Out-Null
+}
 $t0 = Get-Date
 do { Start-Sleep 2; $ok = Test-NetConnection 127.0.0.1 -Port 4800 -InformationLevel Quiet -WarningAction SilentlyContinue } until ($ok -or ((Get-Date) - $t0).TotalSeconds -gt 120)
 if (-not $ok) { "PRODUÇÃO NÃO SUBIU em 120 s (registro: $log)"; exit 1 }
