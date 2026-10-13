@@ -391,6 +391,14 @@ uv run zelo-detector    # roda o detector standalone
   satura). Painel: interruptor nativo no lugar da Radix → 26,6 KB comprimidos (92,8 no início do dia).
   Não gravar a câmera da Chácara enquanto o usuário usa: ela fica lenta para todos.
   Rollback: `backup/2026-10-13-antes-otimiza-final`.
+- **Branch `feat/inteligente` (13/10, noite; relatório `docs/relatorio-2026-10-13-inteligente.md`):**
+  a máquina vive com 440–500 MB livres. **Auto do modelo:** só a RAM crítica (< 300 MB por 30 s) troca
+  o modelo, direto ao 26n (o híbrido não poupa RAM: mantém o 26s por até 10 min); sobe ao 26s com
+  550 MB; **parte no 26s** com > 450 MB livres (`RAM_PARTIDA_MB`). **Fumaça leve** com < 1.200 MB livres
+  (detecta só a Garagem); a **pilha de teste recusa** subir com < 400 MB (`RAM_MIN`); fumaça e
+  medidores precisam **confirmar os quadros** (`recebi`, `confirma: true`), senão veem buracos de
+  3–8 s que o painel não tem. Rejeitado: portão de movimento por lente na Garagem (perde pessoa
+  parada). Rollback: `backup/2026-10-13-antes-inteligente`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

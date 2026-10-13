@@ -19,7 +19,8 @@ import time
 import cv2
 import numpy as np
 
-from .auto import Auto
+from . import auto as _auto
+from .auto import RAM_PARTIDA_MB, Auto
 from .model import Detection, Model, sozinho
 
 # Desvio médio da crominância (Cr/Cb) em relação ao neutro. Medido neste DVR:
@@ -96,9 +97,16 @@ class SobDemanda:
 
     def define_modo(self, modo: str) -> None:
         if modo == "auto":
-            # Começa no híbrido (o padrão medido) e deixa a folga decidir.
+            # Parte no 26s quando há RAM para carregá-lo sem chegar à crítica (13/10, noite): é o
+            # modo em que o Auto passa o dia, e partir no híbrido deixava a produção no 26n depois
+            # de um reinício com a máquina apertada (subir pede 550 MB livres). Sem essa folga,
+            # começa no híbrido e a folga decide.
+            primeira = self.auto is None
             self.auto = self.auto or Auto()
-            self._aplica(self.efetivo if self.efetivo in ("hibrido", "s") else "hibrido")
+            if primeira and self.efetivo != "s" and _auto.ram_livre_mb() > RAM_PARTIDA_MB:
+                self._aplica("s")
+            else:
+                self._aplica(self.efetivo if self.efetivo in ("hibrido", "s") else "hibrido")
         else:
             self.auto = None
             self._aplica(modo)

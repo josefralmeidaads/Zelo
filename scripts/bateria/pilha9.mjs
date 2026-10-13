@@ -14,8 +14,18 @@
 // Derrubar: powershell -File scripts/bateria/mata9.ps1     Passo a passo: docs/specs/nove-cameras.md
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { freemem, tmpdir } from "node:os";
 import { join } from "node:path";
+
+// Guarda da produção (13/10, noite): a pilha ocupa ~350–450 MB e roda AO LADO da produção. Com menos
+// de 400 MB livres ela empurraria a máquina para a RAM crítica (o detector de produção passaria ao
+// 26n e pausaria câmeras). Recusa; RAM_MIN=0 desliga (só com a produção parada).
+const RAM_MIN = Number(process.env.RAM_MIN ?? 400);
+const LIVRE = Math.round(freemem() / 1e6);
+if (LIVRE < RAM_MIN) {
+  console.log(`PILHA9 RECUSADA: RAM livre ${LIVRE} MB (mínimo ${RAM_MIN}); feche programas ou espere`);
+  process.exit(2);
+}
 
 const AQUI = import.meta.dirname;
 const RAIZ = join(AQUI, "..", "..").replaceAll("\\", "/");

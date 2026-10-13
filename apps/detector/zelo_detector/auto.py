@@ -25,8 +25,15 @@ _TICK_S = 15.0
 # Aperto: qualquer um sustentado por _DESCE_S faz descer um degrau. 26s -> híbrido
 # com aperto comum; híbrido -> 26n só com aperto sério, porque o híbrido é o piso que
 # mantém a detecção no IR (o 26n perde carro e pessoa em IR, medido em 08–09/10).
-_APERTO = {"s": (120.0, 80.0, 450.0), "hibrido": (170.0, 92.0, 300.0)}  # lat ms, CPU %, RAM MB
+_APERTO = {"s": (120.0, 80.0), "hibrido": (170.0, 92.0)}  # lat ms, CPU %
+# RAM: só a crítica troca o modelo, e direto para o 26n (13/10, noite). O híbrido não poupa RAM
+# em relação ao 26s: de dia ele carrega o 26n e mantém o 26s por até 10 min (_LIBERA_S); de noite
+# fica com os dois. A descida 26s -> híbrido por RAM (era abaixo de 450 MB) gastava ~120 MB a mais
+# justo quando faltava memória e trocava o modelo que vê mais gente pelo que vê menos. O 26n
+# sozinho é o único modo que devolve memória (o 26s sai na hora: ~59 MB).
 _RAM_CRITICA_MB = 300.0
+# Partida no 26s: carregar o modelo custa ~125 MB por um instante; com 450 livres fica acima da crítica.
+RAM_PARTIDA_MB = 450.0
 _DESCE_S = 30.0
 # Folga: todos juntos por _SOBE_S fazem subir um degrau.
 _LAT_FOLGA_MS = 60.0
@@ -39,7 +46,9 @@ _CPU_FOLGA = 60.0
 # gravações da Recanto das Flores o 26s viu pessoa em 243 quadros contra 150 do 26n (+62%,
 # conferido a olho: pessoas de verdade). Os 59 MB do 26s cabem: sobe com 700 e desce abaixo
 # de 450 (os mesmos 250 MB de histerese).
-_RAM_FOLGA_MB = 700.0
+# 13/10, noite: a máquina vive com 440–500 MB livres (app do Claude aberto) e a descida por RAM
+# agora é só abaixo de 300 (crítica, direto ao 26n): sobe com 550, a mesma histerese de 250 MB.
+_RAM_FOLGA_MB = 550.0
 _SOBE_S = 120.0
 _ESPERA_APOS_DESCER_S = 600.0
 _PESSOA_TRAVA_S = 30.0
@@ -144,21 +153,22 @@ class Auto:
         i = ORDEM.index(atual)
 
         lim = _APERTO.get(atual)
-        aperto = lim is not None and (lat > lim[0] or cpu > lim[1] or ram < lim[2])
-        if aperto and (not pessoa_recente or ram < _RAM_CRITICA_MB):
+        critica = lim is not None and ram < _RAM_CRITICA_MB
+        aperto = critica or (lim is not None and (lat > lim[0] or cpu > lim[1]))
+        if aperto and (not pessoa_recente or critica):
             self._folga_desde = None
             self._aperto_desde = self._aperto_desde or agora
             if agora - self._aperto_desde >= _DESCE_S:
                 self._aperto_desde = None
                 self._desceu_em = agora
-                return self._troca(atual, ORDEM[i - 1], lat, cpu, ram)
+                return self._troca(atual, "n" if critica else ORDEM[i - 1], lat, cpu, ram)
             return None
         self._aperto_desde = None
 
         if atual == "n":
             # Volta ao piso (híbrido) assim que o aperto sério passa e fica 2 min fora.
             lim = _APERTO["hibrido"]
-            folga = lat < lim[0] * 0.7 and cpu < lim[1] - 15 and ram > lim[2] * 2
+            folga = lat < lim[0] * 0.7 and cpu < lim[1] - 15 and ram > _RAM_CRITICA_MB * 2
         else:
             # Latência estimada no 26s: a medida se já rodou; senão 26n × fator.
             lat_n = self._media.get(dia, lat)

@@ -4,9 +4,14 @@
 // econômico, que o teto de detecção responde e que o detector não quebrou; derruba a pilha.
 // Com --porta=4800 --so-conferir só confere a produção (não sobe nem derruba nada).
 // Saída: 0 = passou, 1 = falhou (o motivo vai na última linha).
+// Leve (automática com menos de 1.200 MB livres, ou --leve; --completa força a completa): detecta só
+// na Garagem (duas lentes) em vez de 6 câmeras — a pilha de teste ocupa ~350–450 MB e, rodada com a
+// máquina apertada ao lado da produção, empurrava a RAM livre para a crítica. O vídeo das 7 câmeras
+// é conferido igual.
 // Uso: node scripts/fumaca.mjs            |  node scripts/fumaca.mjs --porta=4800 --so-conferir
 import { execSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { freemem } from "node:os";
 import { join } from "node:path";
 
 const RAIZ = join(import.meta.dirname, "..");
@@ -16,6 +21,8 @@ const opc = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split("=")[1] ?
 const PORTA = Number(opc("porta", "4801"));
 const SO_CONFERIR = args.includes("--so-conferir");
 const MIN_QS = Number(opc("min", "8")); // quadros/s mínimos por câmera nos 10 s medidos
+const LIVRE_MB = Math.round(freemem() / 1e6); // no Windows: a mesma "RAM disponível" do detector
+const LEVE = args.includes("--leve") || (!args.includes("--completa") && LIVRE_MB < 1200);
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const falha = (m) => {
   console.log(`FUMACA FALHOU: ${m}`);
@@ -37,9 +44,12 @@ if (!SO_CONFERIR) {
   const reais = existsSync(join(RAIZ, "apps/detector/gravacoes/cam6-1310-manha.mkv"));
   const env = {
     ...process.env,
-    ...(reais ? { CENARIO: "real7", DET: "1,2,3,5,6,7", ZELO_DUAS_LENTES: "6" } : { CAMS: "7", HORA: "dia" }),
+    ...(reais
+      ? { CENARIO: "real7", DET: LEVE ? "6" : "1,2,3,5,6,7", ZELO_DUAS_LENTES: "6" }
+      : { CAMS: "7", HORA: "dia", ...(LEVE ? { DET: "1" } : {}) }),
     TETO: "auto",
   };
+  console.log(`fumaça ${LEVE ? "leve" : "completa"} (RAM livre ${LIVRE_MB} MB)`);
   const p = spawn("node", [join(B, "pilha9.mjs")], { env, stdio: ["ignore", "pipe", "pipe"] });
   const anota = (d) => {
     try {
@@ -50,6 +60,7 @@ if (!SO_CONFERIR) {
   p.stderr.on("data", anota);
   const t0 = Date.now();
   while (!readFileSync(log, "utf8").includes("PILHA9 NO AR")) {
+    if (readFileSync(log, "utf8").includes("PILHA9 RECUSADA")) falha("RAM livre abaixo de 400 MB: a pilha de teste não subiu (a produção não foi tocada)");
     if (Date.now() - t0 > 150_000) falha("a pilha de teste não subiu em 150 s");
     await dorme(1000);
   }
@@ -60,6 +71,10 @@ async function mede(h264) {
   const ws = new WebSocket(`ws://127.0.0.1:${PORTA}/ws`);
   ws.binaryType = "arraybuffer";
   const got = {};
+  // Confirma os quadros como o painel (`recebi` a cada 100 ms): sem isso o gateway usa a regra
+  // antiga do bufferedAmount e o medidor via buracos de 3–8 s que o painel não tem (13/10).
+  let recebidos = 0;
+  const ack = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "recebi", n: recebidos })), 100);
   let hello = null;
   let teto = null;
   ws.onmessage = (e) => {
@@ -69,6 +84,7 @@ async function mede(h264) {
       if (m.type === "teto") teto = m;
       return;
     }
+    recebidos++;
     const k = new DataView(e.data).getUint32(0, true);
     const h = JSON.parse(new TextDecoder().decode(new Uint8Array(e.data, 4, k)));
     got[h.channel] = (got[h.channel] ?? 0) + 1;
@@ -76,10 +92,11 @@ async function mede(h264) {
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro))).catch(() => falha(`gateway não responde na porta ${PORTA}`));
   await dorme(500);
   const cams = Object.keys(hello?.nomes ?? {}).map(Number);
-  ws.send(JSON.stringify({ type: "assistir", channels: cams, ...(h264 ? { h264: true } : {}) }));
+  ws.send(JSON.stringify({ type: "assistir", channels: cams, confirma: true, ...(h264 ? { h264: true } : {}) }));
   await dorme(5000);
   for (const c in got) got[c] = 0;
   await dorme(10_000);
+  clearInterval(ack);
   ws.close();
   return { cams, qs: Object.fromEntries(cams.map((c) => [c, (got[c] ?? 0) / 10])), teto: teto ?? hello?.teto, hello };
 }
@@ -107,5 +124,6 @@ if (SO_CONFERIR) {
 }
 if (problemas.length) falha(problemas.join("; "));
 if (!SO_CONFERIR) derruba();
+console.log(`RAM livre: ${LIVRE_MB} MB antes, ${Math.round(freemem() / 1e6)} MB agora`);
 console.log("FUMACA OK");
 process.exit(0);

@@ -1,5 +1,15 @@
 # TODO
 
+## Branch feat/inteligente (13/10/2026, noite) — relatório em docs/relatorio-2026-10-13-inteligente.md
+
+- [x] Auto do modelo: RAM só a crítica troca (direto ao 26n); sobe com 550; parte no 26s com > 450.
+- [x] Fumaça leve com pouca RAM; pilha de teste recusa com < 400 MB; fumaça confirma os quadros.
+- [x] Medido e rejeitado: portão por lente na Garagem (perde pessoa parada por até 2 s).
+- [ ] `scripts/bateria/ab-prioridade.mjs` e outros medidores antigos não confirmam os quadros: os
+  quadros/s deles têm os buracos da regra antiga (a inferência medida vale). Corrigir ao reusar.
+- [ ] Observar 1 dia de produção: quantas vezes a RAM chega à crítica (`auto: s -> n` no
+  `logs/servico.log`). Se for frequente, o próximo passo é a RAM (16 GB ou fechar o app do Claude).
+
 ## Rodada final de 13/10/2026 (tarde, branch feat/otimiza-final)
 
 - [x] **Tarefa do Windows rodava o Zelo em prioridade "abaixo do normal"** (padrão 7 das tarefas

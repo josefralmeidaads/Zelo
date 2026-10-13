@@ -67,6 +67,11 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
 - **Não decodificar o substream de quem só assiste em H.264** (12/10): 0,65% de um núcleo por
   câmera; mexe na foto de fechar o ao vivo e na entrada de um painel em JPEG. Fica para
   quando houver mais de 8 câmeras.
+- **Portão de movimento por lente na Garagem** (13/10, noite, `scripts/bateria/avalia_lentes.py`):
+  −21% de inferências de lente (1.854 → 1.456 em 15 min, ~0,44/s, <1% da GPU), mas 3 pessoas reais
+  ficaram até 2 s sem caixa (a lente "parada" não via quem estava quieto e passou do limiar).
+- **Descer do 26s ao híbrido por RAM** (até 13/10): o híbrido não poupa RAM em relação ao 26s
+  (carrega o 26n e mantém o 26s por até 10 min). Só a RAM crítica (< 300 MB) troca, direto ao 26n.
 - **Confirmar em 66 ms também o aviso comum** e **acordar no movimento a cada pausa**
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
