@@ -275,7 +275,7 @@ class Config:
     def econ_hevc_hz(self) -> int:
         """Quadros/s do JPEG de câmera sem H.264 (HEVC) para painéis econômicos (camera.Canal).
         0 = manda como o vídeo normal."""
-        return max(0, min(15, _int("ZELO_ECON_HEVC_HZ", 11)))
+        return max(0, min(15, _int("ZELO_ECON_HEVC_HZ", 10)))
 
     @property
     def duas_lentes(self) -> frozenset[int]:

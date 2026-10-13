@@ -362,8 +362,8 @@ class Canal:
         # no celular): quem pediu o econômico recebe o vídeo normal (JPEG) desta câmera.
         self.sem_h264 = False
         # ...e esse JPEG, quando só painéis econômicos assistem, sai econômico também: imagem
-        # menor, mais comprimida e a ZELO_ECON_HEVC_HZ quadros/s (padrão 11, o piso pedido; medido
-        # com 10 em 13/10: 4G de 8 Mbps 5,2 -> 15,9 quadros/s em todas, atraso 1.093 -> 74 ms).
+        # menor, mais comprimida e a ZELO_ECON_HEVC_HZ quadros/s (padrão 10; medido em 13/10: 4G de
+        # 8 Mbps 5,2 -> 15,9 quadros/s em todas, atraso 1.093 -> 74 ms; com 11 o atraso subiu).
         # (pilha real das 7 câmeras, 4G de 8 Mbps): com o JPEG cheio das duas HEVC o celular
         # recebia 4–5 quadros/s de TODAS as câmeras, com 1 s de atraso.
         self._econ_cad = _Cadencia(cfg.econ_hevc_hz or 15, cfg.vivo_folga)

@@ -1,5 +1,17 @@
 # TODO
 
+## Branch feat/estabilidade-7 (13/10/2026, tarde) — relatório em docs/relatorio-2026-10-13-estabilidade-7.md
+
+- [x] Seletor do teto 4 · 5 · 6 · Auto; bateria 4×5×6 com as 7 câmeras reais.
+- [x] Pacote corrompido não derruba a câmera; painel 10% mais leve.
+- [ ] **Usuário:** TV box da chácara fora do ar desde ~12h32 (religar; "VPN sempre ativa").
+- [ ] **Usuário:** WDR/contraluz do canal 3 no DVR (pessoa na porta clara vira silhueta).
+- [ ] **Usuário:** Garagem e Recanto mandam ~12 quadros/s de fábrica; subir o fluxo extra para 15.
+- [ ] **Usuário:** canal 4 sem detecção (por escolha); ligar em Ajustes se quiser.
+- [ ] Preact no lugar do react-dom (−~40 KB comprimidos no painel): pede teste completo do painel.
+- [ ] 4G bom com 7 câmeras: 13–14 quadros/s, mas atraso 0,5–0,9 s nesta bateria (74 ms na
+  anterior, com 10 quadros/s nas HEVC — já voltou para 10). Remedir.
+
 ## Branch feat/deteccao-7-cameras (13/10/2026, fim da manhã) — relatório em docs/relatorio-2026-10-13-deteccao-7.md
 
 - [x] Garagem e Recanto das Flores ligadas (câmeras 6 e 7) e detectando; canal 4 só ao vivo.

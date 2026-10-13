@@ -361,6 +361,14 @@ uv run zelo-detector    # roda o detector standalone
   para o serviço aceitar) vai ao registro. Lição: depois de mexer no detector, subir a pilha de
   teste antes da produção (um `NameError` no leitor de comandos só apareceu ao subir).
   Rollback: `backup/2026-10-13-antes-deteccao-7`.
+- **Branch `feat/estabilidade-7` (13/10, tarde; relatório `docs/relatorio-2026-10-13-estabilidade-7.md`):**
+  seletor do teto **4 · 5 · 6 · Auto**; bateria intercalada `scripts/bateria/ab-tetos.sh` (4×5×6
+  com as 7 câmeras reais, `CENARIO=real7` na pilha9): custo dentro do ruído entre os três (o portão
+  de movimento faz o custo seguir o que se mexe). **Pacote corrompido é pulado** em vez de derrubar
+  a câmera (`camera._RUINS_MAX`). Painel: Ajustes e Avisos sob demanda (`React.lazy`) e sem
+  tailwind-merge: JS inicial 92,8 → 83,2 KB comprimido. JPEG econômico das HEVC a 10 quadros/s
+  (`ZELO_ECON_HEVC_HZ`; 11 piorou o atraso no 4G). `ZELO_ANDANDO` no canal 3 não acrescentou nada.
+  Rollback: `backup/2026-10-13-antes-estabilidade-7`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
