@@ -369,6 +369,19 @@ uv run zelo-detector    # roda o detector standalone
   tailwind-merge: JS inicial 92,8 → 83,2 KB comprimido. JPEG econômico das HEVC a 10 quadros/s
   (`ZELO_ECON_HEVC_HZ`; 11 piorou o atraso no 4G). `ZELO_ANDANDO` no canal 3 não acrescentou nada.
   Rollback: `backup/2026-10-13-antes-estabilidade-7`.
+- **Branch `feat/operacao` (13/10, tarde; relatório `docs/relatorio-2026-10-13-operacao.md`):**
+  **reiniciar a produção só com `powershell -File scriptseinicia-producao.ps1`**: constrói, roda o
+  teste de fumaça (`scripts/fumaca.mjs`: pilha de teste com as 7 câmeras, vídeo normal e econômico,
+  teto, erros) e só então reinicia; no fim confere a produção. **Tarefa do Windows "Zelo"**
+  (`scripts/instala-servico.ps1`, desfaz com `remove-servico.ps1`): sobe ao entrar no Windows e
+  `scripts/servico.cmd` religa o gateway 10 s depois de cair (a opção "reiniciar se falhar" da
+  tarefa NÃO funciona quando o programa sai com erro: medido, não voltou em 3 min). Registro em
+  `logs/servico.log`. **`GET /saude`** no gateway (JSON: detector, fase de cada conexão, teto,
+  memória). **Backup diário** de `.zelo-estado.json` e `caixas.json` em `.zelo-backup/` (14 dias).
+  **Painel em Preact** (alias no `vite.config.ts`; o código continua escrito em React): JS inicial
+  92,8 → 32,2 KB comprimido; todas as abas, interruptores, teto, normal e econômico conferidos.
+  Conexão antiga não avisa mais "parado" depois da nova dizer "streaming".
+  Rollback: `backup/2026-10-13-antes-operacao`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

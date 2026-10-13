@@ -5,12 +5,12 @@
 Decisão do usuário: otimizar e escalar **nesta máquina, com 8 GB** (os 16 GB ficam para depois).
 
 **Agora (o que mais rende nesta máquina):**
-- [ ] Teste automático na pilha de teste antes de cada reinício da produção.
-- [ ] Zelo subindo sozinho no boot e religando se cair (tarefa agendada do Windows; o usuário instala).
-- [ ] Página de saúde (`/saude`), métricas e backup diário do estado (zonas, avisos, ajustes).
+- [x] Teste automático na pilha de teste antes de cada reinício da produção (`scripts/reinicia-producao.ps1`).
+- [x] Zelo subindo sozinho ao entrar no Windows e religando em 10 s se cair (tarefa "Zelo").
+- [x] Página de saúde (`/saude`) e backup diário do estado. Métricas Prometheus ficam para outra máquina (sem coletor aqui).
 - [ ] Remedir o 4G bom com as 7 câmeras (74 ms × 0,5–0,9 s entre as duas últimas baterias).
-- [ ] Configuração num arquivo só, conferida na partida (~60 opções hoje espalhadas).
-- [ ] Painel em Preact (~40 KB comprimidos a menos), com teste completo no PC e no celular.
+- [ ] Configuração num arquivo só, conferida na partida (~60 opções). Organização, não desempenho: depois.
+- [x] Painel em Preact: JS inicial 83,2 → 32,2 KB comprimido (−61%); conferido em todas as abas.
 
 **Só com outra máquina ou 16+ câmeras** (nesta, o que falta é RAM; mais processos comeriam RAM e
 lote aumentaria o atraso na Iris Xe):
