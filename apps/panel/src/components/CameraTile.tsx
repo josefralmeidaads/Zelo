@@ -1,3 +1,4 @@
+import { aspectoDoQuadro } from "@/lib/quadro";
 import type { Box, BuscaMsg, Ponto } from "@zelo/protocol";
 import { Loader2, Lock, Maximize2, Search, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -118,7 +119,8 @@ export function CameraTile({
   // essa proporção e a imagem ocupa a largura toda, sem faixas pretas dos lados. Antes do
   // primeiro quadro vale a da última foto (mesmo stream), para a tela não pular.
   const [dim, setDim] = useState<[number, number] | null>(null);
-  const [lw, lh] = dim ?? (view?.snapshot ? [view.snapshot.width, view.snapshot.height] : [16, 9]);
+  const [lw, lh] = dim ?? (view?.snapshot ? [view.snapshot.width, view.snapshot.height] : [0, 0]);
+  const { aspecto, alta } = aspectoDoQuadro(lw, lh);
   // Zonas lidas no laço de pintura sem refazer a assinatura dos quadros.
   const camadasRef = useRef(camadas);
   camadasRef.current = camadas;
@@ -225,12 +227,13 @@ export function CameraTile({
   const stats = view?.stats;
 
   return (
-    <div className={`flex flex-col overflow-hidden border-y bg-card sm:rounded-lg sm:border ${onAbrir ? "rounded-lg border" : ""}`}>
-      {/* área de vídeo */}
-      <div
-        className="relative aspect-[var(--asp)] bg-black sm:aspect-video"
-        style={{ "--asp": `${lw} / ${lh}` } as React.CSSProperties}
-      >
+    <div
+      className={`flex flex-col overflow-hidden border-y bg-card sm:rounded-lg sm:border ${onAbrir ? "rounded-lg border" : ""} ${
+        alta ? "row-span-2" : ""
+      }`}
+    >
+      {/* área de vídeo: proporção das Intelbras, salvo câmera de duas lentes (lib/quadro.ts) */}
+      <div className="relative bg-black" style={{ aspectRatio: aspecto }}>
         <canvas
           ref={canvasRef}
           className={`h-full w-full object-contain ${

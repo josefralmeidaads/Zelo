@@ -1,3 +1,4 @@
+import { aspectoDoQuadro } from "@/lib/quadro";
 import { ImageOff, Play } from "lucide-react";
 import { useRef } from "react";
 import { Switch } from "@/components/ui/switch";
@@ -41,6 +42,8 @@ export function SnapshotCard({
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const foto = view?.snapshot;
+  // mesma proporção do ao vivo: a das Intelbras, salvo câmera de duas lentes (lib/quadro.ts)
+  const { aspecto, alta } = aspectoDoQuadro(foto?.width, foto?.height);
   // JPEG (leve) quando existe; fotos antigas, de antes do JPEG, só têm PNG.
   useImagemNoCanvas(
     canvasRef,
@@ -57,12 +60,12 @@ export function SnapshotCard({
       : { texto: "sem detecção", cor: "bg-muted-foreground/60" };
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
+    <div className={`flex flex-col overflow-hidden rounded-lg border bg-card ${alta ? "row-span-2" : ""}`}>
       <button
         type="button"
         onClick={onAbrir}
-        className="group relative aspect-[var(--asp)] bg-black text-left sm:aspect-video"
-        style={{ "--asp": foto ? `${foto.width} / ${foto.height}` : "16 / 9" } as React.CSSProperties}
+        className="group relative bg-black text-left"
+        style={{ aspectRatio: aspecto }}
         title="Abrir esta câmera ao vivo"
       >
         <canvas ref={canvasRef} className="h-full w-full object-contain" />

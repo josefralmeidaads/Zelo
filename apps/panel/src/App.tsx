@@ -238,7 +238,8 @@ export function App() {
   // três colunas (9 = grade 3×3, nenhuma câmera sozinha na última linha); com 7 ou 8, quatro.
   const n = channels.length;
   const largas = n <= 4 ? "" : n === 7 || n === 8 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3";
-  const classeGrade = `grid gap-2 p-2 sm:grid-cols-2 sm:gap-3 sm:p-3 ${colunas === "2" ? "grid-cols-2" : "grid-cols-1"} ${largas}`;
+  // items-start: um cartão mais alto (câmera de duas lentes) não estica o vizinho da linha
+  const classeGrade = `grid items-start gap-2 p-2 sm:grid-cols-2 sm:gap-3 sm:p-3 ${colunas === "2" ? "grid-cols-2" : "grid-cols-1"} ${largas}`;
   const denso = colunas === "2";
 
   const tile = (ch: number, sozinha: boolean) => (
