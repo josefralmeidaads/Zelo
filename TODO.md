@@ -1,5 +1,25 @@
 # TODO
 
+## Rodada final de 13/10/2026 (tarde, branch feat/otimiza-final)
+
+- [x] **Tarefa do Windows rodava o Zelo em prioridade "abaixo do normal"** (padrão 7 das tarefas
+  agendadas): perdia CPU para os outros programas. Agora prioridade 4 (normal), conferido nos processos.
+- [x] Garagem: objeto de 14×13 px no balcão saía PESSOA 0,41 em 78% dos quadros → marcado "não é
+  pessoa" ali. Regra geral de forma (caixa minúscula e quadrada não é pessoa) em avaliação.
+- [x] Canal 3: "CARRO" falso na prateleira da esquerda (0,41) e na borda de baixo (0,33) → marcados
+  "não é veículo"; o carro real na porta continua detectado.
+- [x] Canal 3 e Chácara sem detecção (estavam fora da lista) → religados. Lista atual: 1, 2, 3, 4,
+  Chácara, Garagem (teto 6; a Recanto ficou fora — escolha no painel).
+- [ ] **Usuário — TV box da chácara cai de novo** (Tailscale sem resposta, "rx 0"): no Tailscale da
+  TV box ligar "VPN sempre ativa", tirar o Tailscale da otimização de bateria do Android e, se der,
+  ligar a TV box no cabo. Sem ela a câmera da Chácara some no Zelo (o app da câmera funciona pela
+  nuvem do fabricante).
+- [ ] **Usuário — RAM**: o app do Claude aberto ocupa ~1,9 GB dos 8 GB; fechado, o Zelo fica no 26s
+  (o modelo que vê melhor) com mais folga.
+- [ ] Não gravar a câmera da Chácara em paralelo enquanto o usuário usa: ela é fraca e fica lenta para
+  todos (visto 15h03–15h10).
+- [ ] Medição de detecção de todas as câmeras com as gravações da tarde (`scripts/bateria/avalia_deteccao.py`).
+
 ## Plano combinado em 13/10/2026 (pesquisa em docs/pesquisa-2026-10-13-infra.md)
 
 Decisão do usuário: otimizar e escalar **nesta máquina, com 8 GB** (os 16 GB ficam para depois).

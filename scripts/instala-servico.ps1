@@ -7,8 +7,10 @@ $acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument ("/c `"" + (Join-Pa
 $gatilho = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $ajustes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
   -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) `
-  -MultipleInstances IgnoreNew
+  -MultipleInstances IgnoreNew -Priority 4
+# Prioridade 4 = normal. O padrão de tarefa agendada é 7 (abaixo do normal): medido em 13/10, o
+# gateway e o detector rodavam "BelowNormal" e perdiam CPU para os outros programas da máquina.
 $quem = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName "Zelo" -Action $acao -Trigger $gatilho -Settings $ajustes -Principal $quem `
   -Description "Zelo: sobe ao entrar no Windows e religa se cair (scripts\servico.cmd)" -Force | Out-Null
-"tarefa Zelo registrada: sobe ao entrar no Windows, religa 1 min depois se cair"
+"tarefa Zelo registrada: sobe ao entrar no Windows, prioridade normal; servico.cmd religa 10 s depois de cair"
