@@ -488,20 +488,16 @@ class Canal:
         # Em `hibrido` cada subtype tem um papel fixo; com um stream só, o papel
         # depende de alguém estar assistindo.
         if sub != self.display_sub:
-            kind = "deteccao"
+            papeis = ("deteccao",)
         elif sub != self.detect_sub:
-            kind = "video"
+            papeis = ("video",)
         else:
-            kind = "video" if self.state.vendo else "deteccao"
-        emit(
-            {
-                "type": "phase",
-                "channel": self.channel,
-                "phase": phase,
-                "detail": detail,
-                "stream": kind,
-            }
-        )
+            # Uma conexão só faz os dois papéis (câmeras de um stream): a fase vale para os dois.
+            # Antes o rótulo dependia de alguém estar assistindo naquele instante, e um
+            # "conectando" ficava preso no papel errado (13/10, visto na /saude).
+            papeis = ("deteccao", "video")
+        for kind in papeis:
+            emit({"type": "phase", "channel": self.channel, "phase": phase, "detail": detail, "stream": kind})
 
     def on_frame(self, sub: int, frame: av.VideoFrame, codec: str) -> None:
         now = time.time()
