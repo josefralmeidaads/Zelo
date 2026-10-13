@@ -94,11 +94,13 @@ const http = createServer((req, res) => {
     const cameras = Object.fromEntries(
       [...fases].map(([k, v]) => [k, { fase: v.fase, ha_s: Math.round((agora - v.desde) / 1000) }]),
     );
+    // inclui o sinal de vida (a cada 5 s), que não vira mensagem: só o cão de guarda o vê
+    const falou = Math.max(detectorFalouEm, detector.ouvidoEm ?? 0);
     const quedas = [...fases.values()].filter((v) => v.fase !== "streaming" && v.fase !== "parado").length;
     const corpo = {
-      ok: agora - detectorFalouEm < 30_000 && quedas === 0,
+      ok: agora - falou < 30_000 && quedas === 0,
       ligado_ha_min: Math.round((agora - subiuEm) / 60_000),
-      detector_falou_ha_s: detectorFalouEm ? Math.round((agora - detectorFalouEm) / 1000) : null,
+      detector_falou_ha_s: falou ? Math.round((agora - falou) / 1000) : null,
       conexoes_com_problema: quedas,
       cameras,
       teto: tetoAgora,

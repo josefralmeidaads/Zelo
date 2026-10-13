@@ -40,7 +40,7 @@ export class Detector extends EventEmitter {
   // Cão de guarda de fora: o detector manda um sinal de vida a cada 5 s. Em 11/10 ele ficou
   // parado 16 min com o processo vivo e nada o religou. Calado por SILENCIO_MS = travado:
   // mata o processo, e o "exit" abaixo o sobe de novo.
-  private ouvidoEm = 0;
+  ouvidoEm = 0;
   private calado = 0; // conferências seguidas em silêncio (2 = travado; 1 pode ser o PC acordando)
   private vigia: NodeJS.Timeout | undefined;
 
