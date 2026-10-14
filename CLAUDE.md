@@ -424,6 +424,12 @@ einicia-producao.ps1`**: constrói, roda o
   Git Bash daqui: checar porta com `(echo > /dev/tcp/127.0.0.1/4900)`. `logs/servico.log` não separa
   por dia: conferir a data antes de culpar uma medição. Rejeitado: JPEG com Huffman otimizado.
   Rollback: `backup/2026-10-14-antes-rodada-14`.
+- **Câmera 8 "Casa da Roça" no ar (14/10, ~18h30) — o cliente fecha em 8 câmeras.** Xiongmai
+  XM535 (10.0.0.155, chácara, pela TV box `btv-b13`), stream menor HEVC 640×720, uma conexão para os
+  dois papéis. **Câmera Xiongmai não usa `admin`:** usuário/senha gerados pelo app vêm no caminho e
+  a própria câmera os informa sem senha pelo ONVIF (8899, `GetProfiles` + `GetStreamUri`; o
+  ZELO_SECURITY_IA fazia assim). Antes disso foram 7 recusas (401) tentando `admin`. O stream
+  anunciado pelo ONVIF como H.264 800×448 é HEVC 640×720 de verdade.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

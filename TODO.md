@@ -9,11 +9,11 @@
 - [x] Medido e rejeitado: JPEG com Huffman otimizado / progressivo (−1,5% a −6% de bytes por 2–5× o tempo).
 - [ ] **Usuário:** no iPhone em 4G, abrir o app, tocar num canal do DVR e em "Todas ao vivo": a imagem
   deve aparecer quase na hora e já no econômico (registro: `[painel] iPhone assiste em econômico`).
-- [ ] **Usuário:** câmera 8 (Xiongmai XM535, 10.0.0.155, app iCSee/XMEye — não é o CareCam da Chácara):
-  em 14/10 recusou 7 vezes (401) `admin` com as senhas conhecidas; rota e `.env` prontos. No app:
-  ver o usuário em "Gerenciamento de usuários" (Garagem/Recanto usam usuário de 4 letras) ou definir
-  senha nova em "Alterar senha do dispositivo" (só letras e números), esperar ≥ 30 min e chamar o
-  Claude para gravar pela janela e testar com uma tentativa só.
+- [x] Câmera 8 **"Casa da Roça"** (Xiongmai XM535, 10.0.0.155, chácara) no ar desde 14/10 ~18h30:
+  usuário e senha são gerados pelo app (4 letras + 8 caracteres, não `admin`) e a própria câmera os
+  informa pelo ONVIF sem senha (porta 8899, `GetStreamUri`), como a Garagem e o Recanto. Stream
+  menor: HEVC 640×720 (uma imagem em pé), 12,6 quadros/s no ao vivo. **O cliente terá 8 câmeras.**
+- [ ] Câmera 8 detectando: o teto é 6 (hoje 1–6); para ela detectar, escolher no painel qual sai.
 - [ ] Inferência: quadro em I420 direto ao OpenVINO (conversão e redução na GPU, ~1 ms de CPU a menos
   por inferência) — só com validação de precisão em todas as câmeras.
 - [ ] Push de zona com a conexão da Apple sempre quente (hoje fecha após 10 min parada; quem aparece
