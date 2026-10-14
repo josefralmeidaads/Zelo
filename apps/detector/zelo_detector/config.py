@@ -295,6 +295,14 @@ class Config:
         return max(0, min(15, _int("ZELO_ECON_HEVC_HZ", 10)))
 
     @property
+    def ponte_s(self) -> float:
+        """Ponte do ao vivo (camera.Canal._emite_ponte): até tantos segundos depois de abrir o
+        stream do ao vivo de uma câmera que já detecta, o painel recebe o quadro do stream de
+        detecção reduzido ao tamanho do ao vivo, até chegar o 1º quadro de verdade. 0 = desliga
+        (o painel espera o stream do ao vivo abrir, ~0,7 s pelo Tailscale)."""
+        return max(0.0, min(15.0, _float("ZELO_PONTE_S", 5.0)))
+
+    @property
     def duas_lentes(self) -> frozenset[int]:
         """Câmeras de duas lentes empilhadas (a imagem é uma em cima da outra): cada metade
         vira uma inferência (camera.Canal._infere). ZELO_DUAS_LENTES="6"."""

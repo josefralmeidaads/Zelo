@@ -251,6 +251,48 @@ def test_pessoa_minuscula_e_quadrada_sai_e_pessoa_de_verdade_fica():
     assert capacete in _forma([capacete], W, H, 0) or True  # 0 = quem chama nem chama (desligado)
 
 
+def test_ponte_cobre_o_ao_vivo_que_abre_com_o_quadro_da_deteccao():
+    import av
+
+    c = _canal(2, 8.0, detectar=True)
+    c.aplicar()  # só a detecção aberta
+    assert c._ponte_ate == 0.0
+    _ve(c, True)  # abre o ao vivo: a ponte vale até o 1º quadro dele (no máximo ZELO_PONTE_S)
+    assert c._ponte_ate > time.time()
+    c.state.detectar = False  # daqui em diante sem modelo (o teste não infere)
+    principal = av.VideoFrame.from_ndarray(np.zeros((720, 1280, 3), np.uint8), format="bgr24")
+    quadros.clear()
+    c.on_frame(0, principal.reformat(format="yuv420p"), "hevc")
+    assert len(quadros) == 1 and quadros[0]["ponte"] is True
+    # sem o tamanho do ao vivo ainda: largura do ao vivo menor, na proporção do quadro
+    assert (quadros[0]["stats"]["width"], quadros[0]["stats"]["height"]) == (352, 198)
+    sub = av.VideoFrame.from_ndarray(np.zeros((240, 352, 3), np.uint8), format="bgr24").reformat(format="yuv420p")
+    c._emit_cad.proximo = 0.0
+    c.on_frame(1, sub, "h264")  # chegou o ao vivo de verdade: a ponte acaba
+    assert c._ponte_ate == 0.0 and c._vivo_dims == (352, 240)
+    assert "ponte" not in quadros[-1]
+    n = len(quadros)
+    c._emit_cad.proximo = 0.0
+    c.on_frame(0, principal.reformat(format="yuv420p"), "hevc")
+    assert len(quadros) == n  # o stream de detecção não manda mais nada ao painel
+    # na próxima abertura a ponte já sai no tamanho do substream (o painel não muda de proporção)
+    c._ponte_ate = time.time() + 5
+    c._emit_cad.proximo = 0.0
+    c.on_frame(0, principal.reformat(format="yuv420p"), "hevc")
+    assert (quadros[-1]["stats"]["width"], quadros[-1]["stats"]["height"]) == (352, 240)
+    c.stop()
+    # ZELO_PONTE_S=0: nada de ponte
+    os.environ["ZELO_PONTE_S"] = "0"
+    try:
+        c = _canal(2, 8.0, detectar=True)
+        c.aplicar()
+        _ve(c, True)
+        assert c._ponte_ate == 0.0
+        c.stop()
+    finally:
+        del os.environ["ZELO_PONTE_S"]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_") and callable(f):

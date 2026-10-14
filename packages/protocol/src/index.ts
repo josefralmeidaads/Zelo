@@ -84,6 +84,12 @@ export interface FrameMsg {
   jpeg: string; // data base64 (sem prefixo data:)
   boxes: Box[];
   stats: ChannelStats;
+  /**
+   * Quadro da "ponte" (14/10): tirado do stream de detecção, já no tamanho do ao vivo, enquanto
+   * o stream do ao vivo desta câmera abre (~0,7 s pelo Tailscale). O painel econômico também o
+   * recebe até o 1º quadro-chave H.264 dele. Some no 1º quadro do ao vivo de verdade.
+   */
+  ponte?: true;
 }
 
 /**

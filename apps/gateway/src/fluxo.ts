@@ -113,6 +113,11 @@ export class Fluxo {
     return entraram;
   }
 
+  /** Esta câmera (H.264) ainda espera o 1º quadro-chave neste painel? (ponte do ao vivo) */
+  aguardaChave(canal: number): boolean {
+    return this.#esperaChave.has(canal);
+  }
+
   /**
    * Quadro-chave guardado, mandado a quem acabou de entrar para já ter imagem. Conta como
    * vídeo em voo, mas a câmera continua esperando o próximo quadro-chave ao vivo (os pacotes

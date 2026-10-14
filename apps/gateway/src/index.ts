@@ -761,7 +761,11 @@ detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
     // painel normal: só JPEG; econômico: só H.264, salvo câmera que não tem H.264 e câmera
     // em que o decodificador deste painel falhou (jpegSo)
     const querVideo = f.h264 && !semH264.has(cab.channel) && !jpegSo.get(ws)?.has(cab.channel);
-    if (video !== querVideo) continue;
+    // Ponte (14/10, camera.py): enquanto o ao vivo da câmera abre, o detector manda JPEG tirado
+    // do stream de detecção; o painel econômico o recebe até o 1º quadro-chave H.264 dele
+    // (4G: o canal do DVR mostrava imagem em ~0,8 s; com a ponte, no 1º quadro da detecção).
+    const ponte = cab.ponte === true && querVideo && !video && f.aguardaChave(cab.channel);
+    if (video !== querVideo && !ponte) continue;
     const filaCheia = ws.bufferedAmount > MAX_BUFFERED;
     if (f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora)) ws.send(bin);
   }

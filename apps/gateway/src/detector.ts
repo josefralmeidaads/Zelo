@@ -23,6 +23,7 @@ export interface CabecalhoQuadro {
   channel: number;
   type?: "frame" | "video";
   key?: boolean;
+  ponte?: boolean;
 }
 
 // Sem nenhum byte do detector por este tempo, ele é dado como travado. O sinal de vida vem

@@ -437,6 +437,10 @@ class Canal:
         # Só com painel econômico: o último quadro decodificado fica guardado sem converter
         # (vira BGR uma vez, na foto de quando fecham o ao vivo).
         self._ultimo_q: tuple[av.VideoFrame, float] | None = None
+        # Ponte do ao vivo: até quando o stream de detecção cobre o ao vivo que está abrindo, e
+        # o tamanho do quadro do ao vivo (para a ponte sair igual a ele; ver _emite_ponte).
+        self._ponte_ate = 0.0
+        self._vivo_dims: tuple[int, int] | None = None
         self._assistia = False
         self._vseq = 0
         self._pacotes = 0
@@ -489,6 +493,12 @@ class Canal:
                     self._streams.pop(sub).stop()
             for sub in subs:
                 if sub not in self._streams:
+                    if (
+                        sub == self.display_sub != self.detect_sub
+                        and self.detect_sub in self._streams
+                        and self.cfg.ponte_s > 0
+                    ):
+                        self._ponte_ate = agora + self.cfg.ponte_s
                     s = _Stream(self, sub)
                     self._streams[sub] = s
                     s.start()
@@ -652,6 +662,20 @@ class Canal:
                         self._so_zona = True
                         self._grade = self._det_cad.proximo
                         self._det_cad.proximo = now + CONFIRMA_S
+
+        # Ponte: o ao vivo desta câmera está abrindo (o DVR leva ~0,7 s para entregar o
+        # substream pelo Tailscale) e o stream de detecção já está aqui, decodificado. O painel
+        # recebe estes quadros até chegar o 1º do ao vivo de verdade (ver _emite_ponte).
+        if sub == self.display_sub:
+            self._ponte_ate = 0.0
+            self._vivo_dims = (frame.width, frame.height)
+        elif (
+            self._ponte_ate > now
+            and sub == self.detect_sub
+            and (st.assistindo or st.h264)
+            and self._emit_cad.pronto(now)
+        ):
+            self._emite_ponte(frame, img, now, codec, detectando)
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
         if sub == self.display_sub and not self._fonte_h264:
@@ -881,8 +905,40 @@ class Canal:
             }
         )
 
+    def _emite_ponte(
+        self, frame: av.VideoFrame, img: np.ndarray | None, now: float, codec: str, detectando: bool
+    ) -> None:
+        """Quadro da ponte: o do stream de detecção (720p) reduzido ao tamanho do ao vivo desta
+        câmera (o substream do DVR é 352x240: o painel não muda de proporção quando o ao vivo
+        de verdade chega). Sem o tamanho ainda (1ª vez desde a partida), a largura do ao vivo
+        menor na proporção do quadro. Medido em 14/10 (pilha com 60 ms de ida e volta até o DVR,
+        A/B intercalado): 1º quadro de um canal do DVR que detecta 0,73 s -> 0,01–0,04 s no PC e
+        0,84 s -> 0,12 s no econômico em 4G (docs/relatorio-2026-10-14-rodada.md). Custo: converter
+        + reduzir + JPEG = 3 ms por quadro, ~10 quadros por abertura; zero em regime. Stream de
+        detecção parado naquele instante = sem ponte, abre no tempo de antes."""
+        t = time.time()
+        if img is None:
+            img = _bgr(frame)
+        if self._vivo_dims is not None:
+            w, h = self._vivo_dims
+        else:
+            w = min(self._larg_menor, img.shape[1])
+            h = max(2, round(img.shape[0] * w / img.shape[1] / 2) * 2)
+        # INTER_AREA: de 1280 para 352 o bilinear pula pixels e serrilha (é ~1 ms a mais, só
+        # nesses poucos quadros).
+        img = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
+        decode_ms = (time.time() - t) * 1000
+        self._emite(img, now, codec, decode_ms, detectando, not self.state.assistindo, ponte=True)
+
     def _emite(
-        self, img: np.ndarray, now: float, codec: str, decode_ms: float, detectando: bool, econ: bool = False
+        self,
+        img: np.ndarray,
+        now: float,
+        codec: str,
+        decode_ms: float,
+        detectando: bool,
+        econ: bool = False,
+        ponte: bool = False,
     ) -> None:
         self._emitidos += 1
         if now - self._fps_t0 >= 1.0:
@@ -926,6 +982,7 @@ class Canal:
                     "device": self.model.device,
                     "model": self.model.name,
                 },
+                **({"ponte": True} if ponte else {}),
             },
             buf.tobytes(),
         )
