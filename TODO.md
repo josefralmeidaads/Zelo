@@ -1,5 +1,20 @@
 # TODO
 
+## Branch feat/rodada-14 (14/10/2026, tarde) — relatório em docs/relatorio-2026-10-14-rodada.md
+
+- [x] Ponte do ao vivo (`ZELO_PONTE_S`): canal do DVR que detecta abre em 0,01–0,04 s no PC (era
+  0,73) e 0,12 s no 4G econômico (era 0,84); custo zero em regime.
+- [x] iPhone com "Normal" à mão no 4G não reabre mais no JPEG (o "longe" apagava a perda lembrada).
+- [x] Bateria com tempo de abrir câmera (`rodada14.sh`, `abrir.mjs`, DVR por RTSP com 60 ms).
+- [x] Medido e rejeitado: JPEG com Huffman otimizado / progressivo (−1,5% a −6% de bytes por 2–5× o tempo).
+- [ ] **Usuário:** no iPhone em 4G, abrir o app, tocar num canal do DVR e em "Todas ao vivo": a imagem
+  deve aparecer quase na hora e já no econômico (registro: `[painel] iPhone assiste em econômico`).
+- [ ] **Usuário:** senha da câmera 8 (XM535, 10.0.0.155) pelo app dela → `.env` (Claude não digita senha).
+- [ ] Inferência: quadro em I420 direto ao OpenVINO (conversão e redução na GPU, ~1 ms de CPU a menos
+  por inferência) — só com validação de precisão em todas as câmeras.
+- [ ] Push de zona com a conexão da Apple sempre quente (hoje fecha após 10 min parada; quem aparece
+  já dentro da zona paga ~380 ms): só com teste real na Apple.
+
 ## Branch feat/rede-movel-3 (13/10/2026, noite) — relatório em docs/relatorio-2026-10-13-rede-movel.md
 
 - [x] Câmeras HEVC recodificadas em H.264 no econômico (5,24 → 1,76 Mbps com 7 câmeras).

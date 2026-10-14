@@ -76,6 +76,16 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
 
+## Adotado em 14/10, tarde (medido; detalhes em `docs/relatorio-2026-10-14-rodada.md`)
+
+- Ponte do ao vivo (`ZELO_PONTE_S=5`, 0 desliga): abrir canal do DVR que detecta 0,73 → 0,01–0,04 s
+  (PC) e 0,84 → 0,12 s (4G econômico), A/B intercalado com 60 ms até o DVR. Custo: 3 ms por quadro,
+  ~10 quadros por abertura; em regime igual ao commit (microbenchmark intercalado do `on_frame`).
+- Painel: o "longe" de cada conexão não apaga a "perda" lembrada (iPhone com "Normal" à mão reabria
+  no JPEG perdendo 78–87% por ~3 s). Custo zero.
+- Rejeitado: JPEG com Huffman otimizado (−1,5% a −3,2% de bytes, 2–2,4× o tempo) e progressivo
+  (−3% a −6%, 3,5–5,6× o tempo), mesmos pixels.
+
 ## Adotado em 13/10, noite (medido; detalhes em `docs/relatorio-2026-10-13-rede-movel.md`)
 
 - Câmera HEVC recodificada em H.264 para o econômico: 5,24 → 1,76 Mbps com 7 câmeras; CPU do

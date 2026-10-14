@@ -412,6 +412,18 @@ einicia-producao.ps1`**: constrói, roda o
   Bateria: `scripts/bateria/ab-movel.sh`, `ab-recodifica.sh`, perfis 4905–4907 no `rede4g.mjs`;
   medidor com `--ack` e `--auto`/`--cede`. Falta o usuário conferir no iPhone em 4G.
   Rollback: `backup/2026-10-13-antes-rede-movel-3`.
+- **Branch `feat/rodada-14` (14/10, tarde; relatório `docs/relatorio-2026-10-14-rodada.md`):**
+  **ponte do ao vivo** (`camera.Canal._emite_ponte`, `ZELO_PONTE_S=5`, 0 desliga): enquanto o
+  substream de um canal do DVR que detecta abre (~0,7 s pelo Tailscale), o painel recebe o quadro do
+  stream de detecção reduzido ao tamanho do substream; o econômico também, até o 1º quadro-chave
+  (`fluxo.aguardaChave`, `ponte` no cabeçalho do quadro). Abrir: 0,73 → 0,01–0,04 s (PC), 0,84 →
+  0,12 s (4G). **Painel:** o "longe" de cada conexão não apaga a "perda" lembrada
+  (`video.proximaRede`; o iPhone com "Normal" à mão reabria no JPEG). **Bateria:** `rodada14.sh`
+  (abrir câmera + PC/5G/4G + avisos), `abrir.mjs`, `DVR_RTSP=1` + `RTSP_ATRASO_MS=60` na pilha9,
+  `tabela14.py`, `lat.py` (a troca silenciosa da saída não é atraso de aviso). `pgrep` não existe no
+  Git Bash daqui: checar porta com `(echo > /dev/tcp/127.0.0.1/4900)`. `logs/servico.log` não separa
+  por dia: conferir a data antes de culpar uma medição. Rejeitado: JPEG com Huffman otimizado.
+  Rollback: `backup/2026-10-14-antes-rodada-14`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
