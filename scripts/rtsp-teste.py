@@ -9,11 +9,16 @@ e no .env da pilha de teste:
 
 É um servidor RTSP mínimo (OPTIONS, DESCRIBE, SETUP em TCP intercalado, PLAY), o bastante
 para o FFmpeg do detector: não confere senha nem fala UDP. Só para teste, só em 127.0.0.1.
+
+RTSP_ATRASO_MS=<ms> (14/10): espera esse tempo ao aceitar a conexão e antes de cada resposta,
+como a ida e volta do caminho até a câmera de verdade (DVR pelo Tailscale: ~50–60 ms). Sem
+isso abrir a câmera aqui leva ~0 e o tempo de "abrir o ao vivo" não pode ser medido.
 """
 
 from __future__ import annotations
 
 import base64
+import os
 import socket
 import struct
 import sys
@@ -24,6 +29,7 @@ import av
 from av.bitstream import BitStreamFilterContext
 
 MTU = 1400
+ATRASO_S = max(0.0, float(os.environ.get("RTSP_ATRASO_MS", "0") or 0) / 1000)
 
 
 def _nals(dados: bytes) -> list[bytes]:
@@ -106,6 +112,8 @@ def _rtp(fonte: Fonte, nal: bytes, seq: int, ts: int, ultimo: bool) -> list[byte
 
 def _cliente(con: socket.socket, fonte: Fonte, porta: int) -> None:
     con.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    if ATRASO_S:
+        time.sleep(ATRASO_S)  # aperto de mão do TCP pelo caminho longo
     trava = threading.Lock()
     tocando = threading.Event()
     fim = threading.Event()
@@ -184,6 +192,8 @@ def _cliente(con: socket.socket, fonte: Fonte, porta: int) -> None:
                     resp += ["Session: 1", "Range: npt=0.000-"]
                 elif metodo == "TEARDOWN":
                     fim.set()
+                if ATRASO_S:
+                    time.sleep(ATRASO_S)
                 manda(("\r\n".join(resp) + "\r\n\r\n" + corpo).encode("latin-1"))
                 if metodo == "PLAY" and not tocando.is_set():
                     tocando.set()

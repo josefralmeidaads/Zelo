@@ -8,6 +8,7 @@
 // serviço de push falso, que anota o atraso de cada aviso (linhas LAT). Central de alarme de
 // mentira. Tudo isso só aqui: ZELO_AVISOS_SEMPRE nunca vai para a produção.
 // Uso: HORA=dia|noite [FPS_MODO=auto|11..15] [RES_MODO=auto|inteira|menor] [CAMS=9] node scripts/bateria/pilha9.mjs
+// DVR_RTSP=1 + RTSP_ATRASO_MS=60: canais 1–4 por RTSP com a ida e volta do caminho real (abrir.mjs).
 // CENARIO=real7: as 7 câmeras de hoje com gravações de 13/10 manhã (1–3 do DVR, a 5 da
 // chácara, 6 Garagem e 7 Recanto, estas duas em HEVC de um stream só). DET="1,2,3,5,6,7"
 // escolhe quem detecta (na ordem) e TETO=4|6|auto o teto de detecção.
@@ -65,12 +66,21 @@ const env = {
 // nada da produção vaza para cá: as câmeras de endereço próprio são só as de mentira
 for (let n = 1; n <= 9; n++) for (const v of ["RTSP", "CAMERA", "BUSCA", "VIVO_LARGURA", "ARQUIVO"]) env[`ZELO_${v}_${n}`] = "";
 const DVR_REAL = ["dvr-m1310-canal1", "dvr-m1310-canal2", "dvr-m1310-canal3", "dvr-dia4-canal4"];
-for (let i = 1; i <= 4; i++) {
-  const a = REAL7 ? DVR_REAL[i - 1] : DVR[i - 1];
-  env[`ZELO_ARQUIVO_${i}`] = `${G}/${a}.dav|${G}/sub2-${a}.mkv`;
-}
 const servidas = [];
 const url = (porta) => `rtsp://teste:senha123@127.0.0.1:${porta}/v`;
+// DVR_RTSP=1 (14/10): os canais 1–4 vêm por RTSP de mentira (principal + substream, como o DVR)
+// em vez de lidos do arquivo, para medir o tempo de abrir o ao vivo; com RTSP_ATRASO_MS=60 cada
+// pedido RTSP paga a ida e volta do Tailscale até o escritório.
+const DVR_RTSP = process.env.DVR_RTSP === "1";
+for (let i = 1; i <= 4; i++) {
+  const a = REAL7 ? DVR_REAL[i - 1] : DVR[i - 1];
+  if (DVR_RTSP) {
+    const [p, s] = [8600 + i * 10 + 1, 8600 + i * 10 + 2];
+    servidas.push(`${p}=${G}/${a}.dav`, `${s}=${G}/sub2-${a}.mkv`);
+    env[`ZELO_RTSP_${i}`] = `${url(p)}|${url(s)}`;
+    env[`ZELO_ARQUIVO_${i}`] = "";
+  } else env[`ZELO_ARQUIVO_${i}`] = `${G}/${a}.dav|${G}/sub2-${a}.mkv`;
+}
 for (let n = 5; n <= Math.min(7, CAMS); n++) {
   const porta = 8600 + n * 10;
   servidas.push(`${porta}=${G}/${REAL7 ? `cam${n}-1310-manha.mkv` : CHACARA}`);

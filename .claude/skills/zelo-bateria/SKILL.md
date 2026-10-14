@@ -17,6 +17,9 @@ produção (4800) fica no ar. Nada aqui mata processo por porta.
 | `recursos.ps1` | CPU/GPU/RAM da pilha (classes CIM: funciona em Windows em português). |
 | `tabela9.py` | Põe dois rótulos lado a lado. |
 | `mata9.ps1` | Derruba só a pilha de teste (`-Rede` derruba também a rede lenta de mentira). |
+| `rodada14.sh` | 7 câmeras reais com o DVR por RTSP a 60 ms (`DVR_RTSP=1`, `RTSP_ATRASO_MS`): **tempo de abrir câmera** (PC e 4G), ao vivo PC/5G/4G, "Normal" que cede, CPU/GPU/RAM, avisos. Leve: detectam 1–3 (`DET`, `TETO` mudam). ~12 min. |
+| `abrir.mjs` | Do "assistir" ao 1º quadro mostrável, por câmera fria e em "Todas ao vivo". |
+| `tabela14.py` / `lat.py` | Lado a lado de rodadas (`sem-ponte` × `com-ponte`) / atraso dos avisos por tipo. |
 
 ## Como comparar uma mudança
 
