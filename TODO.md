@@ -9,7 +9,11 @@
 - [x] Medido e rejeitado: JPEG com Huffman otimizado / progressivo (−1,5% a −6% de bytes por 2–5× o tempo).
 - [ ] **Usuário:** no iPhone em 4G, abrir o app, tocar num canal do DVR e em "Todas ao vivo": a imagem
   deve aparecer quase na hora e já no econômico (registro: `[painel] iPhone assiste em econômico`).
-- [ ] **Usuário:** senha da câmera 8 (XM535, 10.0.0.155) pelo app dela → `.env` (Claude não digita senha).
+- [ ] **Usuário:** câmera 8 (Xiongmai XM535, 10.0.0.155, app iCSee/XMEye — não é o CareCam da Chácara):
+  em 14/10 recusou 7 vezes (401) `admin` com as senhas conhecidas; rota e `.env` prontos. No app:
+  ver o usuário em "Gerenciamento de usuários" (Garagem/Recanto usam usuário de 4 letras) ou definir
+  senha nova em "Alterar senha do dispositivo" (só letras e números), esperar ≥ 30 min e chamar o
+  Claude para gravar pela janela e testar com uma tentativa só.
 - [ ] Inferência: quadro em I420 direto ao OpenVINO (conversão e redução na GPU, ~1 ms de CPU a menos
   por inferência) — só com validação de precisão em todas as câmeras.
 - [ ] Push de zona com a conexão da Apple sempre quente (hoje fecha após 10 min parada; quem aparece
