@@ -19,7 +19,16 @@ import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
 import { destravaSom, religaSom } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
-import { emDadosMoveis, h264Falhou, lerModoVideo, marcaH264Falhou, type ModoVideo, salvarModoVideo, suportaH264 } from "@/lib/video";
+import {
+  emDadosMoveis,
+  h264Falhou,
+  lerModoVideo,
+  marcaH264Falhou,
+  type ModoVideo,
+  salvarModoVideo,
+  suportaH264,
+  usaEconomico,
+} from "@/lib/video";
 
 /**
  * Seções do painel. No celular ficam numa barra embaixo, ao alcance do polegar; no PC, no
@@ -120,15 +129,33 @@ export function App() {
   const [decodifica, setDecodifica] = useState(false);
   const [semH264, setSemH264] = useState(h264Falhou);
   useEffect(() => void suportaH264().then(setDecodifica), []);
-  const economico =
-    state.h264Disponivel &&
-    decodifica &&
-    !semH264 &&
-    (modoVideo === "economico" || (modoVideo === "auto" && (emDadosMoveis() || state.redeLenta)));
+  // Câmeras em que o decodificador H.264 deste aparelho falhou: só elas voltam ao JPEG (o
+  // gateway manda o JPEG delas e o H.264 das outras). Até 13/10 uma câmera que falhasse levava
+  // o painel inteiro ao normal por 5 min — no 4G, de volta ao vídeo travado. Falhando em 3
+  // câmeras, aí sim é o aparelho que não decodifica: o painel todo vai ao normal, como antes.
+  const [jpegSo, setJpegSo] = useState<number[]>([]);
+  const semH264Em = (ch: number) =>
+    setJpegSo((so) => {
+      if (so.includes(ch)) return so;
+      if (so.length >= 2) {
+        marcaH264Falhou(); // JPEG por alguns minutos; depois o econômico é tentado de novo
+        setSemH264(true);
+        return [];
+      }
+      return [...so, ch];
+    });
+  // "Normal" escolhido de novo depois de a rede ter mandado para o econômico: a pessoa insiste.
+  const [insiste, setInsiste] = useState(false);
+  const pode = state.h264Disponivel && decodifica && !semH264;
+  const economico = usaEconomico({ modo: modoVideo, pode, movel: emDadosMoveis(), rede: state.redeLenta, insiste });
+  // O "Normal" deste aparelho cedeu ao econômico porque a rede perdia o vídeo normal.
+  const porRede = economico && modoVideo === "normal";
   const trocaModoVideo = (m: ModoVideo) => {
     salvarModoVideo(m);
     setModoVideo(m);
     setSemH264(false);
+    setJpegSo([]);
+    setInsiste(m === "normal" && state.redeLenta === "perda");
   };
   const zonaSalva = (ch: number, tipo: TipoZona) => state.zonas[ch]?.[tipo] ?? [];
   const editaZona = (ch: number, tipo: TipoZona) => setEditor({ ch, tipo, pontos: [...zonaSalva(ch, tipo)] });
@@ -161,6 +188,7 @@ export function App() {
         if (document.hidden) return;
         setVisivel(true);
         setSemH264(h264Falhou()); // passou o prazo: o econômico volta a ser tentado
+        setJpegSo([]); // e as câmeras que tinham ficado no JPEG também
       }, VISIVEL_MS);
     };
     document.addEventListener("visibilitychange", onVis);
@@ -181,8 +209,15 @@ export function App() {
     if (!state.connected) return;
     const vendo = visivel && aba === "cameras";
     const lista = !vendo ? [] : vista === "camera" ? [camSel] : vista === "todas" ? channels : [];
-    send({ type: "assistir", channels: lista, h264: economico, confirma: true });
-  }, [state.connected, visivel, aba, vista, camSel, channels, economico, send]);
+    send({
+      type: "assistir",
+      channels: lista,
+      h264: economico,
+      confirma: true,
+      ...(economico && jpegSo.length ? { jpeg: jpegSo } : {}),
+      cli: { modo: modoVideo, dec: pode },
+    });
+  }, [state.connected, visivel, aba, vista, camSel, channels, economico, jpegSo, modoVideo, pode, send]);
 
   // Alarme: com o painel visível o gateway acompanha a central e manda o estado sozinho
   // (armaram no teclado do local: aparece aqui sem tocar em nada). Oculto, avisa que saiu
@@ -258,10 +293,7 @@ export function App() {
       denso={!sozinha && denso}
       compacto={sozinha ? false : channels.length >= 7 ? "grade" : "celular"}
       assinar={assinarQuadros}
-      onSemH264={() => {
-        marcaH264Falhou(); // JPEG por alguns minutos; depois o econômico é tentado de novo
-        setSemH264(true);
-      }}
+      onSemH264={() => semH264Em(ch)}
       onToggle={(group, enabled) => setChannel(ch, group, enabled)}
       onBuscar={state.comBusca.includes(ch) ? () => send({ type: "buscarCamera", channel: ch }) : undefined}
       busca={state.busca[ch]}
@@ -297,7 +329,9 @@ export function App() {
       aria-label={`Vídeo ao vivo no modo ${economico ? "econômico" : "normal"}: abrir os ajustes`}
       title={
         economico
-          ? "Ao vivo econômico: o vídeo do DVR como ele é (H.264), cerca de 10× menos dados"
+          ? porRede
+            ? "A rede não estava levando o vídeo normal: ao vivo econômico (H.264), cerca de 10× menos dados"
+            : "Ao vivo econômico: o vídeo do DVR como ele é (H.264), cerca de 10× menos dados"
           : "Ao vivo normal: uma imagem por quadro (JPEG)"
       }
       className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs md:min-h-8 ${
@@ -678,7 +712,7 @@ export function App() {
               }
               video={
                 state.h264Disponivel
-                  ? { modo: modoVideo, emUso: economico, decodifica: decodifica && !semH264, onModo: trocaModoVideo }
+                  ? { modo: modoVideo, emUso: economico, porRede, decodifica: decodifica && !semH264, onModo: trocaModoVideo }
                   : undefined
               }
             />

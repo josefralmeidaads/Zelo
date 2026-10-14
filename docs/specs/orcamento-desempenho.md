@@ -76,6 +76,15 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
 
+## Adotado em 13/10, noite (medido; detalhes em `docs/relatorio-2026-10-13-rede-movel.md`)
+
+- Câmera HEVC recodificada em H.264 para o econômico: 5,24 → 1,76 Mbps com 7 câmeras; CPU do
+  detector igual no A/B intercalado (117,6 × 116,8% e 88,5 × 88,4% de um núcleo); parado = 0.
+- Modo do ao vivo pelo caminho medido (perda em 2,5–5 s, distância ao conectar): no 4G de 3 Mbps
+  2,9 → 13,8 quadros/s e atraso 1.790 → 158 ms. Custo: 7 pings por conexão e uma conta por segundo.
+- Não feito: HEVC direto ao navegador (WebCodecs do iPhone incerto); JPEG "leve" por painel (o
+  H.264 resolve com 10× menos dados).
+
 ## Adotado em 11/10 (medido; detalhes em `docs/relatorio-2026-10-11.md`)
 
 | mudança | antes | depois |

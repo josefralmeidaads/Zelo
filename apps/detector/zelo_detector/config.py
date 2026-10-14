@@ -278,6 +278,17 @@ class Config:
         return max(0, _int("ZELO_FORMA_PX", 24))
 
     @property
+    def econ_recodifica(self) -> bool:
+        """Câmera sem H.264 (HEVC) vai aos painéis econômicos recodificada em H.264 leve
+        (recodifica.py) em vez de JPEG. ZELO_ECON_RECODIFICA=0 volta ao JPEG."""
+        return os.environ.get("ZELO_ECON_RECODIFICA", "1") != "0"
+
+    @property
+    def econ_crf(self) -> int:
+        """Qualidade do H.264 recodificado (CRF do x264: menor = melhor e mais pesado)."""
+        return max(18, min(36, _int("ZELO_ECON_CRF", 27)))
+
+    @property
     def econ_hevc_hz(self) -> int:
         """Quadros/s do JPEG de câmera sem H.264 (HEVC) para painéis econômicos (camera.Canal).
         0 = manda como o vídeo normal."""

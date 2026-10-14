@@ -370,7 +370,8 @@ uv run zelo-detector    # roda o detector standalone
   (`ZELO_ECON_HEVC_HZ`; 11 piorou o atraso no 4G). `ZELO_ANDANDO` no canal 3 não acrescentou nada.
   Rollback: `backup/2026-10-13-antes-estabilidade-7`.
 - **Branch `feat/operacao` (13/10, tarde; relatório `docs/relatorio-2026-10-13-operacao.md`):**
-  **reiniciar a produção só com `powershell -File scriptseinicia-producao.ps1`**: constrói, roda o
+  **reiniciar a produção só com `powershell -File scripts
+einicia-producao.ps1`**: constrói, roda o
   teste de fumaça (`scripts/fumaca.mjs`: pilha de teste com as 7 câmeras, vídeo normal e econômico,
   teto, erros) e só então reinicia; no fim confere a produção. **Tarefa do Windows "Zelo"**
   (`scripts/instala-servico.ps1`, desfaz com `remove-servico.ps1`): sobe ao entrar no Windows e
@@ -399,6 +400,18 @@ uv run zelo-detector    # roda o detector standalone
   medidores precisam **confirmar os quadros** (`recebi`, `confirma: true`), senão veem buracos de
   3–8 s que o painel não tem. Rejeitado: portão de movimento por lente na Garagem (perde pessoa
   parada). Rollback: `backup/2026-10-13-antes-inteligente`.
+- **Branch `feat/rede-movel-3` (13/10, noite; relatório `docs/relatorio-2026-10-13-rede-movel.md`):**
+  o celular no 4G mostrava 2–10 quadros/s com 70 Mbps de internet: 7 câmeras em JPEG pedem ~17 Mbps
+  e o caminho levava ~5. **Câmera HEVC no econômico = H.264 recodificado no detector**
+  (`recodifica.py`, libx264; `ZELO_ECON_RECODIFICA`, `ZELO_ECON_CRF=27`): econômico de 7 câmeras
+  5,24 → 1,76 Mbps, Garagem/Recanto a 12 quadros/s, CPU igual. **Modo pelo caminho medido**
+  (`gateway/src/caminho.ts`): perda (metade em 2,5 s ou 30% em duas), ida e volta ≥ 45 ms ao
+  conectar (`ZELO_LONGE_MS`) e < 12 ms devolve o normal; "longe" só com medida sem vídeo no
+  caminho. Painel: lembra da rede lenta 10 min, **"Normal" à mão cede à perda**, falha do H.264
+  vale só para a câmera (`AssistirMsg.jpeg`). O registro diz o modo de cada aparelho e o motivo.
+  Bateria: `scripts/bateria/ab-movel.sh`, `ab-recodifica.sh`, perfis 4905–4907 no `rede4g.mjs`;
+  medidor com `--ack` e `--auto`/`--cede`. Falta o usuário conferir no iPhone em 4G.
+  Rollback: `backup/2026-10-13-antes-rede-movel-3`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

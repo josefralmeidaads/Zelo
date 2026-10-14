@@ -62,6 +62,50 @@ export function marcaH264Falhou(): void {
   }
 }
 
+/**
+ * O gateway mediu o caminho deste aparelho e sugeriu o econômico: porque o vídeo normal não
+ * estava chegando ("perda") ou porque a ida e volta é de rede de fora ("longe"). false = nada
+ * dito, ou o caminho voltou a ser de rede local.
+ */
+export type RedeLenta = false | "perda" | "longe";
+
+/**
+ * Em que modo o ao vivo corre agora. "Automático": normal, e econômico em dados móveis ou quando
+ * o gateway sugere. "Normal" escolhido à mão também cede quando a rede está PERDENDO o vídeo
+ * normal (13/10: o celular do usuário ficou no "Normal" escolhido de manhã e no 4G mostrava 2–10
+ * quadros/s) — menos quando a pessoa escolhe "Normal" de novo depois disso (`insiste`).
+ */
+export function usaEconomico(o: { modo: ModoVideo; pode: boolean; movel: boolean; rede: RedeLenta; insiste: boolean }): boolean {
+  if (!o.pode) return false;
+  if (o.modo === "economico") return true;
+  if (o.modo === "auto") return o.movel || o.rede !== false;
+  return o.rede === "perda" && !o.insiste;
+}
+
+// A sugestão do gateway vale por uns minutos também para a próxima abertura do app: o celular
+// fecha a conexão sempre que o app sai da frente, e cada volta recomeçava no normal até o gateway
+// medir a perda de novo (segundos de vídeo ruim a cada vez). Na rede local o gateway desfaz na
+// hora (recado "perto" logo ao conectar).
+const CHAVE_LENTA = "zelo.video.lenta";
+const LENTA_VALE_MS = 10 * 60_000;
+export function lembraRedeLenta(): RedeLenta {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_LENTA) ?? "null") as { m?: string; t?: number } | null;
+    if (!v || !(Date.now() - Number(v.t) < LENTA_VALE_MS)) return false;
+    return v.m === "perda" || v.m === "longe" ? v.m : false;
+  } catch {
+    return false;
+  }
+}
+export function guardaRedeLenta(r: RedeLenta): void {
+  try {
+    if (r) localStorage.setItem(CHAVE_LENTA, JSON.stringify({ m: r, t: Date.now() }));
+    else localStorage.removeItem(CHAVE_LENTA);
+  } catch {
+    /* sem armazenamento: vale só nesta abertura */
+  }
+}
+
 /** Celular ou tablet: tela de toque sem mouse (é onde a rede costuma ser a móvel). */
 /** Aparelho diz que está em dados móveis (Android/Chrome informa; o iPhone não informa, e
  * aí vale o aviso de rede lenta do gateway). Em Wi-Fi ou cabo o "Automático" fica no normal

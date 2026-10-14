@@ -51,6 +51,7 @@ import { Avisos, ID_VISITA } from "./avisos.js";
 import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
 import { Fluxo } from "./fluxo.js";
+import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const panelDir = resolve(here, "../../panel/dist");
@@ -644,8 +645,9 @@ function atualizaAssistir(forcar = false): void {
   const jpeg = new Set<number>();
   const h264 = new Set<number>();
   for (const [ws, vendo] of clients) {
-    const alvo = fluxos.get(ws)?.h264 ? h264 : jpeg;
-    for (const ch of vendo) alvo.add(ch);
+    const eco = fluxos.get(ws)?.h264 === true;
+    const so = jpegSo.get(ws);
+    for (const ch of vendo) (eco && !so?.has(ch) ? h264 : jpeg).add(ch);
   }
   const lista = [...jpeg].sort((x, y) => x - y);
   const economico = [...h264].sort((x, y) => x - y);
@@ -676,12 +678,56 @@ const REDE_CADA_MS = 5_000;
 let redeEm = 0;
 const redeAnt = new WeakMap<WebSocket, { enviados: number; descartados: number }>();
 let redeDita = 0;
-// Painel que perde ≥ 30% dos quadros JPEG em duas medidas seguidas (10 s) recebe "redeLenta",
-// uma vez: em "Automático" ele passa ao econômico. Medido em 13/10 com 9 câmeras num 4G de
-// 8 Mbps: 4 quadros/s em JPEG contra 15,8 em H.264.
-const REDE_LENTA = Number(process.env.ZELO_REDE_LENTA ?? 0.3); // 0 = nunca avisa
-const lentas = new WeakMap<WebSocket, number>(); // medidas ruins seguidas; -1 = já avisado
+// Caminho de cada painel (caminho.ts): quem perde vídeo normal (metade numa medida de 2,5 s, ou
+// 30% em duas) ou responde de longe (≥ 45 ms) recebe "redeLenta" e, em "Automático", passa ao
+// econômico; quem volta à rede local (< 12 ms) recebe o contrário. Medido em 13/10 com 7 câmeras
+// num 4G de 8 Mbps: 5,3 quadros/s em JPEG contra 14–15 em H.264. ZELO_REDE_LENTA=0 e
+// ZELO_LONGE_MS=0 desligam cada sinal.
+const REDE_LENTA = Number(process.env.ZELO_REDE_LENTA ?? 0.3); // 0 = a perda nunca avisa
+const LONGE = Number(process.env.ZELO_LONGE_MS ?? LONGE_MS); // 0 = a distância nunca avisa
+const caminhos = new WeakMap<WebSocket, Caminho>();
+const PERDA_CADA_MS = 2_500;
+let perdaEm = 0;
+const perdaAnt = new WeakMap<WebSocket, { enviados: number; descartados: number }>();
+function dizCaminho(ws: WebSocket, dica: Dica | null, detalhe: string): void {
+  if (!dica || !h264Disponivel) return;
+  const lenta = dica !== "perto";
+  envia(ws, JSON.stringify({ type: "redeLenta", lenta, ...(lenta ? { motivo: dica } : {}) } satisfies RedeLentaMsg), false);
+  logHora(`[rede] ${quem.get(ws) ?? "painel"}: ${detalhe}: ${lenta ? "sugerido o econômico" : "devolvido o vídeo normal"}`);
+}
+/** Ida e volta de um painel (ping do WebSocket ou confirmação de quadro); `limpa` = medida
+ *  sem vídeo deste painel no caminho (só essas dizem que ele está longe: ver caminho.ts). */
+function medeCaminho(ws: WebSocket, ms: number, limpa: boolean): void {
+  const c = caminhos.get(ws);
+  if (!c) return;
+  const antes = c.dita;
+  const dica = c.amostra(ms, limpa);
+  if (dica === "perto" && antes === undefined) {
+    // 1ª medida de um painel na rede local: só o recado (ele pode ter aberto no econômico por
+    // lembrar da rede lenta de minutos atrás); nada no registro.
+    if (h264Disponivel) envia(ws, JSON.stringify({ type: "redeLenta", lenta: false } satisfies RedeLentaMsg), false);
+    return;
+  }
+  dizCaminho(ws, dica, dica === "perto" ? `rede local (${Math.round(c.idaEVolta)} ms)` : `caminho de fora (${Math.round(c.idaEVolta)} ms de ida e volta)`);
+}
+/** Perda do vídeo normal por painel, a cada 2,5 s enquanto corre JPEG. */
+function medePerda(agora: number): void {
+  if (agora - perdaEm < PERDA_CADA_MS) return;
+  perdaEm = agora;
+  for (const ws of clients.keys()) {
+    const f = fluxos.get(ws);
+    if (!f || f.h264) continue;
+    const ant = perdaAnt.get(ws) ?? { enviados: 0, descartados: 0 };
+    const dEnv = f.enviados - ant.enviados;
+    const dDesc = f.descartados - ant.descartados;
+    perdaAnt.set(ws, { enviados: f.enviados, descartados: f.descartados });
+    if (dEnv + dDesc < 20) continue; // painel que mal assistiu neste intervalo não opina
+    const perda = dDesc / (dEnv + dDesc);
+    dizCaminho(ws, caminhos.get(ws)?.perdeu(perda) ?? null, `perdendo ${Math.round(perda * 100)}% do vídeo normal`);
+  }
+}
 function medeRede(agora: number): void {
+  medePerda(agora);
   if (agora - redeEm < REDE_CADA_MS) return;
   redeEm = agora;
   let melhor = Infinity;
@@ -693,18 +739,7 @@ function medeRede(agora: number): void {
     const dDesc = f.descartados - ant.descartados;
     redeAnt.set(ws, { enviados: f.enviados, descartados: f.descartados });
     if (dEnv + dDesc < 20) continue; // painel que mal assistiu neste intervalo não opina
-    const perda = dDesc / (dEnv + dDesc);
-    melhor = Math.min(melhor, perda);
-    const seguidas = lentas.get(ws) ?? 0;
-    if (REDE_LENTA > 0 && seguidas >= 0 && h264Disponivel) {
-      if (perda < REDE_LENTA) lentas.set(ws, 0);
-      else if (seguidas + 1 < 2) lentas.set(ws, seguidas + 1);
-      else {
-        lentas.set(ws, -1);
-        envia(ws, JSON.stringify({ type: "redeLenta" } satisfies RedeLentaMsg), false);
-        logHora(`[rede] painel perdendo ${Math.round(perda * 100)}% do vídeo normal: sugerido o econômico`);
-      }
-    }
+    melhor = Math.min(melhor, dDesc / (dEnv + dDesc));
   }
   if (melhor === Infinity) return;
   const descarte = Math.round(melhor * 20) / 20;
@@ -723,8 +758,10 @@ detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
     if (!vendo.has(cab.channel) || ws.readyState !== ws.OPEN) continue;
     const f = fluxos.get(ws);
     if (!f) continue;
-    // painel normal: só JPEG; econômico: só H.264, salvo câmera que não tem H.264
-    if (video ? !f.h264 : f.h264 && !semH264.has(cab.channel)) continue;
+    // painel normal: só JPEG; econômico: só H.264, salvo câmera que não tem H.264 e câmera
+    // em que o decodificador deste painel falhou (jpegSo)
+    const querVideo = f.h264 && !semH264.has(cab.channel) && !jpegSo.get(ws)?.has(cab.channel);
+    if (video !== querVideo) continue;
     const filaCheia = ws.bufferedAmount > MAX_BUFFERED;
     if (f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora)) ws.send(bin);
   }
@@ -856,6 +893,10 @@ function mandaFotos(ws: WebSocket, todas: boolean): void {
 // rápido). O navegador responde ao ping sozinho, mesmo com a página oculta.
 const PULSO_MS = 30_000;
 const semResposta = new WeakMap<WebSocket, number>();
+const caminhoEm = new WeakMap<WebSocket, number>();
+// Câmeras que um painel econômico pediu em JPEG (o decodificador H.264 dele falhou só nelas).
+const jpegSo = new WeakMap<WebSocket, Set<number>>();
+const jaDisse = new WeakSet<WebSocket>(); // já foi ao registro em que modo este painel assiste
 // Que aparelho é cada conexão (pelo navegador), só para o registro dizer quem saiu.
 const quem = new WeakMap<WebSocket, string>();
 const aparelho = (ua = ""): string =>
@@ -879,15 +920,34 @@ setInterval(() => {
       continue;
     }
     semResposta.set(ws, faltas + 1);
-    if (ws.readyState === ws.OPEN) ws.ping();
+    pinga(ws);
   }
 }, PULSO_MS).unref();
+// O ping leva a hora da saída (e se havia vídeo deste painel no caminho): o pong devolve os
+// mesmos bytes e dá a ida e volta do caminho inteiro (tailscale serve + rede do aparelho) sem
+// depender do JavaScript do painel.
+function pinga(ws: WebSocket): void {
+  if (ws.readyState !== ws.OPEN) return;
+  const limpo = (fluxos.get(ws)?.emVoo ?? 0) === 0;
+  ws.ping(`${performance.now()}|${limpo ? 1 : 0}`);
+}
 
 wss.on("connection", (ws, req) => {
   clients.set(ws, new Set());
   fluxos.set(ws, new Fluxo());
   quem.set(ws, aparelho(req.headers["user-agent"]));
-  ws.on("pong", () => semResposta.set(ws, 0));
+  caminhos.set(ws, new Caminho(LONGE, PERTO_MS, REDE_LENTA));
+  ws.on("pong", (dados) => {
+    semResposta.set(ws, 0);
+    const [saiu, limpo] = dados.toString().split("|");
+    const t = Number(saiu);
+    if (t > 0) medeCaminho(ws, performance.now() - t, limpo === "1" && (fluxos.get(ws)?.emVoo ?? 0) === 0);
+  });
+  // Três pings logo ao conectar, antes de qualquer vídeo (num caminho de fora o pedido de vídeo
+  // nem chegou ainda): a distância é conhecida antes de o vídeo começar e o celular fora de
+  // casa já abre no econômico. Mais alguns no 1º minuto: o Tailscale começa pelo relay e passa
+  // ao caminho direto em 1–2 s, e na rede local isso desfaz a 1ª impressão.
+  for (const ms of [0, 15, 30, 1_500, 3_000, 6_000, 12_000]) setTimeout(() => pinga(ws), ms).unref();
   ws.send(JSON.stringify(hello()));
   // As fotos (~21 KB por câmera) esperam o primeiro "assistir", que o painel manda ao
   // conectar: quem abre direto no ao vivo (toque na notificação, reconexão no meio do vídeo)
@@ -1086,9 +1146,23 @@ wss.on("connection", (ws, req) => {
         clients.set(ws, vendo);
         mandaFotos(ws, false); // as das câmeras que ele não está vendo (e as que deixou de ver)
         const f = fluxos.get(ws);
+        const eraH264 = f?.h264;
+        const so = new Set(Array.isArray(msg.jpeg) ? msg.jpeg.filter((c) => Number.isInteger(c) && vendo.has(c)) : []);
+        const antesSo = jpegSo.get(ws)?.size ?? 0;
+        jpegSo.set(ws, so);
+        if (so.size > antesSo) logHora(`[painel] ${quem.get(ws) ?? "cliente"}: sem decodificar o H.264 da câmera ${[...so].join(", ")}: JPEG só nela`);
         const entraram = f?.assiste(vendo, h264Disponivel && msg.h264 === true, msg.confirma === true) ?? [];
+        if (f && vendo.size && (f.h264 !== eraH264 || !jaDisse.has(ws))) {
+          // No registro: em que modo cada aparelho assiste e por quê (13/10: o celular ficou
+          // no normal em 4G e não havia como saber se era escolha dele ou falta de H.264).
+          jaDisse.add(ws);
+          const cli = msg.cli ? `, ajuste "${String(msg.cli.modo).slice(0, 12)}"${msg.cli.dec ? "" : ", não decodifica H.264"}` : "";
+          logHora(`[painel] ${quem.get(ws) ?? "cliente"} assiste em ${f.h264 ? "econômico (H.264)" : "normal (JPEG)"}${cli}`);
+        }
         if (f?.h264) {
           const agora = performance.now();
+          // Câmera recodificada no detector (HEVC): quadro-chave já para quem entrou.
+          for (const ch of entraram) detector.send({ type: "chave", channel: ch });
           for (const ch of entraram) {
             const k = ultimaChave.get(ch);
             if (k && agora - k.em <= CHAVE_VALE_MS && f.avulso(k.bin.length, ws.bufferedAmount > MAX_BUFFERED, agora)) {
@@ -1099,9 +1173,19 @@ wss.on("connection", (ws, req) => {
         atualizaAssistir();
         break;
       }
-      case "recebi":
-        fluxos.get(ws)?.recebeu(msg.n, performance.now());
+      case "recebi": {
+        const agora = performance.now();
+        const f = fluxos.get(ws);
+        f?.recebeu(msg.n, agora);
+        // Com vídeo correndo, a ida e volta das confirmações também diz onde o painel está
+        // (uma amostra por segundo): é por ela que o celular que chegou em casa volta ao normal.
+        const ms = f?.idaEVoltaAgora;
+        if (ms != null && agora - (caminhoEm.get(ws) ?? 0) >= 1_000) {
+          caminhoEm.set(ws, agora);
+          medeCaminho(ws, ms, false);
+        }
         break;
+      }
     }
   });
   ws.on("close", () => {

@@ -377,6 +377,10 @@ export interface IgnorarEventoMsg {
  * dados) até ser recarregado; quem escolheu "Normal" fica como está. */
 export interface RedeLentaMsg {
   type: "redeLenta";
+  /** false = o caminho voltou a ser de rede local: o "Automático" volta ao normal. Ausente = true. */
+  lenta?: boolean;
+  /** Por que: o painel perdia vídeo normal ("perda") ou a ida e volta é de rede de fora ("longe"). */
+  motivo?: "perda" | "longe";
 }
 
 export interface IgnoradoMsg {
@@ -531,6 +535,13 @@ export interface AssistirMsg {
   // primeiro quadro: esperando a 1ª confirmação para começar, uma rede de 1 Mbps recebia
   // 2 MB de vídeo de uma vez (17 s de fila) antes de ela chegar.
   confirma?: boolean;
+  /**
+   * Painel econômico: câmeras que ele quer em JPEG mesmo assim (o decodificador H.264 dele
+   * falhou naquela câmera). As outras continuam no H.264.
+   */
+  jpeg?: number[];
+  /** Só para o registro do gateway: o modo escolhido neste aparelho e se ele decodifica H.264. */
+  cli?: { modo: "auto" | "economico" | "normal"; dec: boolean };
 }
 
 /**

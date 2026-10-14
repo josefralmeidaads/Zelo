@@ -43,6 +43,7 @@ from .estabiliza import ENTRA, FICA, PISO, Andando, Histerese
 from .farol import Farol
 from .model import Detection
 from .movimento import Portao, mini_luma
+from .recodifica import Recodificador
 from .porte import Porte
 from .zoom import Zoom
 
@@ -186,6 +187,10 @@ def _codec_h264(extradata: bytes | None, pacote: bytes = b"") -> str:
                 return f"avc1.{dados[i + 4]:02x}{dados[i + 5]:02x}{dados[i + 6]:02x}"
             i = dados.find(b"\x00\x00\x01", i + 3)
     return "avc1.640015"  # High 2.1: o que o MHDX manda no substream
+
+
+# Falhas seguidas da recodificação do econômico até a câmera voltar ao JPEG (até reiniciar).
+_RECOD_FALHAS = 3
 
 
 def _bgr(frame: av.VideoFrame) -> np.ndarray:
@@ -373,6 +378,13 @@ class Canal:
         # mandam HEVC, que o navegador não decodifica por esse caminho, e ficavam em "Abrindo…"
         # no celular): quem pediu o econômico recebe o vídeo normal (JPEG) desta câmera.
         self.sem_h264 = False
+        # Câmera cujo ao vivo não é H.264 (HEVC): com painel econômico assistindo, recodifica
+        # aqui em H.264 leve em vez de mandar JPEG (recodifica.py). Três falhas seguidas e
+        # volta ao JPEG de antes (sem_h264).
+        self._fonte_h264 = True
+        self._recod: Recodificador | None = None
+        self._recod_falhas = 0
+        self._recod_cad = _Cadencia(cfg.display_fps, cfg.vivo_folga)
         # ...e esse JPEG, quando só painéis econômicos assistem, sai econômico também: imagem
         # menor, mais comprimida e a ZELO_ECON_HEVC_HZ quadros/s (padrão 10; medido em 13/10: 4G de
         # 8 Mbps 5,2 -> 15,9 quadros/s em todas, atraso 1.093 -> 74 ms; com 11 o atraso subiu).
@@ -642,6 +654,12 @@ class Canal:
                         self._det_cad.proximo = now + CONFIRMA_S
 
         # vídeo ao vivo: só se algum painel está assistindo esta câmera
+        if sub == self.display_sub and not self._fonte_h264:
+            if st.h264 and not self.sem_h264:
+                if self._recod_cad.pronto(now):
+                    self._recodifica(frame, now)
+            elif self._recod is not None:
+                self._recod = None  # ninguém mais no econômico: a próxima vez começa do zero
         quer_jpeg = st.assistindo or (st.h264 and self.sem_h264)
         so_econ = quer_jpeg and not st.assistindo and self.cfg.econ_hevc_hz > 0
         cad = self._econ_cad if so_econ else self._emit_cad
@@ -667,10 +685,44 @@ class Canal:
         return saida
 
     def marca_h264(self, ok: bool) -> None:
-        """O stream do ao vivo abriu: diz ao gateway se esta câmera serve o econômico."""
-        if self.sem_h264 != (not ok):
-            self.sem_h264 = not ok
-            emit({"type": "semH264", "channel": self.channel, "sem": self.sem_h264})
+        """O stream do ao vivo abriu: diz ao gateway se esta câmera serve o econômico — porque
+        manda H.264 ou porque é recodificada aqui."""
+        self._fonte_h264 = ok
+        self._recod = None  # stream novo: o codificador recomeça (quadro-chave no 1º quadro)
+        self._anuncia_h264()
+
+    def _anuncia_h264(self) -> None:
+        recodifica = self.cfg.econ_recodifica and self._recod_falhas < _RECOD_FALHAS
+        sem = not self._fonte_h264 and not recodifica
+        if self.sem_h264 != sem:
+            self.sem_h264 = sem
+            emit({"type": "semH264", "channel": self.channel, "sem": sem})
+
+    def pede_chave(self) -> None:
+        """Um painel econômico entrou nesta câmera: se ela é recodificada aqui, o próximo quadro
+        sai como quadro-chave (o painel abre com imagem na hora, sem esperar até 2 s)."""
+        recod = self._recod
+        if recod is not None:
+            recod.pede_chave()
+
+    def _recodifica(self, frame: av.VideoFrame, now: float) -> None:
+        try:
+            if self._recod is None:
+                self._recod = Recodificador(self._larg_menor, self.cfg.econ_crf)
+                self._codec_str = ""
+            recod = self._recod
+            for dados, chave in recod.codifica(frame, now):
+                self.on_pacote(dados, chave, None, recod.largura, recod.altura)
+                self._recod_falhas = 0
+        except Exception as err:  # noqa: BLE001 - qualquer falha do codificador: volta ao JPEG
+            self._recod = None
+            self._recod_falhas += 1
+            print(
+                f"[detector] canal {self.channel}: recodificação H.264 falhou "
+                f"({self._recod_falhas}/{_RECOD_FALHAS}): {self.cfg.mascara(str(err))}",
+                file=sys.stderr,
+            )
+            self._anuncia_h264()
 
     def on_pacote(
         self, dados: bytes, chave: bool, extradata: bytes | None, larg: int, alt: int

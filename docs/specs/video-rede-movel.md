@@ -104,6 +104,19 @@ Números em `docs/relatorio-2026-10-12.md`.
 - Testado e tirado: divisão justa entre câmeras em rede fraca; alvo de atraso menor no H.264;
   H.264 como padrão no PC (Edge +30 MB, CPU dentro do ruído).
 
+## Rodada 3 (branch `feat/rede-movel-3`, 13/10; rollback: tag `backup/2026-10-13-antes-rede-movel-3`)
+Relatório com as medidas: `docs/relatorio-2026-10-13-rede-movel.md`.
+- **Câmera HEVC no econômico = H.264 recodificado no detector** (`recodifica.py`): Garagem
+  2.558 → 315 kbps, Recanto 1.339 → 183 kbps, 12 quadros/s; o econômico de 7 câmeras foi de 5,24
+  para 1,76 Mbps. Custo de CPU igual ao do JPEG que substituiu. `ZELO_ECON_RECODIFICA`, `ZELO_ECON_CRF`.
+- **Quem escolhe o modo é o caminho medido** (`gateway/src/caminho.ts`): perda (2,5–5 s), ida e
+  volta de fora (≥ 45 ms, ao conectar) e de rede local (< 12 ms, devolve o normal). O iPhone não
+  informa o tipo de rede; a velocidade do celular não diz o que o caminho leva.
+- **Painel**: lembra da rede lenta por 10 min; "Normal" à mão cede à perda; falha do H.264 por câmera.
+- Medir: `bash scripts/bateria/ab-movel.sh` (longa, como era × novo) e `ab-recodifica.sh`.
+  Perfis 4905–4907 do `rede4g.mjs` (4G nervoso e o caso real: 5 Mbps com resposta rápida).
+  O medidor tem de confirmar os quadros (`--ack`) e, para imitar o painel, `--auto` ou `--cede`.
+
 ## Rede (fora do código; quem faz é o dono da rede)
 - **Abrir a porta UDP 41641 no roteador deste PC**, apontando para ele. Com uma ponta de
   porta aberta o Tailscale fecha conexão direta com o site (acaba o vai e vem) e com o

@@ -12,6 +12,15 @@ const PERFIS = {
   4902: { nome: "4G médio (3 Mbps, 70 ms, engasgos)", kbps: 3000, ms: 70, cadaS: 6, paraMs: 400 },
   4903: { nome: "4G ruim (1 Mbps, 120 ms, engasgos)", kbps: 1000, ms: 120, cadaS: 4, paraMs: 800 },
   4904: { nome: "5G (50 Mbps, 20 ms)", kbps: 50000, ms: 20, cadaS: 0, paraMs: 0 },
+  // 4G "nervoso" (13/10): o 4G de verdade não é uma torneira de vazão fixa. A banda muda o tempo
+  // todo (kbpsMin..kbps, sorteada a cada ~mudaMs), a rádio para por 0,1–0,3 s a cada segundo
+  // (retransmissão, troca de célula) e as confirmações do celular atrasam (ackMs). O 4905 é o
+  // 4G do usuário nos prints de 13/10 (Vivo, 2 barras: 70 Mbps no pico, 60 ms de ping).
+  4905: { nome: "4G bom e nervoso (20–70 Mbps, 60 ms)", kbps: 70000, kbpsMin: 20000, mudaMs: 400, ms: 60, cadaS: 0.9, paraMs: 170, ackMs: 60 },
+  4906: { nome: "4G médio e nervoso (2–8 Mbps, 70 ms)", kbps: 8000, kbpsMin: 2000, mudaMs: 400, ms: 70, cadaS: 0.7, paraMs: 220, ackMs: 80 },
+  // O caso dos prints de 13/10: o celular responde rápido (~22 ms de ida e volta pelo Tailscale)
+  // mas o caminho só leva ~5 Mbps. Pela distância não se conclui nada: quem acusa é a perda.
+  4907: { nome: "4G de resposta rápida e caminho estreito (5 Mbps, 11 ms)", kbps: 5000, ms: 11, cadaS: 0, paraMs: 0 },
 };
 // Fila do "caminho" (proxy do tailscale + buffers do sistema): o que já saiu do gateway e
 // ainda não chegou ao celular. De propósito grande, como na vida real: é onde o atraso se
@@ -26,8 +35,13 @@ for (const [porta, p] of Object.entries(PERFIS)) {
     const fim = () => (cli.destroy(), srv.destroy());
     cli.on("error", fim).on("close", fim);
     srv.on("error", fim).on("close", fim);
-    // subida (painel -> gateway): só o atraso
-    cli.on("data", (d) => (p.ms ? setTimeout(() => srv.writable && srv.write(d), p.ms) : srv.write(d)));
+    // subida (painel -> gateway): o atraso, mais o sorteado de cada confirmação (em ordem)
+    let subidaEm = 0;
+    cli.on("data", (d) => {
+      if (!p.ms) return void srv.write(d);
+      subidaEm = Math.max(subidaEm, Date.now() + p.ms + (p.ackMs ?? 0) * Math.random());
+      setTimeout(() => srv.writable && srv.write(d), subidaEm - Date.now());
+    });
     // descida (gateway -> painel): atraso + banda + engasgo
     if (!p.kbps) {
       srv.on("data", (d) => (p.ms ? setTimeout(() => cli.writable && cli.write(d), p.ms) : cli.write(d)));
@@ -37,6 +51,8 @@ for (const [porta, p] of Object.entries(PERFIS)) {
     let naFila = 0;
     let fichas = 0;
     let paradoAte = 0;
+    let kbps = p.kbps;
+    let mudaEm = 0;
     let proximoEngasgo = p.cadaS ? Date.now() + p.cadaS * 1000 * (0.5 + Math.random()) : Infinity;
     srv.on("data", (d) => {
       fila.push({ d, em: Date.now() + p.ms });
@@ -51,7 +67,11 @@ for (const [porta, p] of Object.entries(PERFIS)) {
         proximoEngasgo = agora + p.cadaS * 1000 * (0.5 + Math.random());
       }
       if (agora < paradoAte) return;
-      fichas = Math.min(fichas + (p.kbps * 125 * PASSO) / 1000, p.kbps * 125 * 0.1); // rajada de até 100 ms
+      if (p.kbpsMin && agora >= mudaEm) {
+        kbps = p.kbpsMin + (p.kbps - p.kbpsMin) * Math.random();
+        mudaEm = agora + p.mudaMs * (0.5 + Math.random());
+      }
+      fichas = Math.min(fichas + (kbps * 125 * PASSO) / 1000, kbps * 125 * 0.1); // rajada de até 100 ms
       while (fila.length && fila[0].em <= agora && fichas > 0) {
         const item = fila[0];
         if (item.d.length <= fichas) {

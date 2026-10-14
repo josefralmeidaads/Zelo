@@ -140,3 +140,38 @@ test("a desistência vale por alguns minutos e só nesta abertura do app", () =>
   video.salvarModoVideo("auto"); // escolher de novo em Ajustes: tenta já
   assert.equal(video.h264Falhou(), false);
 });
+
+test("modo do ao vivo: Automático segue o gateway; Normal à mão só cede à perda", () => {
+  const base = { pode: true, movel: false, rede: false as const, insiste: false };
+  const usa = video.usaEconomico;
+  assert.equal(usa({ ...base, modo: "auto" }), false); // Wi-Fi bom: normal
+  assert.equal(usa({ ...base, modo: "auto", movel: true }), true); // Android em dados móveis
+  assert.equal(usa({ ...base, modo: "auto", rede: "perda" }), true); // iPhone no 4G: o gateway mediu
+  assert.equal(usa({ ...base, modo: "auto", rede: "longe" }), true);
+  assert.equal(usa({ ...base, modo: "economico" }), true);
+  assert.equal(usa({ ...base, modo: "normal", rede: "longe" }), false); // longe e sem perda: fica
+  assert.equal(usa({ ...base, modo: "normal", rede: "perda" }), true); // o print de 13/10
+  assert.equal(usa({ ...base, modo: "normal", rede: "perda", insiste: true }), false);
+  for (const modo of ["auto", "economico", "normal"] as const) {
+    assert.equal(usa({ ...base, modo, rede: "perda", pode: false }), false); // sem H.264 não há econômico
+  }
+});
+
+test("a rede lenta é lembrada por 10 minutos e esquecida quando o gateway diz que está perto", () => {
+  assert.equal(video.lembraRedeLenta(), false);
+  video.guardaRedeLenta("perda");
+  assert.equal(video.lembraRedeLenta(), "perda");
+  const agora = Date.now;
+  Date.now = () => agora() + 11 * 60_000;
+  try {
+    assert.equal(video.lembraRedeLenta(), false); // velha demais
+  } finally {
+    Date.now = agora;
+  }
+  video.guardaRedeLenta("longe");
+  assert.equal(video.lembraRedeLenta(), "longe");
+  video.guardaRedeLenta(false);
+  assert.equal(video.lembraRedeLenta(), false);
+  definitivo.set("zelo.video.lenta", "lixo");
+  assert.equal(video.lembraRedeLenta(), false);
+});

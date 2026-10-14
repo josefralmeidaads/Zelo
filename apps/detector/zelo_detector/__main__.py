@@ -177,6 +177,11 @@ def _read_commands(
         elif tipo == "buscar":
             # Botão do painel: procurar de novo a câmera que mudou de endereço (busca.py).
             busca.pede(msg.get("channel"), manual=True)
+        elif tipo == "chave":
+            # Um painel econômico entrou numa câmera: se ela é recodificada aqui, quadro-chave já.
+            canal = canais.get(msg.get("channel"))
+            if canal is not None:
+                canal.pede_chave()
         elif tipo == "assistir":
             vendo = set(msg.get("channels", []))
             economico = set(msg.get("h264", []))  # painéis que recebem o H.264 do DVR

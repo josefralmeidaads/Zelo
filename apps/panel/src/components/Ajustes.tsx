@@ -20,7 +20,7 @@ interface Props {
   onGrupo: (ch: number, g: DetectGroup, v: boolean) => void;
   onTodos: (g: DetectGroup, v: boolean) => void;
   // Vídeo ao vivo neste aparelho (ausente = o gateway não oferece o econômico).
-  video?: { modo: ModoVideo; emUso: boolean; decodifica: boolean; onModo: (m: ModoVideo) => void };
+  video?: { modo: ModoVideo; emUso: boolean; porRede?: boolean; decodifica: boolean; onModo: (m: ModoVideo) => void };
   // Quadros por segundo do ao vivo normal (vale para todos os aparelhos).
   fps?: VideoNormal & { onModo: (m: FpsVivo) => void; onRes: (r: ResVivo) => void };
   comAnimais?: number[]; // câmeras com a opção "Cachorros"
@@ -189,7 +189,7 @@ export function Ajustes({
                   type="button"
                   role="radio"
                   aria-checked={ativo}
-                  onClick={() => !ativo && video.onModo(v.valor)}
+                  onClick={() => (!ativo || video.porRede) && video.onModo(v.valor)}
                   className={`min-h-11 rounded-md px-1 md:min-h-9 ${
                     ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
                   }`}
@@ -202,7 +202,9 @@ export function Ajustes({
           <p className="mt-2 text-xs text-muted-foreground">
             Econômico usa cerca de 10 vezes menos dados (bom para a rede móvel) e mostra o vídeo como a câmera
             mandou. Automático: normal no Wi-Fi e no cabo; passa ao econômico sozinho em rede lenta ou em dados móveis.{" "}
-            {video.emUso
+            {video.porRede
+              ? "A rede não estava levando o vídeo normal: em uso agora, o econômico. Toque em Normal de novo para insistir no normal."
+              : video.emUso
               ? "Em uso agora: econômico."
               : video.decodifica
                 ? "Em uso agora: normal."

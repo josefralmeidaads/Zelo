@@ -1,5 +1,16 @@
 # TODO
 
+## Branch feat/rede-movel-3 (13/10/2026, noite) — relatório em docs/relatorio-2026-10-13-rede-movel.md
+
+- [x] Câmeras HEVC recodificadas em H.264 no econômico (5,24 → 1,76 Mbps com 7 câmeras).
+- [x] Modo do ao vivo pelo caminho medido (perda rápida, distância ao conectar, volta na rede local).
+- [x] Painel: lembra da rede lenta, "Normal" à mão cede à perda, falha do H.264 por câmera.
+- [ ] **Usuário:** abrir no iPhone em 4G com "Todas ao vivo" e conferir fluidez; depois olhar em
+  `logs/servico.log` as linhas `[painel] iPhone assiste em …` e `[rede] iPhone: …`.
+- [ ] Se o iPhone não segurar 7 decodificadores H.264: ver `[painel] … JPEG só nela` no registro.
+- [ ] HEVC direto ao navegador (sem recodificar) quando o WebCodecs do iPhone for confiável.
+- [ ] Chácara: a TV box não é confiável — ver a recomendação de 13/10 (roteador com VPN no lugar).
+
 ## Branch feat/inteligente (13/10/2026, noite) — relatório em docs/relatorio-2026-10-13-inteligente.md
 
 - [x] Auto do modelo: RAM só a crítica troca (direto ao 26n); sobe com 550; parte no 26s com > 450.

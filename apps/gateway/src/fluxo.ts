@@ -192,6 +192,16 @@ export class Fluxo {
     return Math.min(this.#minAtual, this.#minAnterior);
   }
 
+  /** Vídeo mandado a este painel e ainda não confirmado, em bytes. */
+  get emVoo(): number {
+    return this.#rec === null ? 0 : this.#bytesEnv - this.#bytesRec;
+  }
+
+  /** Menor ida e volta do período atual (≤ 5 s), em ms; null sem medida ainda. */
+  get idaEVoltaAgora(): number | null {
+    return this.#minAtual === Infinity ? null : this.#minAtual;
+  }
+
   /** Quanto pode estar em voo agora, em bytes. */
   get janela(): number {
     return this.#janela;

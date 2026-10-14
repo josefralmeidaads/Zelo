@@ -18,11 +18,14 @@ const H264 = args.includes("--h264");
 // --auto: faz como o painel em "Automático" no PC — começa em JPEG e passa ao econômico
 // quando o gateway avisa que a rede está lenta (redeLenta). --aquece=<s>: espera antes de medir.
 const AUTO = args.includes("--auto");
+// --cede: como o painel com "Normal" escolhido à mão — só passa ao econômico quando o gateway
+// diz que o vídeo normal está se perdendo (motivo "perda"), e não volta.
+const CEDE = args.includes("--cede");
 const AQUECE = Number(opc("aquece", "6"));
 const CAMS = opc("cams", "2,4,8").split(",").map(Number);
 const PORTAS = opc("portas", "4900,4901,4902,4903").split(",").map(Number);
 const SEG = Number(opc("seg", "25"));
-const NOMES = { 4900: "sem limite", 4901: "4G bom 8 Mbps", 4902: "4G médio 3 Mbps", 4903: "4G ruim 1 Mbps", 4904: "5G 50 Mbps" };
+const NOMES = { 4900: "sem limite", 4901: "4G bom 8 Mbps", 4902: "4G médio 3 Mbps", 4903: "4G ruim 1 Mbps", 4904: "5G 50 Mbps", 4905: "4G bom e nervoso 20–70 Mbps", 4906: "4G médio e nervoso 2–8 Mbps", 4907: "4G rápido e estreito 5 Mbps" };
 const pid = Number(opc("pid", "0")); // sem pid: não mede CPU
 const SAIDA = opc("saida", "");
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,10 +47,13 @@ async function uma(porta, n) {
   const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`);
   ws.binaryType = "arraybuffer";
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
+  const conectou = Date.now();
+  let emH264 = H264;
   const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [], inf: [] };
   const ultimo = {};
   let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois, trocou = 0;
   const canais = Array.from({ length: n }, (_, i) => i + 1);
+  let pedindo = [];
   const confirma = () => {
     depois = undefined;
     ultAck = Date.now();
@@ -59,9 +65,15 @@ async function uma(porta, n) {
       const j = JSON.parse(e.data);
       // alerta de zona (o que toca a sirene no painel): do instante do evento até chegar aqui
       if (j.type === "alerta" && medindo) m.alertas.push(agora - j.ts);
-      if (j.type === "redeLenta" && AUTO && !trocou) {
-        trocou = Date.now();
-        ws.send(JSON.stringify({ type: "assistir", channels: canais, h264: true, ...(ACK ? { confirma: true } : {}) }));
+      // como o painel em "Automático": obedece ao gateway nos dois sentidos (lenta: false = voltou
+      // à rede local) — o recado pode chegar antes de o vídeo ser pedido
+      if (j.type === "redeLenta" && (AUTO || (CEDE && j.lenta !== false && (j.motivo ?? "perda") === "perda"))) {
+        const quer = j.lenta !== false;
+        if (quer && !trocou) trocou = Date.now();
+        if (quer !== emH264) {
+          emH264 = quer;
+          if (pedindo.length) ws.send(JSON.stringify({ type: "assistir", channels: pedindo, ...(emH264 ? { h264: true } : {}), ...(ACK ? { confirma: true } : {}) }));
+        }
       }
       if (j.type === "estado" && pedido) {
         if (medindo) m.rtt.push(agora - pedido);
@@ -94,8 +106,10 @@ async function uma(porta, n) {
   };
   // Abre uma câmera de cada vez, com um intervalo: no DVR de verdade os streams abrem em
   // momentos diferentes e os quadros-chave (a cada 2 s) não caem todos no mesmo instante.
+  if (AUTO) await dorme(700); // como quem abre o app e toca em "Ao vivo": o gateway já mediu o caminho
   for (let k = 1; k <= n; k++) {
-    ws.send(JSON.stringify({ type: "assistir", channels: canais.slice(0, k), ...(H264 ? { h264: true } : {}), ...(ACK ? { confirma: true } : {}) }));
+    pedindo = canais.slice(0, k);
+    ws.send(JSON.stringify({ type: "assistir", channels: pedindo, ...(emH264 ? { h264: true } : {}), ...(ACK ? { confirma: true } : {}) }));
     await dorme(230);
   }
   const aberto = Date.now();
@@ -128,7 +142,7 @@ async function uma(porta, n) {
   });
   return {
     rotulo,
-    ...(AUTO ? { passou_ao_economico_s: trocou ? Math.round((trocou - aberto) / 100) / 10 : null } : {}),
+    ...(AUTO || CEDE ? { passou_ao_economico_s: trocou ? Math.round((trocou - conectou) / 100) / 10 : null, terminou_em: emH264 ? "economico" : "normal" } : {}),
     rede: NOMES[porta] ?? porta,
     cameras: n,
     quadros_s_por_camera: +(fps.reduce((x, y) => x + y, 0) / n).toFixed(1),

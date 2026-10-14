@@ -19,6 +19,7 @@ import {
   type TetoEstado,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { guardaRedeLenta, lembraRedeLenta, type RedeLenta } from "./video";
 
 export interface ChannelView {
   phase?: ChannelPhase; // conexão do vídeo ao vivo
@@ -45,7 +46,7 @@ export interface ZeloState {
   nomes: Record<number, string>; // nome de cada câmera (do .env, via gateway)
   comBusca: number[]; // câmeras com o botão "Procurar câmera"
   comAnimais: number[]; // câmeras com a opção "Cachorros"
-  redeLenta: boolean; // o gateway viu este painel perdendo o vídeo normal: Automático vira econômico
+  redeLenta: RedeLenta; // o gateway mediu o caminho deste painel e sugeriu o econômico (video.ts)
   // Quadros por segundo do ao vivo normal: a escolha (auto ou fixo) e o teto de agora.
   fps: VideoNormal | null;
   ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
@@ -94,7 +95,7 @@ export function useZeloSocket() {
     nomes: {},
     comBusca: [],
     comAnimais: [],
-    redeLenta: false,
+    redeLenta: lembraRedeLenta(),
     busca: {},
     fps: null,
     ignorado: null,
@@ -225,8 +226,11 @@ export function useZeloSocket() {
               return { ...s, teto: { modo: msg.modo, ativas: msg.ativas, pausadas: msg.pausadas } };
             case "semH264":
               return s; // só do detector para o gateway
-            case "redeLenta":
-              return { ...s, redeLenta: true };
+            case "redeLenta": {
+              const rede: RedeLenta = msg.lenta === false ? false : (msg.motivo ?? "perda");
+              guardaRedeLenta(rede);
+              return s.redeLenta === rede ? s : { ...s, redeLenta: rede };
+            }
             case "busca":
               return { ...s, busca: { ...s.busca, [msg.channel]: msg } };
             case "modo":
