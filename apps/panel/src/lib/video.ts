@@ -97,6 +97,19 @@ export function lembraRedeLenta(): RedeLenta {
     return false;
   }
 }
+/**
+ * O que vale depois de um recado "redeLenta" do gateway. "Longe" não apaga uma "perda" já
+ * medida (ou lembrada da abertura anterior): o gateway diz "longe" a cada conexão nova, antes
+ * de qualquer vídeo, e trocar "perda" por "longe" tirava do econômico o "Normal" escolhido à mão
+ * — visto em 14/10 no registro: o iPhone no 4G reabria no JPEG, perdia 78–87% do vídeo por ~3 s
+ * e só então cedia, a cada volta ao app. Só "perto" (rede local) desfaz a perda.
+ */
+export function proximaRede(atual: RedeLenta, msg: { lenta?: boolean; motivo?: "perda" | "longe" }): RedeLenta {
+  if (msg.lenta === false) return false;
+  const motivo = msg.motivo ?? "perda";
+  return motivo === "longe" && atual === "perda" ? "perda" : motivo;
+}
+
 export function guardaRedeLenta(r: RedeLenta): void {
   try {
     if (r) localStorage.setItem(CHAVE_LENTA, JSON.stringify({ m: r, t: Date.now() }));

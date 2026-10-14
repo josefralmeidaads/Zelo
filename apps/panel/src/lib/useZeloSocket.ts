@@ -19,7 +19,7 @@ import {
   type TetoEstado,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { guardaRedeLenta, lembraRedeLenta, type RedeLenta } from "./video";
+import { guardaRedeLenta, lembraRedeLenta, proximaRede, type RedeLenta } from "./video";
 
 export interface ChannelView {
   phase?: ChannelPhase; // conexão do vídeo ao vivo
@@ -227,7 +227,7 @@ export function useZeloSocket() {
             case "semH264":
               return s; // só do detector para o gateway
             case "redeLenta": {
-              const rede: RedeLenta = msg.lenta === false ? false : (msg.motivo ?? "perda");
+              const rede: RedeLenta = proximaRede(s.redeLenta, msg);
               guardaRedeLenta(rede);
               return s.redeLenta === rede ? s : { ...s, redeLenta: rede };
             }

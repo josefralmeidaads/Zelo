@@ -175,3 +175,15 @@ test("a rede lenta é lembrada por 10 minutos e esquecida quando o gateway diz q
   definitivo.set("zelo.video.lenta", "lixo");
   assert.equal(video.lembraRedeLenta(), false);
 });
+
+test("o 'longe' de cada conexão nova não apaga a perda já medida (iPhone no 4G, 14/10)", () => {
+  const prox = video.proximaRede;
+  assert.equal(prox(false, { lenta: true, motivo: "longe" }), "longe");
+  assert.equal(prox("perda", { lenta: true, motivo: "longe" }), "perda"); // reabriu no 4G: segue no econômico
+  assert.equal(prox("longe", { lenta: true, motivo: "perda" }), "perda");
+  assert.equal(prox("perda", { lenta: false }), false); // chegou em casa (rede local)
+  assert.equal(prox("longe", {}), "perda"); // recado antigo, sem motivo
+  // o caso do registro: "Normal" à mão, perda lembrada da abertura anterior, gateway diz "longe"
+  const rede = prox(video.lembraRedeLenta() || "perda", { lenta: true, motivo: "longe" });
+  assert.equal(video.usaEconomico({ modo: "normal", pode: true, movel: false, rede, insiste: false }), true);
+});
