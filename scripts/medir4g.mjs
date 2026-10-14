@@ -114,8 +114,11 @@ async function uma(porta, n) {
   }
   const aberto = Date.now();
   await dorme(AQUECE * 1000);
-  medindo = true;
+  // A CPU de antes é medida ANTES de começar a contar (14/10): com `medindo` ligado durante a medida
+  // (2–10 s de PowerShell), os quadros dela entravam na conta sem entrar no tempo e os quadros/s saíam
+  // inflados (22,6 "por câmera" com teto de 15, pior quanto mais câmeras).
   const a = await cpu();
+  medindo = true;
   const t0 = Date.now();
   while (Date.now() - t0 < SEG * 1000) {
     if (!pedido) {
@@ -148,6 +151,7 @@ async function uma(porta, n) {
     quadros_s_por_camera: +(fps.reduce((x, y) => x + y, 0) / n).toFixed(1),
     pior_camera_q_s: +Math.min(...fps).toFixed(1),
     pior_segundo: Math.min(...porSegundo.map((v) => v[0] ?? 0)),
+    pior_segundo_por_camera: Object.fromEntries(canais.map((c, i) => [c, porSegundo[i][0] ?? 0])),
     maior_segundo: Math.max(...porSegundo.map((v) => v[v.length - 1] ?? 0)),
     segundo_p5: Math.min(...porSegundo.map((v) => v[Math.floor(v.length * 0.05)] ?? 0)),
     segundos_abaixo_de_11: porSegundo.reduce((n, v) => n + v.filter((x) => x < 11).length, 0),

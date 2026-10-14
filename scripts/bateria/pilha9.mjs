@@ -9,7 +9,7 @@
 // mentira. Tudo isso só aqui: ZELO_AVISOS_SEMPRE nunca vai para a produção.
 // Uso: HORA=dia|noite [FPS_MODO=auto|11..15] [RES_MODO=auto|inteira|menor] [CAMS=9] node scripts/bateria/pilha9.mjs
 // DVR_RTSP=1 + RTSP_ATRASO_MS=60: canais 1–4 por RTSP com a ida e volta do caminho real (abrir.mjs).
-// CENARIO=real7: as 7 câmeras de hoje com gravações de 13/10 manhã (1–3 do DVR, a 5 da
+// CENARIO=real8: as 8 do cliente (abaixo). CENARIO=real7: as 7 câmeras de hoje com gravações de 13/10 manhã (1–3 do DVR, a 5 da
 // chácara, 6 Garagem e 7 Recanto, estas duas em HEVC de um stream só). DET="1,2,3,5,6,7"
 // escolhe quem detecta (na ordem) e TETO=4|6|auto o teto de detecção.
 // Derrubar: powershell -File scripts/bateria/mata9.ps1     Passo a passo: docs/specs/nove-cameras.md
@@ -32,8 +32,11 @@ const AQUI = import.meta.dirname;
 const RAIZ = join(AQUI, "..", "..").replaceAll("\\", "/");
 const G = `${RAIZ}/apps/detector/gravacoes`;
 const HORA = process.env.HORA === "noite" ? "noite" : "dia";
-const REAL7 = process.env.CENARIO === "real7";
-const CAMS = REAL7 ? 7 : Math.min(9, Math.max(5, Number(process.env.CAMS ?? 9)));
+// CENARIO=real8 (14/10): as 8 câmeras do cliente = real7 + a 8 "Casa da Roça" (Xiongmai, HEVC 640x720,
+// um stream só; no teste, a gravação da Garagem da tarde — ver abaixo).
+const REAL8 = process.env.CENARIO === "real8";
+const REAL7 = process.env.CENARIO === "real7" || REAL8;
+const CAMS = REAL8 ? 8 : REAL7 ? 7 : Math.min(9, Math.max(5, Number(process.env.CAMS ?? 9)));
 const DET = (process.env.DET ?? "1,2,3,5").split(",").map(Number).filter(Boolean);
 const DVR = {
   dia: ["dvr-dia-canal1", "dvr-dia-canal2", "dvr-loja-canal3", "dvr-dia4-canal4"],
@@ -88,7 +91,16 @@ for (let n = 5; n <= Math.min(7, CAMS); n++) {
   env[`ZELO_CAMERA_${n}`] = `|${["Chácara (teste)", "Garagem (teste)", REAL7 ? "Recanto (teste)" : "Entrada (teste)"][n - 5]}`;
   env[`ZELO_VIVO_LARGURA_${n}`] = "352";
 }
-for (let n = 8; n <= CAMS; n++) {
+if (REAL8) {
+  // A gravação da própria câmera 8 sai com 27% dos quadros indecodificáveis (o gravador perde os
+  // quadros-chave da Xiongmai, que chegam sem dts): no lugar dela, a Garagem da tarde (mesmo tipo,
+  // HEVC 640x720, decodifica inteira).
+  servidas.push(`8680=${G}/cam6-1310-tarde.mkv`);
+  env.ZELO_RTSP_8 = `${url(8680)}|${url(8680)}`;
+  env.ZELO_CAMERA_8 = "|Casa da Roça (teste)";
+  env.ZELO_VIVO_LARGURA_8 = "352";
+}
+for (let n = 8; n <= (REAL8 ? 0 : CAMS); n++) {
   const [a, b] = [8600 + n * 10 + 1, 8600 + n * 10 + 2];
   servidas.push(`${a}=${G}/${FORA[n - 8]}.dav`, `${b}=${G}/sub2-${FORA[n - 8]}.mkv`);
   env[`ZELO_RTSP_${n}`] = `${url(a)}|${url(b)}`;

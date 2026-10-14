@@ -38,9 +38,12 @@ def resumo(prefixo: str) -> dict[str, float | None]:
     for rot in _rodadas(prefixo):
         for a in _linhas(rot, "abrir.jsonl"):
             m = "pc" if a["modo"] == "normal" else "4g"
-            for grupo, cams in (("DVR detectando (1-3)", "123"), ("DVR sem detectar (4)", "4"), ("um stream (5-7)", "567")):
-                poe(f"abrir {m} uma: {grupo}", _med([a["uma_ms_mediana"][c] for c in cams]))
-                poe(f"abrir {m} todas: {grupo}", _med([a["todas_ms_mediana"][c] for c in cams]))
+            for grupo, cams in (("DVR detectando (1-3)", "123"), ("DVR sem detectar (4)", "4"),
+                                ("um stream (5-7)", "567"), ("Casa da Roça (8)", "8")):
+                if not any(c in a["uma_ms_mediana"] for c in cams):
+                    continue
+                poe(f"abrir {m} uma: {grupo}", _med([a["uma_ms_mediana"].get(c) for c in cams]))
+                poe(f"abrir {m} todas: {grupo}", _med([a["todas_ms_mediana"].get(c) for c in cams]))
             poe(f"abrir {m} todas: última câmera", _med(a["todas_ultima_ms"]))
         for m in _linhas(rot, "jsonl"):
             chave = f"{m['rotulo'].split('-')[-1]} {m['rede']}"
