@@ -123,7 +123,20 @@ Reiniciada por `scripts/reinicia-producao.ps1` (~16:35): fumaça ok; produção 
 12–15 quadros/s no normal e no econômico, detector gastando CPU (4,7 s em 8 s, 296 MB), teto 6
 ativas, nenhuma pausada, sem erro no registro. Câmera 8 (XM535) em 0: sem senha válida no `.env`.
 
-## 7. Limites
+## 7. Como desfazer (rollback)
+
+A branch `feat/rodada-14` foi criada a partir de `feat/rede-movel-3` (commit `43dee0f`) **antes** de
+qualquer mudança, com a tag `backup/2026-10-14-antes-rodada-14` no mesmo commit (as duas no GitHub).
+
+- Só a ponte: `ZELO_PONTE_S=0` no `.env` e reiniciar a produção.
+- Tudo desta rodada (PowerShell, na raiz):
+
+```
+git switch -c volta-13-10 backup/2026-10-14-antes-rodada-14
+powershell -File scripts\reinicia-producao.ps1
+```
+
+## 8. Limites
 
 - A ponte só ajuda canal que detecta (o stream de detecção precisa estar aberto) e que tem dois
   streams (DVR). Câmera sem detecção abre como antes.
