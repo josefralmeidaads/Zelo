@@ -79,6 +79,23 @@ def test_quadro_chave_no_comeco_a_cada_2_s_e_quando_pedem():
     assert n == 2  # o do começo e um 0,5 s depois
 
 
+def test_intervalo_maior_e_pedido_na_perda():
+    # ZELO_ECON_CHAVE_S=6 (14/10): quadro-chave a cada 6 s pelo relógio; o pedido (painel que entra
+    # ou pacote descartado no gateway) continua saindo na hora, no máximo 1 a cada 0,5 s.
+    r = Recodificador(352, 27, 6.0)
+    chaves = []
+    for k in range(12 * 13):  # 13 s a 12 quadros/s
+        if k == 40:
+            r.pede_chave()  # o gateway descartou um pacote aos 3,3 s
+        chaves += [k for _, c in r.codifica(_quadro(k), 3000 + k / 12) if c]
+    assert chaves == [0, 40, 112], chaves  # 0 s, o pedido, e 6 s depois dele
+    os.environ["ZELO_ECON_CHAVE_S"] = "6"
+    try:
+        assert load_config().econ_chave_s == 6.0
+    finally:
+        del os.environ["ZELO_ECON_CHAVE_S"]
+
+
 def test_tamanho_par_e_camera_que_muda_de_resolucao():
     r = Recodificador(352, 27)
     r.codifica(_quadro(0, 800, 448), 1.0)

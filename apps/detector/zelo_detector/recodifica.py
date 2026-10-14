@@ -16,8 +16,10 @@ conversão para BGR), mais fidelidade (PSNR 40 × 27 dB contra a mesma imagem re
 quadros da câmera (12/s) em vez de 10. Só roda com painel econômico assistindo aquela câmera:
 parado custa zero.
 
-Quadro-chave a cada 2 s, como o DVR, forçado pelo relógio (a taxa de quadros da câmera varia), e
-na hora quando o gateway avisa que um painel entrou (`pede_chave`): a imagem abre já.
+Quadro-chave a cada `chave_s` (ZELO_ECON_CHAVE_S), forçado pelo relógio (a taxa de quadros da
+câmera varia), e na hora quando o gateway avisa que um painel entrou ou que teve de descartar um
+pacote desta câmera (`pede_chave`): a imagem abre e se recupera já, sem esperar o próximo.
+Medido em 14/10 com as 8 câmeras: com 2 s, o quadro-chave (~60 KB na Garagem) era 74% dos bytes.
 """
 
 from __future__ import annotations
@@ -35,9 +37,10 @@ _X264 = "repeat-headers=1:keyint=600:min-keyint=1:scenecut=0:forced-idr=1"
 
 
 class Recodificador:
-    def __init__(self, largura: int, crf: int) -> None:
+    def __init__(self, largura: int, crf: int, chave_s: float = CHAVE_S) -> None:
         self._largura_max = largura
         self._crf = crf
+        self._chave_s = chave_s
         self._ctx: av.CodecContext | None = None
         # Um reformatador guardado: `frame.reformat()` monta o conversor a cada chamada
         # (7–11 ms medidos); assim são 0,7 ms.
@@ -85,7 +88,7 @@ class Recodificador:
             interpolation="BILINEAR",
         )
         f.pts = int(agora * 1000)
-        chave = agora - self._chave_em >= CHAVE_S or (
+        chave = agora - self._chave_em >= self._chave_s or (
             self._pedida and agora - self._chave_em >= CHAVE_MIN_S
         )
         if chave:

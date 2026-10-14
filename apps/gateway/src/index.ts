@@ -768,8 +768,22 @@ detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
     if (video !== querVideo && !ponte) continue;
     const filaCheia = ws.bufferedAmount > MAX_BUFFERED;
     if (f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora)) ws.send(bin);
+    else if (video) pedeChaveNaPerda(cab.channel, agora);
   }
 });
+
+// Pacote H.264 descartado (rede apertada): este painel só volta a ver a câmera no próximo
+// quadro-chave. Nas câmeras recodificadas no detector (HEVC: Garagem, Recanto, Casa da Roça) ele
+// sai na hora a pedido; nas outras o detector ignora o pedido (o quadro-chave é o da câmera).
+// No máximo um pedido por câmera a cada CHAVE_PERDA_MS. ZELO_CHAVE_NA_PERDA=0 desliga (14/10).
+const CHAVE_NA_PERDA = process.env.ZELO_CHAVE_NA_PERDA !== "0";
+const CHAVE_PERDA_MS = 1000;
+const chavePedidaEm = new Map<number, number>();
+function pedeChaveNaPerda(ch: number, agora: number): void {
+  if (!CHAVE_NA_PERDA || agora - (chavePedidaEm.get(ch) ?? -Infinity) < CHAVE_PERDA_MS) return;
+  chavePedidaEm.set(ch, agora);
+  detector.send({ type: "chave", channel: ch });
+}
 
 detector.on("message", (msg: ServerMsg) => {
   detectorFalouEm = Date.now();

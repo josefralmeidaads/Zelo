@@ -289,6 +289,14 @@ class Config:
         return max(18, min(36, _int("ZELO_ECON_CRF", 27)))
 
     @property
+    def econ_chave_s(self) -> float:
+        """Segundos entre quadros-chave do H.264 recodificado (câmeras HEVC no econômico). Quem
+        entra no ao vivo e quem perdeu um pacote pede um na hora, então o intervalo só pesa nos
+        bytes: ver recodifica.py. A/B intercalado em 14/10 com as 8 câmeras, 4G de 3 Mbps: 2 s ->
+        6 s = 11,4 -> 13,2 quadros/s, atraso p95 1.002 -> 606 ms, econômico 2,1 -> 1,8 Mbps."""
+        return max(1.0, min(20.0, _float("ZELO_ECON_CHAVE_S", 6.0)))
+
+    @property
     def econ_hevc_hz(self) -> int:
         """Quadros/s do JPEG de câmera sem H.264 (HEVC) para painéis econômicos (camera.Canal).
         0 = manda como o vídeo normal."""
