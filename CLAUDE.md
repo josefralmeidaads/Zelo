@@ -430,6 +430,14 @@ einicia-producao.ps1`**: constrói, roda o
   a própria câmera os informa sem senha pelo ONVIF (8899, `GetProfiles` + `GetStreamUri`; o
   ZELO_SECURITY_IA fazia assim). Antes disso foram 7 recusas (401) tentando `admin`. O stream
   anunciado pelo ONVIF como H.264 800×448 é HEVC 640×720 de verdade.
+- **Branch `feat/oito-cameras` (14/10, noite; relatório `docs/relatorio-2026-10-14-oito-cameras.md`):**
+  econômico das recodificadas (HEVC) com **quadro-chave a cada 6 s** (`ZELO_ECON_CHAVE_S`) e
+  **quadro-chave pedido quando o gateway descarta** um pacote H.264 (`ZELO_CHAVE_NA_PERDA`): 4G de
+  3 Mbps com 8 câmeras 11,4 → 13,2 q/s. **`medir4g.mjs` corrigido** (contava quadros durante a medida
+  da CPU: quadros/s anteriores com `--pid` saíam inflados). Bateria `CENARIO=real8` (8 câmeras; a 8 usa
+  a gravação da Garagem: o gravador perde quadros da Xiongmai, cujo quadro-chave chega sem dts).
+  Xiongmai mandam 12 q/s (limite da câmera). Comparação com o app Intelbras: `docs/zelo-x-intelbras.md`.
+  Rollback: `backup/2026-10-14-antes-oito-cameras`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

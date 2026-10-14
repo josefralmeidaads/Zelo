@@ -76,6 +76,13 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
 
+## Adotado em 14/10, noite (8 câmeras; detalhes em `docs/relatorio-2026-10-14-oito-cameras.md`)
+
+- Econômico das câmeras recodificadas (HEVC): quadro-chave a cada 6 s (`ZELO_ECON_CHAVE_S`, era 2) e
+  pedido de quadro-chave quando o gateway descarta um pacote (`ZELO_CHAVE_NA_PERDA`, ≤ 1/s por câmera).
+  4G de 3 Mbps com 8 câmeras: 11,4 → 13,2 quadros/s, atraso p95 1.002 → 606 ms, 2,1 → 1,8 Mbps.
+  CPU, RAM, avisos e as outras redes iguais (A/B intercalado, 2 rodadas).
+
 ## Adotado em 14/10, tarde (medido; detalhes em `docs/relatorio-2026-10-14-rodada.md`)
 
 - Ponte do ao vivo (`ZELO_PONTE_S=5`, 0 desliga): abrir canal do DVR que detecta 0,73 → 0,01–0,04 s

@@ -1,5 +1,18 @@
 # TODO
 
+## Branch feat/oito-cameras (14/10/2026, noite) — relatório em docs/relatorio-2026-10-14-oito-cameras.md
+
+- [x] Econômico das recodificadas: quadro-chave a cada 6 s + pedido na perda (4G 3 Mbps: 11,4 → 13,2 q/s).
+- [x] Medidor `medir4g.mjs` contava quadros durante a medida da CPU (quadros/s inflados): corrigido.
+- [x] Bateria com as 8 câmeras (`CENARIO=real8`); Casa da Roça sem falso positivo à noite.
+- [x] Comparação com o app Intelbras: `docs/zelo-x-intelbras.md`.
+- [ ] **Usuário:** no app iCSee/XMEye, Garagem, Recanto e Casa da Roça a 15 quadros/s no stream menor
+  (hoje 12, o limite da câmera); H.264 se der (tira a recodificação).
+- [ ] **Usuário:** reservar no roteador da chácara os IPs .137 e .155.
+- [ ] Gravador (`zelo_detector.gravar`) perde quadros da Xiongmai (quadro-chave chega sem dts, e mais
+  algo: 27% indecodificáveis mesmo dando dts a ele). Para teste usar gravação recodificada.
+- [ ] Acerto da detecção na Casa da Roça: falta gravação com gente passando.
+
 ## Branch feat/rodada-14 (14/10/2026, tarde) — relatório em docs/relatorio-2026-10-14-rodada.md
 
 - [x] Ponte do ao vivo (`ZELO_PONTE_S`): canal do DVR que detecta abre em 0,01–0,04 s no PC (era

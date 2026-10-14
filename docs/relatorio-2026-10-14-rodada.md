@@ -75,6 +75,10 @@ stream é contínuo.
 | Campainha / invasão: mediana (n) | 39 (35) / 42 (39) ms | 39 (35) / 38 (38) ms |
 | Detector: RAM / GPU | 316–327 MB / 8–11% | 314–324 MB / 7–11% |
 
+> Nota (14/10, noite): os quadros/s absolutos desta tabela e da §2 estão inflados por um erro do
+> medidor (`medir4g.mjs` contava quadros durante a medida da CPU), corrigido em
+> `docs/relatorio-2026-10-14-oito-cameras.md`. A comparação sem × com ponte vale (mesmo erro dos dois lados).
+
 A CPU do detector no A/B ao vivo oscilou demais entre rodadas iguais (sem ponte: 52–81% de um
 núcleo; a 2ª rodada com ponte teve tudo mais alto, inclusive a inferência, sinal de máquina mais
 ocupada). Pelo método, isolado com **microbenchmark intercalado nos mesmos quadros** (`on_frame` do
