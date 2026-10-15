@@ -109,6 +109,8 @@ function Segmentado<T extends string>({
 
 // Abas que não são a das câmeras carregam sob demanda: a tela que abre primeiro (câmeras)
 // fica com menos código para baixar e executar no celular (13/10).
+const LicencaPainel = lazy(() => import("@/components/LicencaPainel").then((m) => ({ default: m.LicencaPainel })));
+const LicencaFaixa = lazy(() => import("@/components/LicencaPainel").then((m) => ({ default: m.LicencaFaixa })));
 const Ajustes = lazy(() => import("@/components/Ajustes").then((m) => ({ default: m.Ajustes })));
 const AvisosControle = lazy(() => import("@/components/AvisosControle").then((m) => ({ default: m.AvisosControle })));
 
@@ -351,6 +353,11 @@ export function App() {
     // cabeçalho e a barra de seções cuidam das suas.
     <div className="flex min-h-dvh flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <AlertaBanner alerta={state.alerta} nome={nome} onVer={abrir} />
+      {state.licenca && (state.licenca.estado !== "ativa" || state.licenca.renovadaEm) && state.licenca.estado !== "desligada" && (
+        <Suspense fallback={null}>
+          <LicencaFaixa licenca={state.licenca} onAbrir={() => setAba("ajustes")} />
+        </Suspense>
+      )}
 
       <header className="sticky top-0 z-20 border-b bg-background pt-[env(safe-area-inset-top)]">
         <div className="flex min-h-13 items-center gap-2 px-3 md:gap-3 md:px-4">
@@ -415,6 +422,12 @@ export function App() {
       <div className="flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-4">
         {aba === "cameras" && (
           <>
+            {state.licenca?.videoRemotoBloqueado && (
+              <p role="status" className="mx-2 mt-2 rounded-lg border border-[color:var(--color-danger)] p-3 text-sm sm:mx-3">
+                O vídeo ao vivo fora do computador do Zelo está suspenso pela licença. Câmera com alerta de invasão
+                ou campainha aparece aqui por 10 minutos. {state.licenca.contato && `Para regularizar: ${state.licenca.contato}.`}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2 px-2 pt-2 sm:px-3 sm:pt-3">
               {vista === "camera" ? (
                 <>
@@ -723,6 +736,9 @@ export function App() {
                   : undefined
               }
             />
+              {state.licenca && state.licenca.estado !== "desligada" && (
+                <LicencaPainel licenca={state.licenca} conectado={state.connected} onVerificar={() => send({ type: "licencaVerificar" })} />
+              )}
             </Suspense>
           </main>
         )}

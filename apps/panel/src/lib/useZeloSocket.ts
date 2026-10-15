@@ -17,6 +17,7 @@ import {
   type ServerMsg,
   type SnapshotMsg,
   type TetoEstado,
+  type LicencaMsg,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { guardaRedeLenta, lembraRedeLenta, proximaRede, type RedeLenta } from "./video";
@@ -58,6 +59,7 @@ export interface ZeloState {
   zonasDesligadas: Record<number, TipoZona[]>; // salvas mas desligadas (não alertam)
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
   alerta: AlertaMsg | null; // último alerta de zona (o painel toca e mostra)
+  licenca: LicencaMsg | null; // licença de uso (ausente = gateway sem licenciamento)
   views: Map<number, ChannelView>;
 }
 
@@ -110,6 +112,7 @@ export function useZeloSocket() {
     zonasDesligadas: {},
     ignorar: {},
     alerta: null,
+    licenca: null,
     views: new Map(),
   });
   const wsRef = useRef<WebSocket | null>(null);
@@ -264,6 +267,8 @@ export function useZeloSocket() {
               return s.alerta?.visita === msg.visita ? s : { ...s, alerta: msg };
             case "ignorar":
               return { ...s, ignorar: msg.cameras };
+            case "licenca":
+              return { ...s, licenca: msg };
             case "visita":
             case "zona":
             case "aquece":
