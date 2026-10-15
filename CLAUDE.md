@@ -485,10 +485,11 @@ einicia-producao.ps1`**: constrói, roda o
   política `docs/licenciamento.md`):** licença assinada com Ed25519 (`node:crypto`), conferida **só no
   gateway** (`licenca.ts`), em cache (`.zelo-licenca/`), consultada 30 s depois de subir, a cada 24 h e a
   cada 60 s com renovação pendente (ETag; falha = recuo até 1 h). Estados ativa · próxima · tolerância
-  (7 d) · suspensa · sem licença (7 d de carência); sem internet vale a última válida (+3 d). Suspende
-  **só** o que a licença lista dentro de `SUSPENSIVEIS` = `video_remoto` (padrão; câmera com alerta de
-  zona < 10 min continua) e `avisos_objeto` (só com cláusula). **Nunca:** vídeo nesta máquina, detecção,
-  zonas, alarme, local sem câmera. Ferramenta do dono: `tools/licenca-admin` (chave com senha + DPAPI,
+  (7 d) · suspensa · sem licença; sem internet vale a última válida (cada etapa +3 d). Suspende **por
+  etapas assinadas na licença**, só dentro de `SUSPENSIVEIS` (padrão escolhido pelo dono: dia 8
+  `video_remoto` — câmera com alerta de zona < 10 min continua; dia 16 `avisos_objeto` + `fotos_remotas`
+  — foto de zona sempre abre; dia 31 `ajustes` — ligar zona e alarme continuam). **Nunca:** vídeo nesta
+  máquina, detecção, zonas (alerta e push), alarme, local sem câmera. Ferramenta do dono: `tools/licenca-admin` (chave com senha + DPAPI,
   fora do repositório; publica em GitHub Pages). Sem chave pública em `licenca-chave.ts` ou sem
   `ZELO_LICENCA_URL`/`_INSTALACAO` = desligada. Testar sem a produção: `scripts/bateria/licenca-ponta.mjs`,
   `scripts/e2e/licenca-painel.mjs`, `ab-licenca.mjs`; gateway sozinho com `detector-falso.mjs`
