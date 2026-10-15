@@ -1,7 +1,7 @@
 import type { AlertaMsg } from "@zelo/protocol";
 import { Bell, Siren, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { destravaSom, somLiberado, toca } from "@/lib/som";
+import { destravaSom, jaTocouTeste, somLiberado, toca } from "@/lib/som";
 
 interface Props {
   alerta: AlertaMsg | null;
@@ -29,8 +29,12 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
     if (!alerta) return;
     setVisivel(alerta);
     // Áudio ainda ligando: o botão "tocar som" aparece já e some quando o som sair.
-    setSemSom(!somLiberado());
-    void toca(alerta.zona).then((ok) => setSemSom(!ok));
+    if (alerta.teste && jaTocouTeste(alerta.zona)) {
+      setSemSom(false); // o botão "testar" deste painel já tocou o som, dentro do toque
+    } else {
+      setSemSom(!somLiberado());
+      void toca(alerta.zona).then((ok) => setSemSom(!ok));
+    }
     if (alerta.zona === "campainha" || alerta.teste) {
       // Campainha some sozinha em 60 s; teste em 15 s. Invasão de verdade fica até fechar.
       const t = setTimeout(() => setVisivel((v) => (v === alerta ? null : v)), alerta.teste ? 15_000 : 60_000);

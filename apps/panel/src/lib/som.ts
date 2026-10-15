@@ -16,28 +16,56 @@
  *   caía no meio — no iPhone o som da própria notificação interrompe o do painel. Agora o
  *   som fica pendente e sai quando o áudio liga; interrompido, toca de novo ao voltar.
  *
+ * - (15/10) Trocar a chave de silencioso, ou o som de uma notificação, pode deixar o contexto
+ *   preso em "interrupted" (estado do WebKit que `resume()` sozinho não desfaz: bugs 217606,
+ *   276016 e 283419). Agora todo toque e a volta do app para a frente fazem `suspend()` +
+ *   `resume()` nesse caso; se o contexto ainda não ligou num toque seguinte, ele é recriado ali
+ *   (dentro do toque o iPhone deixa). A categoria "playback" é reafirmada a cada toque.
+ * - (15/10) O botão "testar" toca o som na hora, dentro do próprio toque (`tocaTeste`): antes
+ *   esperava o alerta voltar do servidor, fora do toque, e com o áudio preso não tocava nada.
+ *
  * Com o app fechado, quem soa é a notificação do sistema (som padrão do aparelho):
- * a web não permite som personalizado em push.
+ * a web não permite som personalizado em push. Com o painel visível, o service worker mostra o
+ * alerta de zona sem som (`silent`), para não cortar a sirene daqui.
  */
 
 let ctx: AudioContext | null = null;
 let destravado = false;
+// Desde quando o contexto está fora de "running" mesmo depois de pedirmos para religar: num toque
+// depois de ESPERA_RECRIA_MS assim, ele é trocado por um novo.
+let parado: number | null = null;
+const ESPERA_RECRIA_MS = 600;
+
+/** Categoria de mídia (iPhone: toca mesmo no silencioso). Reafirmada a cada toque. Só no Safari. */
+function categoriaMidia(): void {
+  const sessao = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  try {
+    if (sessao && sessao.type !== "playback") sessao.type = "playback";
+  } catch {
+    /* navegador sem a API: segue como está */
+  }
+}
 
 function contexto(): AudioContext | null {
   if (!ctx) {
     const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!C) return null;
-    // Antes de criar o contexto: categoria de mídia (iPhone no silencioso). Só existe no Safari.
-    const sessao = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-    try {
-      if (sessao) sessao.type = "playback";
-    } catch {
-      /* navegador sem a API: segue como está */
-    }
+    categoriaMidia(); // antes de criar o contexto
     ctx = new C();
     ctx.addEventListener("statechange", aoMudar);
+    destravado = false;
+    parado = null;
   }
   return ctx;
+}
+
+/** Religa o contexto. "interrupted" (só no WebKit) não volta com resume(): suspend() antes. */
+function religa(c: AudioContext): void {
+  if ((c.state as string) === "running") return;
+  parado ??= Date.now();
+  const r = () => c.resume().catch(() => {});
+  if ((c.state as string) === "interrupted") void c.suspend().then(r, r);
+  else void r();
 }
 
 type Tipo = "invasao" | "campainha";
@@ -60,6 +88,7 @@ function aoMudar(): void {
   if (!c) return;
   const agora = Date.now();
   if ((c.state as string) === "running") {
+    parado = null;
     const p = pendente;
     pendente = null;
     if (p && agora < p.ate) {
@@ -73,12 +102,12 @@ function aoMudar(): void {
     pendente = { tipo: tocando.tipo, ate: agora + 8000, vez: tocando.vez + 1 };
   }
   tocando = null;
-  if (pendente || !document.hidden) void c.resume().catch(() => {});
+  if (pendente || !document.hidden) religa(c);
 }
 
 /** O app voltou para a frente: tenta religar o áudio sem esperar o próximo toque. */
 export function religaSom(): void {
-  if (ctx && (ctx.state as string) !== "running") void ctx.resume().catch(() => {});
+  if (ctx) religa(ctx);
 }
 
 /**
@@ -86,9 +115,19 @@ export function religaSom(): void {
  * comparação quando já está ligado), então fica em todos os toques da página.
  */
 export function destravaSom(): void {
-  const c = contexto();
+  categoriaMidia();
+  let c = contexto();
   if (!c) return;
-  if (c.state !== "running") void c.resume().catch(() => {});
+  if (ctx && (c.state as string) !== "running" && parado !== null && Date.now() - parado > ESPERA_RECRIA_MS) {
+    // Preso: já pedimos para religar e não voltou. Dentro do toque, um contexto novo liga.
+    const velho = c;
+    velho.removeEventListener("statechange", aoMudar);
+    void velho.close().catch(() => {});
+    ctx = null;
+    c = contexto();
+    if (!c) return;
+  }
+  if ((c.state as string) !== "running") religa(c);
   if (!destravado) {
     // iOS: o contexto só passa a tocar depois de um som iniciado dentro do toque.
     destravado = true;
@@ -146,6 +185,28 @@ function campainha(c: AudioContext) {
 // Vibração junto com o som (Android; o iPhone não tem a API). Mesmo desenho do aviso.
 const VIBRA = { invasao: [600, 200, 600, 200, 600, 200, 600], campainha: [200, 120, 400] };
 
+// Teste tocado na hora pelo botão: o alerta de teste que volta do servidor logo depois não toca
+// de novo (só o banner aparece).
+let testeLocal: { tipo: Tipo; ate: number } | null = null;
+
+/**
+ * Botão "testar": chamar DENTRO do toque. Religa (ou recria) o áudio e toca já — não depende
+ * do alerta voltar do servidor, que chega fora do toque.
+ */
+export function tocaTeste(tipo: Tipo): Promise<boolean> {
+  destravaSom();
+  testeLocal = { tipo, ate: Date.now() + 8000 };
+  return toca(tipo);
+}
+
+/** O alerta de teste deste tipo já tocou aqui pelo botão? (consome a marca) */
+export function jaTocouTeste(tipo: Tipo): boolean {
+  const t = testeLocal;
+  if (!t || t.tipo !== tipo || Date.now() > t.ate) return false;
+  testeLocal = null;
+  return true;
+}
+
 /** Toca o som do alerta. false = áudio bloqueado (falta um toque na página). */
 export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   try {
@@ -175,9 +236,6 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
     if (pendente === meu) pendente = null;
     resolve(false); // já resolvida com true se o som saiu: aí isto não faz nada
   }, paciencia);
-  void c
-    .resume()
-    .then(aoMudar)
-    .catch(() => {});
+  religa(c);
   return promessa;
 }

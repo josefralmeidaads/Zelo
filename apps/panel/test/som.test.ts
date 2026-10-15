@@ -12,15 +12,27 @@ class ContextoFalso extends EventTarget {
   /** ms até o resume() ligar o áudio; -1 = nunca liga (falta um toque) */
   demora = -1;
   resumes = 0;
+  suspends = 0;
+  fechado = false;
   resume(): Promise<void> {
     this.resumes++;
-    if (this.demora < 0) return new Promise(() => {});
+    // "interrupted" do WebKit: resume() sozinho não desfaz (bugs 217606, 276016, 283419)
+    if (this.demora < 0 || this.state === "interrupted") return new Promise(() => {});
     return new Promise((ok) =>
       setTimeout(() => {
         this.muda("running");
         ok();
       }, this.demora),
     );
+  }
+  suspend(): Promise<void> {
+    this.suspends++;
+    this.muda("suspended");
+    return Promise.resolve();
+  }
+  close(): Promise<void> {
+    this.fechado = true;
+    return Promise.resolve();
   }
   muda(estado: string): void {
     if (this.state === estado) return;
@@ -118,4 +130,37 @@ test("voltar para a frente religa o áudio sem toque", () => {
   const antes = ctx.resumes;
   som.religaSom();
   assert.ok(ctx.resumes > antes);
+});
+
+test("botão testar: toca dentro do toque e o alerta de teste que volta do servidor não toca de novo", async () => {
+  ctx.demora = 0;
+  ctx.muda("running");
+  ctx.osciladores = 0;
+  assert.equal(await som.tocaTeste("campainha"), true);
+  assert.equal(ctx.osciladores, CAMPAINHA, "tocou na hora");
+  assert.equal(som.jaTocouTeste("invasao"), false, "outro tipo não conta");
+  assert.equal(som.jaTocouTeste("campainha"), true, "o alerta de teste do servidor não repete o som");
+  assert.equal(som.jaTocouTeste("campainha"), false, "só uma vez");
+});
+
+test("chave de silencioso / notificação deixam o áudio em 'interrupted': suspend + resume religa", async () => {
+  ctx.demora = 50;
+  ctx.muda("running");
+  const s0 = ctx.suspends;
+  ctx.muda("interrupted"); // resume() sozinho ficaria preso
+  som.destravaSom(); // o próximo toque
+  await espera(200);
+  assert.ok(ctx.suspends > s0, "suspendeu antes de religar");
+  assert.equal(ctx.state, "running");
+});
+
+test("áudio que não volta de jeito nenhum: o toque seguinte cria um novo", async () => {
+  const velho = ctx;
+  velho.demora = -1;
+  velho.muda("suspended");
+  som.destravaSom(); // pede para religar: não volta
+  await espera(700);
+  som.destravaSom(); // toque seguinte, depois de 600 ms preso
+  assert.ok(velho.fechado, "o preso foi fechado");
+  assert.notEqual(ctx, velho, "um contexto novo, criado dentro do toque");
 });

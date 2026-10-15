@@ -670,6 +670,7 @@ export function App() {
               avisos={state.avisos}
               cameras={channels}
               zonas={state.zonas}
+              desligadas={state.zonasDesligadas}
               comAnimais={state.comAnimais}
               nome={nome}
               conectado={state.connected}

@@ -3,6 +3,7 @@ import { Bell, Siren } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { COR_ZONA } from "@/lib/desenho";
+import { tocaTeste } from "@/lib/som";
 
 export const NOME_ZONA: Record<TipoZona, string> = { invasao: "Invasão", campainha: "Campainha" };
 const TIPOS = ["invasao", "campainha"] as const;
@@ -77,7 +78,9 @@ export function ZonasBarra({
                   onCheckedChange={(v) => send({ type: "zonaLigar", channel, zona: tipo, ligada: v })}
                   aria-label={`${NOME_ZONA[tipo]} ${ligada ? "ligada" : "desligada"}`}
                 />
-                <span className={ligada ? "" : "text-muted-foreground"}>{ligada ? "ligada" : "desligada"}</span>
+                <span className={ligada ? "text-[color:var(--color-ok)]" : "font-semibold text-[color:var(--color-danger)]"}>
+                  {ligada ? "ligada" : "desligada: não alerta"}
+                </span>
               </>
             )}
           </span>
@@ -105,6 +108,7 @@ export function ZonasBarra({
             type="button"
             disabled={!conectado || testado === tipo}
             onClick={() => {
+              void tocaTeste(tipo); // o som sai já, dentro do toque (o iPhone só deixa assim)
               send({ type: "zonaTestar", channel, zona: tipo });
               setTestado(tipo);
             }}

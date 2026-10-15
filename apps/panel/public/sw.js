@@ -59,42 +59,47 @@ self.addEventListener("push", (e) => {
   } catch {
     /* payload inválido: mostra o genérico */
   }
-  const silencioso = Boolean(d.silencioso);
   // Alerta de zona: a web não deixa escolher o som da notificação (é o do aparelho), mas o
   // Android aceita vibração: longa e repetida na invasão, "dim-dom" na campainha. A invasão
   // fica na tela até alguém tocar.
   const vibra = d.alerta === "invasao" ? [600, 200, 600, 200, 600, 200, 600] : d.alerta === "campainha" ? [200, 120, 400] : undefined;
-  const mostra = self.registration.showNotification(d.titulo || "Zelo", {
-    body: d.corpo || "",
-    tag: d.tag,
-    renotify: Boolean(d.tag) && !silencioso,
-    silent: silencioso,
-    requireInteraction: d.alerta === "invasao",
-    vibrate: vibra,
-    image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
-    icon: "/icons/icon-192.png",
-    data: { url: d.url || "/" },
-  });
-  // Alerta de zona: avisa também o painel que estiver aberto neste aparelho, para a sirene
-  // ou a campainha tocarem mesmo se o WebSocket dele estiver reconectando (celular que
-  // acabou de acordar). O painel ignora o que já recebeu pelo WebSocket.
   const partes = String(d.tag || "").split("-");
-  const avisa =
-    d.alerta && partes.length === 3
-      ? self.clients.matchAll({ type: "window" }).then((janelas) => {
-          const msg = {
-            type: "alerta",
-            channel: Number(partes[0]),
-            zona: d.alerta,
-            visita: d.tag,
-            ts: Number(partes[2]),
-            foto: d.imagem || null,
-            ...(d.teste ? { teste: true } : {}),
-          };
-          for (const j of janelas) j.postMessage(msg);
-        })
-      : undefined;
-  e.waitUntil(Promise.all([mostra, avisa]));
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
+      // Painel aberto e visível neste aparelho: quem toca é ele (sirene ou campainha). O alerta de
+      // zona chega sem som do sistema, que no iPhone interrompia o áudio da página e só o
+      // "plim" padrão era ouvido (15/10). Sem painel visível, som normal do aparelho.
+      const aberto = janelas.some((j) => j.visibilityState === "visible");
+      const silencioso = Boolean(d.silencioso) || (Boolean(d.alerta) && aberto);
+      const mostra = self.registration.showNotification(d.titulo || "Zelo", {
+        body: d.corpo || "",
+        tag: d.tag,
+        renotify: Boolean(d.tag) && !silencioso,
+        silent: silencioso,
+        requireInteraction: d.alerta === "invasao",
+        vibrate: aberto ? undefined : vibra,
+        image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
+        icon: "/icons/icon-192.png",
+        data: { url: d.url || "/" },
+      });
+      // Alerta de zona: avisa também o painel aberto neste aparelho, para a sirene ou a campainha
+      // tocarem mesmo se o WebSocket dele estiver reconectando (celular que acabou de acordar). O
+      // painel ignora o que já recebeu pelo WebSocket.
+      if (d.alerta && partes.length === 3) {
+        const msg = {
+          type: "alerta",
+          channel: Number(partes[0]),
+          zona: d.alerta,
+          visita: d.tag,
+          ts: Number(partes[2]),
+          foto: d.imagem || null,
+          ...(d.teste ? { teste: true } : {}),
+        };
+        for (const j of janelas) j.postMessage(msg);
+      }
+      return mostra;
+    }),
+  );
 });
 
 // Tocar no aviso abre (ou foca) o painel direto na câmera ao vivo, com a foto do evento.

@@ -4,6 +4,7 @@ import {
   type GruposAviso,
   PERFIL_PADRAO,
   type PerfilAvisos,
+  type TipoZona,
   type ZonasCamera,
 } from "@zelo/protocol";
 import { BellRing, Car, Dog, Siren, User } from "lucide-react";
@@ -14,6 +15,9 @@ interface Props {
   avisos: AvisosMsg | null;
   cameras: number[];
   zonas: Record<number, ZonasCamera>; // câmeras com zona desenhada ganham a opção "Zonas"
+  // Zonas desenhadas mas desligadas na câmera: não alertam. Aparecem aqui com "ligar" (15/10: a
+  // invasão do canal 4 ficou desligada e a opção "Zonas" desta aba parecia dizer que avisava).
+  desligadas?: Record<number, TipoZona[]>;
   comAnimais?: number[]; // câmeras com detecção de cachorro ganham a opção "Cachorros"
   nome: (ch: number) => string;
   conectado: boolean;
@@ -71,7 +75,17 @@ const AVISO: Partial<Record<Situacao, string>> = {
  * Regra fixa: só com o alarme ARMADO; uma visita = um aviso (foto + horário).
  * Custo zero parado: nada roda até abrir; o service worker só acorda com um aviso.
  */
-export function AvisosControle({ avisos, cameras, zonas, comAnimais = [], nome, conectado, comAlarme, send }: Props) {
+export function AvisosControle({
+  avisos,
+  cameras,
+  zonas,
+  desligadas = {},
+  comAnimais = [],
+  nome,
+  conectado,
+  comAlarme,
+  send,
+}: Props) {
   const aberto = true; // a seção inteira é dos avisos
   const [situacao, setSituacao] = useState<Situacao>(situacaoInicial);
   const [ocupado, setOcupado] = useState(false);
@@ -299,6 +313,21 @@ export function AvisosControle({ avisos, cameras, zonas, comAnimais = [], nome, 
                       "Avisa também com o alarme desarmado (só esta câmera)",
                     )}
                   </span>
+                  {(desligadas[ch] ?? [])
+                    .filter((tipo) => zonas[ch]?.[tipo])
+                    .map((tipo) => (
+                      <span key={tipo} className="flex basis-full items-center gap-2 text-xs text-[color:var(--color-danger)]">
+                        Zona de {tipo === "invasao" ? "invasão" : "campainha"} desligada: não alerta
+                        <button
+                          type="button"
+                          disabled={!conectado}
+                          onClick={() => send({ type: "zonaLigar", channel: ch, zona: tipo, ligada: true })}
+                          className="min-h-11 rounded-lg border border-current px-3 font-semibold md:min-h-8"
+                        >
+                          ligar
+                        </button>
+                      </span>
+                    ))}
                 </li>
               );
             })}
