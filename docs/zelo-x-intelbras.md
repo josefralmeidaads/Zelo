@@ -40,7 +40,29 @@ onde a fonte não diz, está escrito "não confirmado".
   o app Intelbras continua vendo as câmeras do DVR.
 - Sem suporte de fabricante: o suporte é este projeto.
 
+### Comparativo do que só o app Intelbras faz
+
+| | App Intelbras + DVR | Zelo | Na prática |
+|---|---|---|---|
+| Gravação | 24 h no HD do DVR (canais 1–4) | Não grava vídeo; guarda a foto de cada aviso (até 200) e o último quadro de cada câmera | Para rever o que aconteceu nos canais 1–4: app Intelbras |
+| Rever o passado | Linha do tempo das gravações | Só a foto do aviso, aberta pela notificação | O Zelo mostra *que* algo aconteceu; o DVR mostra *o vídeo* |
+| Busca por pessoa/veículo | Nas gravações dos 4 canais | Não (não há gravação) | Busca no passado: app Intelbras |
+| Câmeras 5–8 (Chácara, Garagem, Recanto, Casa da Roça) | Não aparecem | Ao vivo, detecção, zonas, avisos | Gravação delas: só no cartão/nuvem do app de cada uma, se estiver ligada lá |
+| Funciona sem este notebook | Sim (o DVR fala direto com a nuvem Intelbras) | Não: notebook ligado, Tailscale no escritório e TV box na chácara | Notebook desligado = sem Zelo; o app Intelbras continua |
+| Acesso de fora | Nuvem Intelbras (P2P), sem configurar nada | Rede privada (Tailscale) no celular | Mais privado no Zelo; mais simples no Intelbras |
+| Suporte | Fabricante | Este projeto | — |
+
 ## Os dois juntos
+
+| Tarefa | Quem faz |
+|---|---|
+| Gravar 24 h os canais 1–4 | DVR |
+| Rever um vídeo do passado | App Intelbras (canais 1–4) / app de cada câmera (5–8) |
+| Ver as 8 câmeras ao vivo, no PC ou no 4G | Zelo |
+| Detectar pessoa/veículo/cachorro nas 8 | Zelo (até 6 ao mesmo tempo) |
+| Zonas de invasão e campainha, com sirene | Zelo |
+| Push com foto só quando o alarme está armado | Zelo |
+| Armar/desarmar a central e agendar | Zelo |
 
 O DVR grava e o app Intelbras revê; o Zelo vigia ao vivo as 8 câmeras com detecção, zonas, avisos
 inteligentes e a central de alarme num lugar só. Nenhum dos dois substitui o outro hoje.
