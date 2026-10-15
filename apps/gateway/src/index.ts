@@ -41,6 +41,7 @@ import {
   type RedeLentaMsg,
   type FpsMsg,
   type ResVivo,
+  type LicencaMsg,
 } from "@zelo/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "./config.js";
@@ -53,6 +54,8 @@ import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
 import { Fluxo } from "./fluxo.js";
 import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
+import { Licenca, chavePublica } from "./licenca.js";
+import { CHAVE_PUBLICA_LICENCA } from "./licenca-chave.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const panelDir = resolve(here, "../../panel/dist");
@@ -110,6 +113,7 @@ const http = createServer((req, res) => {
       aparelhos_push: push.aparelhos,
       ...(locais.configurado ? { locais: locais.resumo() } : {}),
       memoria_gateway_mb: Math.round(process.memoryUsage().rss / 1048576),
+      licenca: licenca ? { estado: licenca.estado, suspensos: licenca.msg().suspensos, sem_conexao: licenca.msg().semConexao } : "desligada",
     };
     res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     res.end(JSON.stringify(corpo, null, 1));
@@ -535,6 +539,7 @@ const avisos = new Avisos(
   logHora,
   (ch) => estado.avisos[ch]?.zonas !== false,
   () => estado.perfil.saida,
+  () => licenca?.permite("avisos_objeto") ?? true,
 );
 // Local inteiro sem câmera (escritório, chácara): avisa depois de 5 min e na volta. Só reage às
 // fases que o detector já manda; timer só enquanto um local está caindo ou voltando.
@@ -601,7 +606,10 @@ function aplicaZonas(): void {
 }
 
 // Alerta de zona: push + painéis abertos tocam sirene/campainha na hora.
-const alertaZona = (m: ZonaEventoMsg) => void avisos.zona(m).then((a) => a && broadcast(a));
+const alertaZona = (m: ZonaEventoMsg) => {
+  if (!m.teste) zonaAlertouEm(m.channel);
+  void avisos.zona(m).then((a) => a && broadcast(a));
+};
 
 // Teste de alerta (botão do painel): pede ao detector a foto de agora, recortada na zona.
 // Sem stream aberto nessa câmera (DVR fora do ar, câmera fechada) o detector não responde:
@@ -649,6 +657,86 @@ function aquece(ch: number): void {
   push.aquece();
   const g = estado.avisos[ch];
   if (alarme && (g?.pessoas || g?.veiculos || g?.animais) && !g.sempre) void alarme.atualizar(60_000);
+}
+
+// ── Licença de uso (licenca.ts; política em docs/licenciamento.md) ──
+// Fora do caminho crítico: um timer de 24 h (60 s com renovação pendente) e, no caminho do vídeo
+// e dos avisos, só `permite()` (uma lista em memória). Com a licença suspensa e o contrato
+// suspendendo o vídeo remoto, o painel DE FORA (celular) não recebe ao vivo — salvo da câmera que
+// teve alerta de zona nos últimos 10 min (quem recebe uma invasão precisa ver). Nesta máquina,
+// nada muda nunca.
+const pedidos = new WeakMap<WebSocket, Set<number>>(); // câmeras que cada painel pediu
+const deFora = new WeakSet<WebSocket>();
+const alertaEm = new Map<number, number>();
+const ALERTA_LIBERA_MS = 10 * 60_000;
+const licenca = criaLicenca();
+
+function criaLicenca(): Licenca | undefined {
+  const c = config.licenca;
+  const chave = c.chave || CHAVE_PUBLICA_LICENCA;
+  if (!c.ligada) return undefined;
+  if (!chave) {
+    logHora("[licença] endereço configurado, mas esta versão não tem chave pública: licenciamento desligado");
+    return undefined;
+  }
+  try {
+    const l = new Licenca({
+      url: c.url,
+      instalacao: c.instalacao,
+      maquina: c.maquina,
+      chave: chavePublica(chave),
+      dir: join(dadosDir, ".zelo-licenca"),
+      log: logHora,
+      aoMudar: () => reaplicaLicenca(),
+      aoAvisar: (titulo, corpo) => {
+        if (push.aparelhos) void push.envia({ titulo, corpo, tag: "licenca", url: "/?aba=ajustes" });
+      },
+      consultaS: c.consultaS,
+      pendenteS: c.pendenteS,
+      inicioS: c.inicioS,
+    });
+    l.inicia();
+    return l;
+  } catch (e) {
+    // licença nunca impede o Zelo de subir
+    logHora(`[licença] não iniciou (${(e as Error).message}): licenciamento desligado`);
+    return undefined;
+  }
+}
+
+function remotoBloqueado(ws: WebSocket): boolean {
+  return Boolean(licenca && deFora.has(ws) && !licenca.permite("video_remoto"));
+}
+function liberadas(ws: WebSocket, pedido: Set<number>): Set<number> {
+  if (!remotoBloqueado(ws)) return pedido;
+  const agora = Date.now();
+  return new Set([...pedido].filter((ch) => agora - (alertaEm.get(ch) ?? -Infinity) < ALERTA_LIBERA_MS));
+}
+function msgLicenca(ws: WebSocket): LicencaMsg {
+  if (!licenca) return { type: "licenca", estado: "desligada", mensagem: "", suspensos: [], semConexao: false };
+  return { ...licenca.msg(), ...(remotoBloqueado(ws) ? { videoRemotoBloqueado: true } : {}) };
+}
+/** Estado da licença mudou (ou houve alerta de zona): refaz o que cada painel de fora recebe. */
+function reaplicaLicenca(): void {
+  for (const ws of clients.keys()) {
+    envia(ws, JSON.stringify(msgLicenca(ws)), false);
+    const pedido = pedidos.get(ws);
+    if (!deFora.has(ws) || !pedido) continue;
+    const vendo = liberadas(ws, pedido);
+    if ([...vendo].join() === [...(clients.get(ws) ?? [])].join()) continue;
+    clients.set(ws, vendo);
+    const f = fluxos.get(ws);
+    const entraram = f?.assiste(vendo, f.h264) ?? [];
+    if (f?.h264) for (const ch of entraram) detector.send({ type: "chave", channel: ch });
+  }
+  atualizaAssistir();
+}
+function zonaAlertouEm(ch: number): void {
+  alertaEm.set(ch, Date.now());
+  if (licenca && !licenca.permite("video_remoto")) {
+    reaplicaLicenca();
+    setTimeout(reaplicaLicenca, ALERTA_LIBERA_MS + 1000).unref();
+  }
 }
 
 // Junta o que todos os painéis estão vendo e só avisa o detector quando muda:
@@ -981,6 +1069,7 @@ wss.on("connection", (ws, req) => {
   clients.set(ws, new Set());
   fluxos.set(ws, new Fluxo());
   const local = ehLocal(req);
+  if (!local) deFora.add(ws);
   quem.set(ws, `${aparelho(req.headers["user-agent"])}${local ? " (nesta máquina)" : ""}`);
   // sem Caminho: nenhum recado de rede lenta para o painel local (ver ehLocal)
   if (!local) caminhos.set(ws, new Caminho(LONGE, PERTO_MS, REDE_LENTA));
@@ -1015,6 +1104,7 @@ wss.on("connection", (ws, req) => {
   ws.send(JSON.stringify(msgAvisos()));
   ws.send(JSON.stringify(msgZonas()));
   ws.send(JSON.stringify(msgIgnorar()));
+  if (licenca) ws.send(JSON.stringify(msgLicenca(ws)));
 
   ws.on("message", (raw) => {
     let msg: ClientMsg;
@@ -1197,7 +1287,9 @@ wss.on("connection", (ws, req) => {
         break;
       }
       case "assistir": {
-        const vendo = new Set(msg.channels.filter((c) => Number.isInteger(c) && c >= 1 && c <= config.channels));
+        const pedido = new Set(msg.channels.filter((c) => Number.isInteger(c) && c >= 1 && c <= config.channels));
+        pedidos.set(ws, pedido);
+        const vendo = liberadas(ws, pedido);
         clients.set(ws, vendo);
         mandaFotos(ws, false); // as das câmeras que ele não está vendo (e as que deixou de ver)
         const f = fluxos.get(ws);
@@ -1228,6 +1320,10 @@ wss.on("connection", (ws, req) => {
         atualizaAssistir();
         break;
       }
+      case "licencaVerificar":
+        // "Já paguei": consulta agora (limitada a 1 a cada 10 s) e responde a quem pediu
+        if (licenca) void licenca.verificar().then(() => envia(ws, JSON.stringify(msgLicenca(ws)), false));
+        break;
       case "recebi": {
         const agora = performance.now();
         const f = fluxos.get(ws);
@@ -1261,6 +1357,7 @@ http.listen(config.port, config.host, () => {
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
     detector.stop();
+    licenca?.parar();
     http.close();
     process.exit(0);
   });

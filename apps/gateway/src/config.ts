@@ -1,6 +1,7 @@
 import { MAX_DETECCOES } from "@zelo/protocol";
 import { config as loadEnv } from "dotenv";
 import { existsSync } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lerLocais } from "./locais.js";
@@ -71,6 +72,12 @@ const animais = Object.keys(nomes)
 // avisa depois de ZELO_LOCAL_VOLTA_S (padrão 60 s) de pé. Sem ZELO_LOCAIS: nada.
 const locais = lerLocais(process.env.ZELO_LOCAIS, Object.keys(nomes).length);
 
+// Licença de uso (licenca.ts, docs/licenciamento.md): liga só com o endereço da licença desta
+// instalação, o identificador dela e a chave pública (licenca-chave.ts ou ZELO_LICENCA_CHAVE).
+// ZELO_LICENCA=0 desliga (comparação com e sem; o .env fica na conta de administrador do dono).
+const licencaUrl = process.env.ZELO_LICENCA_URL?.trim() || "";
+const licencaInstalacao = process.env.ZELO_LICENCA_INSTALACAO?.trim() || "";
+
 export const config = {
   port: num(process.env.ZELO_PORT, 4800),
   // Só esta máquina por padrão: o painel não tem senha. Acesso de fora (celular)
@@ -102,6 +109,17 @@ export const config = {
     vigiaFundoS: Math.max(0, num(process.env.ZELO_ALARME_VIGIA_FUNDO_S, 30)),
     // Só para teste: "host:porta" de uma central de mentira no lugar do Cloud da Intelbras.
     nuvem: process.env.ZELO_ALARME_NUVEM?.trim() || undefined,
+  },
+  licenca: {
+    ligada: process.env.ZELO_LICENCA !== "0" && /^https?:\/\//i.test(licencaUrl) && Boolean(licencaInstalacao),
+    url: licencaUrl,
+    instalacao: licencaInstalacao,
+    chave: process.env.ZELO_LICENCA_CHAVE?.trim() || "",
+    maquina: hostname(),
+    // consulta normal / com renovação pendente / 1ª depois de subir (s)
+    consultaS: Math.max(600, num(process.env.ZELO_LICENCA_CONSULTA_S, 86_400)),
+    pendenteS: Math.max(15, num(process.env.ZELO_LICENCA_PENDENTE_S, 60)),
+    inicioS: Math.max(0, num(process.env.ZELO_LICENCA_INICIO_S, 30)),
   },
   dvr: {
     host: process.env.DVR_HOST ?? "",

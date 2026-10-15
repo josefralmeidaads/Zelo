@@ -203,3 +203,42 @@ test("zona de teste: mesmo push (som e vibração do tipo), texto e alerta marca
   assert.equal(enviados[1].alerta, "campainha");
   assert.equal(c?.teste, true);
 });
+
+test("licença suspendendo avisos de objeto: pessoa não avisa, zona e alarme continuam", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const enviados: string[] = [];
+  const log: string[] = [];
+  const push = { aparelhos: 1, envia: async (p: { titulo: string }) => void enviados.push(p.titulo) };
+  let consultas = 0;
+  let permite = false;
+  const av = new Avisos(
+    push as never,
+    mkdtempSync(join(tmpdir(), "zelo-ev-")),
+    (ch) => `Canal ${ch}`,
+    async () => (consultas++, true),
+    () => false,
+    (m) => log.push(m),
+    () => true,
+    () => "silenciosa",
+    () => permite,
+  );
+  const visita = (n: number) => ({
+    type: "visita" as const, channel: 1, grupo: "pessoas" as const, fase: "entrou" as const,
+    visita: `1-p-17916600000${n}0`, ts: 1791660000000 + n * 1000, contagem: { PESSOA: 1 }, jpeg: "",
+  });
+  await av.recebe(visita(1));
+  await av.recebe(visita(2));
+  assert.deepEqual(enviados, []);
+  assert.equal(consultas, 0); // nem lê a central
+  assert.equal(log.filter((l) => l.includes("[licença]")).length, 1); // uma linha, não uma por visita
+  await av.zona({ type: "zona", channel: 1, zona: "invasao", visita: "1-i-1791660000000", ts: 1791660000000 });
+  av.alarmeLido({ situacao: "desarmado", aguardando: null, setoresAnulados: [] }, true);
+  av.alarmeLido({ situacao: "armado", aguardando: null, setoresAnulados: [] }, true);
+  assert.deepEqual(enviados, ["🚨 INVASÃO — Canal 1", "Alarme ARMADO"]);
+  permite = true; // renovada: volta sem reiniciar
+  await av.recebe(visita(3));
+  assert.equal(enviados.at(-1), "Pessoa em Canal 1");
+});

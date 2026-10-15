@@ -109,12 +109,26 @@ export class Avisos {
     private readonly zonaAvisa: (ch: number) => boolean = () => true,
     // Perfil: o que fazer quando a visita acaba (troca silenciosa, aviso com som ou nada).
     private readonly saida: () => "silenciosa" | "som" | "nenhuma" = () => "silenciosa",
+    // Licença (licenca.ts): false só se o contrato suspende os avisos de pessoa/veículo/cachorro
+    // e a mensalidade passou da tolerância. Zonas, alarme e local sem câmera não passam por aqui.
+    private readonly objeto: () => boolean = () => true,
   ) {}
+
+  #suspensoEm = 0;
 
   async recebe(m: VisitaMsg): Promise<void> {
     if (!ID_VISITA.test(m.visita)) return;
     if (m.fase === "entrou") {
-      if (!this.push.aparelhos || !(this.sempre(m.channel) || (await this.armado()))) return;
+      if (!this.push.aparelhos) return;
+      if (!this.objeto()) {
+        // uma linha a cada 10 min no registro, não uma por visita
+        if (m.ts - this.#suspensoEm > 600_000) {
+          this.#suspensoEm = m.ts;
+          this.log(`[licença] aviso de ${m.grupo} em ${this.nome(m.channel)} não enviado: avisos suspensos pela licença`);
+        }
+        return;
+      }
+      if (!(this.sempre(m.channel) || (await this.armado()))) return;
       const temFoto = Boolean(m.jpeg);
       const titulo = `${TITULO[m.grupo][0]} em ${this.nome(m.channel)}`;
       const corpo = `${resumo(m.contagem, m.grupo)} · ${hora(m.ts)}`;

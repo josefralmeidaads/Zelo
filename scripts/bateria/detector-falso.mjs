@@ -30,6 +30,14 @@ createInterface({ input: process.stdin }).on("line", (l) => {
   }
 });
 
+// SIGUSR1 = alerta de zona (invasão) de verdade na câmera FALSO_ZONA_CANAL (3): para testar o que
+// depende de alerta (ex.: a licença libera o ao vivo dessa câmera para o celular).
+process.on("SIGUSR1", () => {
+  const ch = Number(process.env.FALSO_ZONA_CANAL ?? 3);
+  const ts = Date.now();
+  json({ type: "zona", channel: ch, zona: "invasao", visita: `${ch}-i-${ts}`, ts });
+});
+
 for (let ch = 1; ch <= CAMS; ch++) json({ type: "phase", channel: ch, phase: "streaming", stream: "deteccao" });
 setInterval(() => json({ type: "vivo" }), 5000);
 
