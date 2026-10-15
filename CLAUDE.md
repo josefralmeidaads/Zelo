@@ -438,6 +438,12 @@ einicia-producao.ps1`**: constrói, roda o
   a gravação da Garagem: o gravador perde quadros da Xiongmai, cujo quadro-chave chega sem dts).
   Xiongmai mandam 12 q/s (limite da câmera). Comparação com o app Intelbras: `docs/zelo-x-intelbras.md`.
   Rollback: `backup/2026-10-14-antes-oito-cameras`.
+- **Branch `feat/rodada-noite` (15/10, madrugada; relatório `docs/relatorio-2026-10-14-noite.md`):**
+  **medidor de CPU por etapa** (`zelo_detector/perfil.py`, `ZELO_PERFIL=<s>`, desligado = zero) —
+  maiores custos: decodificar o 720p do DVR a 30 q/s e a inferência (~15 ms de CPU por chamada, o
+  driver esperando a GPU). **OpenCV com 1 thread** (`ZELO_CV_THREADS`, padrão 1). A/B de CPU por fase:
+  `scripts/bateria/ab-cpu.sh` + `cpu_fases.py`. Substream do DVR com chave a cada 4 s: medido, não
+  vale (`ab-gop.sh`, `SUB_GOP` na pilha). Rollback: `backup/2026-10-14-antes-rodada-noite`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

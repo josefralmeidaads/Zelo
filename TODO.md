@@ -1,5 +1,13 @@
 # TODO
 
+## Branch feat/rodada-noite (15/10/2026, madrugada) — relatório em docs/relatorio-2026-10-14-noite.md
+
+- [x] Medidor de CPU por etapa (`ZELO_PERFIL`); OpenCV com 1 thread (−64% no pré da inferência).
+- [x] Medido: quadro-chave do substream do DVR a cada 4 s só economiza dados (−13%), sem fluidez.
+- [ ] **Usuário (opcional):** stream principal do DVR a 15 quadros/s; depois medir com `ZELO_PERFIL`.
+- [ ] Inferência: CPU proporcional ao tempo da GPU (driver esperando). Ideia não testada: juntar
+  câmeras numa inferência em lote (menos chamadas), com limite de atraso.
+
 ## Branch feat/oito-cameras (14/10/2026, noite) — relatório em docs/relatorio-2026-10-14-oito-cameras.md
 
 - [x] Econômico das recodificadas: quadro-chave a cada 6 s + pedido na perda (4G 3 Mbps: 11,4 → 13,2 q/s).

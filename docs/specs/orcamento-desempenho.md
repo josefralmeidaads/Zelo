@@ -76,6 +76,15 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
 
+## Adotado em 15/10, madrugada (detalhes em `docs/relatorio-2026-10-14-noite.md`)
+
+- OpenCV com 1 thread (`ZELO_CV_THREADS=1`): pré da inferência 1,82 → 0,65 ms de CPU, ao vivo das
+  Xiongmai 2,34 → 1,69 ms (microbenchmark intercalado); processo 121,5 → 98,7% de um núcleo parado.
+- Medidor de CPU por etapa (`ZELO_PERFIL`, desligado). Maiores custos: decodificar o 720p do DVR a
+  30 q/s e a inferência (~15 ms de CPU por chamada, proporcional ao tempo da GPU: espera do driver).
+- Medido e não recomendado: substream do DVR com quadro-chave a cada 4 s (−13% de dados, mesma
+  fluidez no 4G médio). Sem ganho: inferência assíncrona e `GPU_HOST_TASK_PRIORITY=LOW`.
+
 ## Adotado em 14/10, noite (8 câmeras; detalhes em `docs/relatorio-2026-10-14-oito-cameras.md`)
 
 - Econômico das câmeras recodificadas (HEVC): quadro-chave a cada 6 s (`ZELO_ECON_CHAVE_S`, era 2) e
