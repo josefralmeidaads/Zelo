@@ -329,10 +329,24 @@ class Config:
         return os.environ.get("ZELO_PORTE", "1").strip() != "0"
 
     @property
+    def miudo(self) -> bool:
+        """Tira o CARRO de confiança baixa bem menor que um carro naquele ponto da imagem
+        (porte.Porte.e_miudo). ZELO_MIUDO=0 desliga."""
+        return os.environ.get("ZELO_MIUDO", "1").strip() != "0"
+
+    @property
     def caminho_sonda(self) -> bool:
         """Depois de uma queda, esperar a câmera aceitar conexão antes de reabrir o RTSP
         (camera.sonda_caminho). ZELO_CAMINHO_SONDA=0 desliga (volta a reabrir às cegas)."""
         return os.environ.get("ZELO_CAMINHO_SONDA", "1").strip() != "0"
+
+    @property
+    def deteccao_a_parte(self) -> bool:
+        """Inferência numa thread própria por câmera (camera.Canal._laco_deteccao): a thread que
+        lê o vídeo nunca espera a GPU. Medido em 15/10: nas câmeras de uma conexão só (Garagem de
+        duas lentes) o ao vivo travava 26 vezes em 30 s esperando a vez na GPU dividida por 6
+        câmeras. ZELO_DETECCAO_A_PARTE=0 volta a inferir dentro da leitura, como antes."""
+        return os.environ.get("ZELO_DETECCAO_A_PARTE", "1").strip() != "0"
 
     def subs(self, channel: int) -> tuple[int, int]:
         """(subtype da detecção, subtype do ao vivo) desta câmera. Câmera de endereço próprio

@@ -200,6 +200,15 @@ def _bgr(frame: av.VideoFrame) -> np.ndarray:
     return frame.to_ndarray(format="bgr24", threads=1)
 
 
+def _pts_ms(obj) -> int | None:
+    """Relógio da câmera (ms) de um quadro ou pacote, para o painel mostrar no compasso dela
+    (FrameMsg.pts). None quando a câmera não marca o tempo."""
+    pts, base = obj.pts, obj.time_base
+    if pts is None or base is None:
+        return None
+    return int(round(pts * float(base) * 1000))
+
+
 class _Cadencia:
     """Limita um evento a `hz` por segundo descartando frames, sem enfileirar.
 
@@ -408,7 +417,7 @@ class Canal:
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
         # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
-        self._porte = Porte() if cfg.porte else None
+        self._porte = Porte(cfg.miudo) if cfg.porte else None
         self._histerese = Histerese() if cfg.histerese else None
         self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
         self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
@@ -452,9 +461,26 @@ class Canal:
         self._emitidos = 0
         self._fps_t0 = time.time()
         self._fps = 0.0
+        # Detecção numa thread própria (cfg.deteccao_a_parte): a leitura entrega o quadro e
+        # segue; a thread de detecção pega sempre o mais novo ("último quadro vence"). Parada,
+        # dorme na condição: custo zero.
+        self._a_parte = cfg.deteccao_a_parte
+        self._det_cv = threading.Condition()
+        self._det_quadro: tuple[av.VideoFrame, float] | None = None
+        self._det_thread: threading.Thread | None = None
+        self._det_desde = 0.0  # inferindo desde (0 = parada): o cão de guarda olha
+        self._det_erro_em = 0.0
 
     def detectando(self) -> bool:
         return self.state.detectar and self.state.toggles.any_on()
+
+    def tem_zona(self) -> bool:
+        """Alguma zona ligada nesta câmera (o gateway só manda as ligadas)."""
+        return bool(self._zonas)
+
+    def avisa(self) -> bool:
+        """Esta câmera avisa pessoa/veículo/cachorro no celular."""
+        return bool(self._grupos_aviso)
 
     def define_video(self, hz: int, menor: bool, economia: bool) -> None:
         """Vídeo normal: teto de quadros, resolução menor e JPEG mais comprimido (fps.Regente)."""
@@ -514,7 +540,8 @@ class Canal:
     def travado(self, agora: float, limite: float) -> bool:
         """Algum stream aberto desta câmera está sem sinal de vida há mais de `limite` s?
         Lido de outra thread sem trava: no pior caso vê um stream que acabou de fechar."""
-        return any(
+        desde = self._det_desde
+        return bool(desde and agora - desde > limite) or any(
             s.is_alive() and agora - s.sinal > limite for s in list(self._streams.values())
         )
 
@@ -535,25 +562,71 @@ class Canal:
 
     def on_frame(self, sub: int, frame: av.VideoFrame, codec: str) -> None:
         now = time.time()
-        st = self.state
         img: np.ndarray | None = None
-        decode_ms = 0.0
         detectando = self.detectando()
 
-        # Teste de alerta pedido no painel: o quadro de agora, do stream de detecção quando
-        # há (720p), senão do ao vivo. Parado custa uma comparação por quadro.
-        if self._teste is not None and (sub == self.detect_sub or not detectando):
+        # Teste de alerta pedido no painel sem detecção nesta câmera: o quadro do ao vivo.
+        # (Com detecção, quem tira é a detecção, do stream dela: 720p.) Parado custa uma
+        # comparação por quadro.
+        if self._teste is not None and not detectando:
             self._emite_teste(frame, now)
 
-        # detecção: só no stream de detecção e no ritmo de detect_fps
-        devido = detectando and sub == self.detect_sub and self._det_cad.pronto(now)
+        if detectando and sub == self.detect_sub:
+            if self._a_parte:
+                self._entrega(frame, now)
+            else:
+                img = self._detecta(frame, now)
+
+        self._exibe(sub, frame, codec, now, img, detectando)
+
+    def _entrega(self, frame: av.VideoFrame, now: float) -> None:
+        """Quadro do stream de detecção para a thread de detecção (a leitura não espera)."""
+        with self._det_cv:
+            self._det_quadro = (frame, now)
+            self._det_cv.notify()
+        if self._det_thread is None:
+            self._det_thread = threading.Thread(
+                target=self._laco_deteccao, name=f"deteccao-{self.channel}", daemon=True
+            )
+            self._det_thread.start()
+
+    def _laco_deteccao(self) -> None:
+        while True:
+            with self._det_cv:
+                while self._det_quadro is None:
+                    self._det_cv.wait()
+                frame, now = self._det_quadro
+                self._det_quadro = None
+            self._det_desde = time.time()
+            try:
+                if self.detectando():
+                    self._detecta(frame, now)
+            except Exception as err:  # noqa: BLE001 - a thread não pode morrer por um quadro
+                if time.time() - self._det_erro_em > 30:
+                    self._det_erro_em = time.time()
+                    print(
+                        f"[detector] canal {self.channel}: detecção falhou: "
+                        f"{self.cfg.mascara(str(err))[:160]}",
+                        file=sys.stderr,
+                    )
+            finally:
+                self._det_desde = 0.0
+
+    def _detecta(self, frame: av.VideoFrame, now: float) -> np.ndarray | None:
+        """Detecção de um quadro do stream de detecção (no ritmo de detect_fps, com o portão de
+        movimento e o ritmo rápido das zonas). Devolve o quadro em BGR se converteu."""
+        st = self.state
+        img: np.ndarray | None = None
+        if self._teste is not None:
+            self._emite_teste(frame, now)
+
+        # detecção: no ritmo de detect_fps
+        devido = self._det_cad.pronto(now)
         mini: np.ndarray | None = None
         if (
             not devido
             and self._rapido
             and self._parada >= PARADA_TICKS
-            and detectando
-            and sub == self.detect_sub
             and self._avisos.ativo
         ):
             # Cena parada numa câmera que avisa: não espera a vez. Olha o movimento neste
@@ -582,9 +655,7 @@ class Canal:
                 or self._portao.precisa_inferir(mini, now)
             ):
                 self._parada = 0
-                t = time.time()
                 img = _bgr(frame)
-                decode_ms = (time.time() - t) * 1000
                 t = time.time()
                 if self._histerese is None:
                     dets = self._infere(img)
@@ -662,7 +733,21 @@ class Canal:
                         self._so_zona = True
                         self._grade = self._det_cad.proximo
                         self._det_cad.proximo = now + CONFIRMA_S
+        return img
 
+    def _exibe(
+        self,
+        sub: int,
+        frame: av.VideoFrame,
+        codec: str,
+        now: float,
+        img: np.ndarray | None,
+        detectando: bool,
+    ) -> None:
+        """Ao vivo: ponte, recodificação do econômico e JPEG do vídeo normal. `img` = o quadro
+        já em BGR, se a detecção (na mesma thread) o converteu."""
+        st = self.state
+        decode_ms = 0.0
         # Ponte: o ao vivo desta câmera está abrindo (o DVR leva ~0,7 s para entregar o
         # substream pelo Tailscale) e o stream de detecção já está aqui, decodificado. O painel
         # recebe estes quadros até chegar o 1º do ao vivo de verdade (ver _emite_ponte).
@@ -692,7 +777,7 @@ class Canal:
                 t = time.time()
                 img = _bgr(frame)
                 decode_ms = (time.time() - t) * 1000
-            self._emite(img, now, codec, decode_ms, detectando, so_econ)
+            self._emite(img, now, codec, decode_ms, detectando, so_econ, pts=_pts_ms(frame))
         elif sub == self.display_sub and st.h264 and not quer_jpeg:
             self._ultimo_q = (frame, now)  # só a referência: nada é convertido aqui
 
@@ -735,8 +820,9 @@ class Canal:
                 self._recod = Recodificador(self._larg_menor, self.cfg.econ_crf, self.cfg.econ_chave_s)
                 self._codec_str = ""
             recod = self._recod
+            pts = _pts_ms(frame)
             for dados, chave in recod.codifica(frame, now):
-                self.on_pacote(dados, chave, None, recod.largura, recod.altura)
+                self.on_pacote(dados, chave, None, recod.largura, recod.altura, pts)
                 self._recod_falhas = 0
         except Exception as err:  # noqa: BLE001 - qualquer falha do codificador: volta ao JPEG
             self._recod = None
@@ -749,7 +835,13 @@ class Canal:
             self._anuncia_h264()
 
     def on_pacote(
-        self, dados: bytes, chave: bool, extradata: bytes | None, larg: int, alt: int
+        self,
+        dados: bytes,
+        chave: bool,
+        extradata: bytes | None,
+        larg: int,
+        alt: int,
+        pts: int | None = None,
     ) -> None:
         """Pacote H.264 do stream ao vivo, como veio do DVR, para os painéis econômicos.
         As caixas vão no cabeçalho de cada pacote (as mais recentes); a legenda só nos
@@ -769,6 +861,8 @@ class Canal:
             "ts": int(now * 1000),
             "key": chave,
         }
+        if pts is not None:
+            cab["pts"] = pts
         # As caixas só vão quando mudam (a detecção roda a 5/s, o vídeo a 15) e em todo
         # quadro-chave, que é por onde um painel entra: 2 de cada 3 cabeçalhos ficam sem a
         # lista. Com vários objetos na cena ela pesava mais que os bytes do próprio pacote.
@@ -939,6 +1033,7 @@ class Canal:
         detectando: bool,
         econ: bool = False,
         ponte: bool = False,
+        pts: int | None = None,
     ) -> None:
         self._emitidos += 1
         if now - self._fps_t0 >= 1.0:
@@ -983,6 +1078,7 @@ class Canal:
                     "model": self.model.name,
                 },
                 **({"ponte": True} if ponte else {}),
+                **({"pts": pts} if pts is not None and not ponte else {}),
             },
             buf.tobytes(),
         )
@@ -1005,7 +1101,7 @@ class _Stream(threading.Thread):
         self.sinal = time.time()
         # Grupo de quadros atual do ao vivo (do último quadro-chave para cá, ≤ 2 s, ~50 KB):
         # ver _repassar.
-        self._gop: list[tuple[bytes, bool]] = []
+        self._gop: list[tuple[bytes, bool, int | None]] = []
         self._repassando = False
 
     def stop(self) -> None:
@@ -1125,28 +1221,32 @@ class _Stream(threading.Thread):
         ler = (_PRAZOS_VIVO if so_vivo else _PRAZOS_DETECCAO)[1]
         return (self._abrir_s, ler)
 
-    def _repassar(self, dados: bytes, chave: bool, vstream: av.VideoStream) -> None:
+    def _repassar(
+        self, dados: bytes, chave: bool, vstream: av.VideoStream, pts: int | None = None
+    ) -> None:
         """Pacote H.264 do ao vivo: guarda o grupo de quadros atual e, havendo painel
         econômico, repassa. Quando o primeiro painel econômico chega com o stream já aberto
         (a câmera estava ao vivo em JPEG no PC, por exemplo), ele recebe o grupo atual desde
         o quadro-chave e já entra com imagem e movimento; medido em 12/10: sem isso a 1ª
         imagem levava 0,3–1,5 s (a espera pelo próximo quadro-chave)."""
         if chave:
-            self._gop = [(dados, True)]
+            self._gop = [(dados, True, pts)]
         elif self._gop:
             if len(self._gop) < _GOP_MAX:
-                self._gop.append((dados, False))
+                self._gop.append((dados, False, pts))
             else:
                 self._gop = []  # grupo comprido demais para reenviar: espera o próximo
         quer = self.canal.state.h264
         cc = vstream.codec_context
         ed = cc.extradata
         if quer and not self._repassando:
-            for d, k in self._gop[:-1]:
+            # o grupo guardado vai sem o relógio: o painel o mostra de uma vez e segue o
+            # compasso a partir do pacote de agora
+            for d, k, _ in self._gop[:-1]:
                 self.canal.on_pacote(d, k, ed, cc.width, cc.height)
         self._repassando = quer
         if quer:
-            self.canal.on_pacote(dados, chave, ed, cc.width, cc.height)
+            self.canal.on_pacote(dados, chave, ed, cc.width, cc.height, pts)
 
     def _repassa(self, vstream: av.VideoStream) -> bool:
         """Este stream alimenta painel econômico? Só o ao vivo em H.264."""
@@ -1197,7 +1297,7 @@ class _Stream(threading.Thread):
                         # o filtro fica com o pacote: por isso a decodificação veio antes
                         partes = filtro.filter(pacote) if filtro else [pacote]
                         for p in partes:
-                            self._repassar(bytes(p), chave, vstream)
+                            self._repassar(bytes(p), chave, vstream, _pts_ms(pacote))
                     for frame in quadros:
                         self.canal.on_frame(self.sub, frame, codec)
             finally:
@@ -1239,7 +1339,7 @@ class _Stream(threading.Thread):
                 self._transmitiu = True
                 if repassa:
                     # antes de decodificar: o pacote sai para o painel sem esperar nada daqui
-                    self._repassar(bytes(pacote), pacote.is_keyframe, vstream)
+                    self._repassar(bytes(pacote), pacote.is_keyframe, vstream, _pts_ms(pacote))
                 for frame in self._decodifica(pacote):
                     self.canal.on_frame(self.sub, frame, codec)
         finally:

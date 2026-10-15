@@ -8,6 +8,9 @@ import dataclasses
 import os
 
 os.environ["ZELO_ANDANDO"] = ""
+# O roteiro confere a inferência logo depois de cada quadro: inferência dentro da leitura (a
+# thread de detecção própria tem o teste dela: test_deteccao_a_parte.py).
+os.environ["ZELO_DETECCAO_A_PARTE"] = "0"
 
 import av  # noqa: E402
 import numpy as np  # noqa: E402
