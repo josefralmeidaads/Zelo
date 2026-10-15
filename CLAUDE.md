@@ -461,6 +461,13 @@ einicia-producao.ps1`**: constrói, roda o
   Apple; `ab-push-quente.mjs` (2 aparelhos) e `ab-push.sh` (bateria completa). Queda real de 15/10
   07:09–09:30: TV box da chácara não voltou porque o relógio dela não se acertou. Rollback:
   `backup/2026-10-15-antes-zonas-todas`.
+- **Branch `feat/aviso-local` (15/10; relatório `docs/relatorio-2026-10-15-aviso-local.md`):** push quando
+  um **local inteiro** fica sem câmera > 5 min e quando volta (`gateway/src/locais.ts`,
+  `ZELO_LOCAIS="Escritório=1,2,3,4,6,7;Chácara=5,8"`, `ZELO_LOCAL_FORA_S`/`_VOLTA_S`; sem a linha, nada).
+  Usa só as fases que o detector já manda; local "fora" = tem conexão aberta e nenhuma transmitindo
+  (sem conexão aberta = desconhecido, não avisa). Volta só depois de 60 s de pé (piscada não avisa).
+  `PerfilAvisos.locais` (aba Avisos), `locais` na `/saude`. Teste: `scripts/bateria/locais9.mjs` na
+  pilha 4801 com prazos curtos. Rollback: `backup/2026-10-15-antes-aviso-local`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
