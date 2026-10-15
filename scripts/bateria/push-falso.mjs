@@ -48,7 +48,9 @@ const srv = http2.createSecureServer({ allowHTTP1: true, key: readFileSync(join(
       const aviso = decifra(Buffer.concat(partes));
       const ms = Date.now() - Number(String(aviso.tag).split("-")[2]);
       const tipo = aviso.silencioso ? "silencioso" : aviso.alerta || (String(aviso.corpo).includes("ficou") ? "saida-som" : "aviso");
-      console.log("LAT", ms, Buffer.concat(partes).length, tipo, `h${req.httpVersion}`, `c${numero.get(sock) ?? "?"}`);
+      // aviso de local sem câmera (15/10): não tem hora do evento na tag; o teste lê o texto
+      if (String(aviso.tag).startsWith("local-")) console.log("LOCAL", new Date().toISOString().slice(11, 19), `${aviso.titulo} | ${aviso.corpo}`);
+      else console.log("LAT", ms, Buffer.concat(partes).length, tipo, `h${req.httpVersion}`, `c${numero.get(sock) ?? "?"}`);
     } catch (e) {
       console.log("ERRO", String(e));
     }
