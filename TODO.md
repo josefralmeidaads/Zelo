@@ -1,5 +1,14 @@
 # TODO
 
+## Branch feat/zonas-todas (15/10/2026, manhã) — relatório em docs/relatorio-2026-10-15-zonas-todas.md
+
+- [x] Ponta a ponta de todas as zonas das 8 câmeras + estresse com 3 aparelhos (22/22 alertas, 52/52 sons).
+- [x] Push sempre pronto, uma conexão por aparelho (2 iPhones: 6/16 pushes a ~420 ms -> 0/16).
+- [x] Medido e não adotado: sonda menor ao abrir a câmera.
+- [ ] **Usuário:** depois de 15 min sem avisos, "testar campainha" e conferir no registro "conexão pronta".
+- [ ] **Usuário:** TV box com hora automática; PC do escritório ligando sozinho (BIOS); IPs .137/.155.
+- [ ] Ideia: avisar no celular quando um local inteiro (escritório, chácara) ficar sem câmera por > 5 min.
+
 ## Branch feat/zonas-som (15/10/2026, manhã) — relatório em docs/relatorio-2026-10-15-zonas-som.md
 
 - [x] Zona do canal 4 desligada por toque duplo: interruptor sem repique, 44 px, aviso na aba Avisos.

@@ -452,6 +452,15 @@ einicia-producao.ps1`**: constrói, roda o
   próprio toque (`tocaTeste`); o service worker mostra o push de zona **sem som** com o painel visível.
   **Teste ponta a ponta:** `node scripts/e2e/zonas-som.mjs` (Playwright `playwright-core` + Edge, contra a
   pilha 4801; nunca a produção). Rollback: `backup/2026-10-15-antes-zonas-som`.
+- **Branch `feat/zonas-todas` (15/10, manhã; relatório `docs/relatorio-2026-10-15-zonas-todas.md`):**
+  **push sempre pronto** (`push.ts`, `ZELO_PUSH_QUENTE`): uma conexão aberta por aparelho de cada
+  serviço (a Apple fecha a parada em ~745 s; abrir custa ~0,4 s; os 2 iPhones pagavam juntos), reaberta
+  quando fecha; todo push vai ao registro com o tempo e "conexão pronta/aberta agora". **Ponta a ponta de
+  todas as zonas** (`scripts/e2e/zonas-todas.mjs`, `--so-estresse`): 8 câmeras × 2 zonas × celular e PC
+  + 3 aparelhos juntos com observador do gateway. Push falso com `ATRASO_MS` e `FECHA_OCIOSA_MS` imita a
+  Apple; `ab-push-quente.mjs` (2 aparelhos) e `ab-push.sh` (bateria completa). Queda real de 15/10
+  07:09–09:30: TV box da chácara não voltou porque o relógio dela não se acertou. Rollback:
+  `backup/2026-10-15-antes-zonas-todas`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

@@ -76,6 +76,13 @@ responde 403 BadJwtToken ao mesmo token que aceita por HTTP/1.1).
   (`ZELO_RAPIDO`, 11/10): o primeiro atrasava o aviso, o segundo somava 23% de inferências no
   canal 4. Ficaram só para pés na zona e cena parada há ~1 s.
 
+## Adotado em 15/10, manhã (detalhes em `docs/relatorio-2026-10-15-zonas-todas.md`)
+
+- Push sempre pronto (`ZELO_PUSH_QUENTE=1`): uma conexão por aparelho de cada serviço, reaberta ao
+  fechar. 2 aparelhos: 0 de 16 pushes pagando a abertura (eram 6 a ~420 ms). Custo: uma conexão
+  segura a cada ~10 min por aparelho; nenhum timer.
+- Medido e não adotado: sonda RTSP de 30/100 ms (a 1ª imagem não muda: 0,5–0,9 s é a rede).
+
 ## Adotado em 15/10, madrugada (detalhes em `docs/relatorio-2026-10-14-noite.md`)
 
 - OpenCV com 1 thread (`ZELO_CV_THREADS=1`): pré da inferência 1,82 → 0,65 ms de CPU, ao vivo das
