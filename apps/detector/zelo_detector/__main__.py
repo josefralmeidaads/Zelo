@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 
-from . import busca
+from . import busca, perfil
 from .camera import Canal, ChannelState, emit
 from .config import arquivo_enderecos, load_config
 from .dianoite import Dia, Seletor, SobDemanda
@@ -202,6 +202,16 @@ def _read_commands(
 
 
 def main() -> int:
+    perfil.instala()  # ZELO_PERFIL=<s>: CPU por etapa no registro (só para medir)
+    # OpenCV com 1 thread (ZELO_CV_THREADS, padrão 1; 0 = o padrão do OpenCV, uma por núcleo). As
+    # imagens daqui são pequenas: espalhar cada redução de tamanho por 12 threads custava mais CPU que
+    # fazê-la numa (14/10, mesmas imagens: pré da inferência 1,64 -> 0,66 ms de CPU, +0,15 ms de
+    # relógio). Cada câmera já tem a sua thread; o paralelismo vem delas.
+    import cv2
+
+    cv_threads = int(os.environ.get("ZELO_CV_THREADS", "1") or 1)
+    if cv_threads > 0:
+        cv2.setNumThreads(cv_threads)
     cfg = load_config()
     if not cfg.host:
         print("DVR_HOST vazio no .env — nada a conectar", file=sys.stderr)
