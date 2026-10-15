@@ -10,6 +10,8 @@ import { join } from "node:path";
 const AQUI = import.meta.dirname;
 
 const ATRASO_MS = Number(process.env.ATRASO_MS ?? 0);
+// FECHA_OCIOSA_MS (15/10): fecha a conexão parada há esse tempo, como a Apple (~745 s medidos).
+const FECHA_OCIOSA_MS = Number(process.env.FECHA_OCIOSA_MS ?? 0);
 const ua = createECDH("prime256v1");
 ua.generateKeys();
 const auth = Buffer.alloc(16, 9);
@@ -58,6 +60,7 @@ srv.on("session", (sess) => {
   prontaEm.set(sess, Date.now() + ATRASO_MS);
 });
 srv.on("secureConnection", (s) => {
+  if (FECHA_OCIOSA_MS > 0) s.setTimeout(FECHA_OCIOSA_MS, () => s.destroy());
   numero.set(s, ++conexoes);
   prontaEm.set(s, Date.now() + ATRASO_MS);
   console.log("CONEXAO", conexoes, new Date().toISOString().slice(11, 23));
