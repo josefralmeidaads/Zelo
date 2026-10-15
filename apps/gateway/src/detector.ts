@@ -30,6 +30,17 @@ export interface CabecalhoQuadro {
 // a cada 5 s; 75 s cobre a carga do modelo na partida (o sinal só começa depois dela).
 const SILENCIO_MS = 75_000;
 
+// Só para teste (bateria do gateway, scripts/bateria/gateway-carga.mjs): troca o Python por outro
+// programa que fala o mesmo protocolo, ex.: ZELO_DETECTOR_CMD='["node","detector-falso.mjs"]'.
+function comandoDeTeste(): string[] | null {
+  try {
+    const v = JSON.parse(process.env.ZELO_DETECTOR_CMD ?? "null") as unknown;
+    return Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? (v as string[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export class Detector extends EventEmitter {
   private proc: ChildProcess | null = null;
   private stopped = false;
@@ -54,8 +65,11 @@ export class Detector extends EventEmitter {
     if (this.stopped) return;
     // `python -m` em vez do entrypoint `zelo-detector.exe`: o Controle de Aplicativo
     // do Windows bloqueia os .exe que o uv gera na .venv (o python.exe dela é liberado).
+    const teste = comandoDeTeste();
     const direto = existsSync(venvPython);
-    const proc = direto
+    const proc = teste
+      ? spawn(teste[0], teste.slice(1), { stdio: ["pipe", "pipe", "inherit"] })
+      : direto
       ? spawn(venvPython, ["-m", "zelo_detector", "--ndjson"], {
           cwd: detectorDir,
           stdio: ["pipe", "pipe", "inherit"],
