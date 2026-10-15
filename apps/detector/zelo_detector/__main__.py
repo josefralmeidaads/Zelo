@@ -50,10 +50,23 @@ def _aplica_video(canais: dict[int, Canal], regente: Regente) -> None:
     emit({"type": "fps", "atual": hz, "menor": menor, "economia": economia})
 
 
+def _prioridade(canais: dict[int, Canal], ordem: list[int]) -> list[int]:
+    """Ordem em que as escolhidas ganham vaga no teto: primeiro as com zona ligada (uma zona
+    pausada pararia de alertar sem ninguém saber), depois as que avisam no celular, depois as
+    outras; dentro de cada grupo, a ordem em que foram ligadas. Até 15/10 valia só a ordem: com
+    teto 5 e as 6 escolhidas, a Garagem (zona de invasão ligada) seria a pausada."""
+
+    def peso(ch: int) -> int:
+        c = canais[ch]
+        return 0 if c.tem_zona() else 1 if c.avisa() else 2
+
+    return sorted(ordem, key=peso)  # sorted é estável: mantém a ordem dentro do grupo
+
+
 def _aplica_teto(canais: dict[int, Canal], teto: Teto, ordem: list[int]) -> None:
-    """Detectam as primeiras `teto.ativas` câmeras escolhidas (na ordem em que foram ligadas);
-    as outras ficam pausadas, com o stream de detecção fechado."""
-    ativas = set(ordem[: teto.ativas])
+    """Detectam `teto.ativas` câmeras escolhidas, pela prioridade (_prioridade); as outras ficam
+    pausadas, com o stream de detecção fechado."""
+    ativas = set(_prioridade(canais, ordem)[: teto.ativas])
     for ch, canal in canais.items():
         if canal.state.detectar != (ch in ativas):
             canal.state.detectar = ch in ativas
@@ -134,6 +147,7 @@ def _read_commands(
                     {k for k in ("pessoas", "veiculos", "animais") if g.get(k)},
                     float(intervalo) if isinstance(intervalo, (int, float)) else None,
                 )
+            _aplica_teto(canais, teto, ordem)  # quem avisa tem prioridade no teto
         elif tipo == "ignorar":
             # Falsos fixos marcados pela tela: {"canais": {"4": [[x, y, w, h], ...]}}; com um
             # 5º número a caixa vale só para um grupo (1 = pessoas, 2 = veículos, 3 = cachorros).
@@ -160,6 +174,7 @@ def _read_commands(
                         if nome in ("invasao", "campainha") and isinstance(pts, list)
                     }
                 )
+            _aplica_teto(canais, teto, ordem)  # zona ligada tem prioridade no teto
         elif tipo == "zonaTeste":
             # Botão de teste do painel: {"channel": 3, "zona": "campainha", "pontos": [...]}
             canal = canais.get(msg.get("channel"))

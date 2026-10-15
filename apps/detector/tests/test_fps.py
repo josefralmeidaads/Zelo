@@ -68,11 +68,13 @@ def test_automatico_desce_a_escada_na_ordem_e_sobe_de_volta():
     assert _anda(r, 260, 400) == []
     r.rede(0.0)  # a rede voltou: sobe pelos mesmos degraus, ao contrário
     assert _anda(r, 400, 460) == [(12, True, False), (13, True, False), (15, True, False), (15, False, False)]
-    # cada sinal da máquina sozinho também é aperto
+    # CPU sozinha também é aperto; RAM pouca e inferência lenta não (15/10: menos quadros não
+    # devolvem memória nem aliviam a GPU, e a escada descia à toa com o app do Claude aberto)
     for mexe in ("cpu", "ram", "lat"):
         r, cpu = _regente(ram=200.0 if mexe == "ram" else 2000.0)
         cpu.valor = 95.0 if mexe == "cpu" else 30.0
-        assert _anda(r, 0, 15, 200.0 if mexe == "lat" else 20.0) == [(15, True, False)], mexe
+        espera = [(15, True, False)] if mexe == "cpu" else []
+        assert _anda(r, 0, 15, 200.0 if mexe == "lat" else 20.0) == espera, mexe
 
 
 def test_o_que_e_fixo_nao_entra_na_escada():

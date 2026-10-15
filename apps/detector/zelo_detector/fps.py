@@ -19,10 +19,15 @@ uma câmera aberta em tela cheia volta a ser a inteira.
 Aperto forte (o painel mais bem ligado perde mais da metade dos quadros): desce um degrau a
 cada conta (5 s), sem esperar os 10 s — rede de celular não melhora esperando.
 
-Sinais (os mesmos do modo automático do modelo, todos de microssegundos):
+Sinais (de microssegundos):
 - a rede dos painéis: fração dos quadros JPEG que o painel MAIS BEM ligado não recebeu (vem do
   gateway). Quadro que não chega a ninguém é só CPU gasta;
-- CPU da máquina, RAM livre e latência da inferência (a GPU disputada aparece nela).
+- CPU da máquina: o JPEG (conversão + compressão) é CPU.
+RAM livre e latência da inferência saíram da escada em 15/10: menos quadros no ao vivo não
+devolvem memória (os buffers são os mesmos) nem aliviam a GPU (o JPEG é na CPU). Com o app do
+Claude aberto esta máquina vive com 450–950 MB livres e a escada descia a 12–13 quadros/s à toa
+(visto no registro de 15/10, canais 1 e 2 "sem fluidez"). Quem cuida da RAM é o modelo (auto.py)
+e o teto de detecção (teto.py).
 
 Só existe enquanto alguém assiste em JPEG: sem painel não roda nada e tudo volta ao topo. O
 ao vivo econômico (H.264) não passa por aqui — é repassado como a câmera manda. A detecção
@@ -31,7 +36,7 @@ também não: o ritmo dela (5 por segundo) é outro relógio.
 
 from __future__ import annotations
 
-from .auto import _CpuMaquina, ram_livre_mb
+from .auto import _CpuMaquina
 
 MINIMO = 11
 MAXIMO = 15
@@ -45,8 +50,8 @@ _DESCE_FORTE_S = 4.0  # com mais da metade dos quadros perdida: um degrau por co
 _DESCARTE_FORTE = 0.5
 MUITAS = 6  # câmeras ao vivo em JPEG a partir das quais o automático usa a resolução menor
 # só volta à inteira com duas câmeras a menos que isso (não fica trocando entre 5 e 6)
-_APERTO = {"descarte": 0.25, "cpu": 85.0, "ram_mb": 350.0, "lat_ms": 120.0}
-_FOLGA = {"descarte": 0.05, "cpu": 70.0, "ram_mb": 500.0, "lat_ms": 80.0}
+_APERTO = {"descarte": 0.25, "cpu": 85.0}
+_FOLGA = {"descarte": 0.05, "cpu": 70.0}
 
 
 class Regente:
@@ -135,10 +140,9 @@ class Regente:
             self.nivel = 0
             self._aperto_desde = self._folga_desde = None
             return self.estado() != antes
-        ram = ram_livre_mb()
         a, f = _APERTO, _FOLGA
-        aperto = self.descarte > a["descarte"] or cpu > a["cpu"] or ram < a["ram_mb"] or lat_ms > a["lat_ms"]
-        folga = self.descarte < f["descarte"] and cpu < f["cpu"] and ram > f["ram_mb"] and lat_ms < f["lat_ms"]
+        aperto = self.descarte > a["descarte"] or cpu > a["cpu"]
+        folga = self.descarte < f["descarte"] and cpu < f["cpu"]
         if aperto:
             self._folga_desde = None
             if self._aperto_desde is None:

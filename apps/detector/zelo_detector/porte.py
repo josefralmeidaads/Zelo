@@ -36,6 +36,15 @@ _CONF_CARRO = 0.5
 LIMIAR = 1.55  # altura do "truck" ÷ altura de um carro naquele ponto
 CONF_ROTULO = 0.50
 ALTURA_ROTULO = 0.08  # fração da altura do quadro
+# Veículo miúdo demais para o lugar (15/10): no canal 2 um objetinho no chão, perto da câmera, saía
+# CARRO 30–53%. No mesmo ponto um carro de verdade é muito maior; com confiança baixa e menos de
+# MIUDO_RAZAO da altura de um carro naquela faixa, sai. Moto não entra (é menor que carro de
+# verdade). Sem régua na faixa ainda, não tira nada. Calibrado em 15/10 (avalia_miudo.py, 22
+# gravações das 8 câmeras, 9.695 CARRO): o objeto do canal 2 fica em 0,11–0,15 de um carro; as
+# lanternas de um carro de verdade à noite, em 0,24–0,30 (com 0,35 seriam tiradas); carro com
+# confiança ≥ 0,6 nunca abaixo de 0,69 (1%). Com 0,20 saem 79 caixas, todas do objeto.
+MIUDO_RAZAO = 0.20
+MIUDO_CONF = 0.60
 
 
 def _faixa(d: Detection) -> int:
@@ -45,7 +54,8 @@ def _faixa(d: Detection) -> int:
 class Porte:
     """Altura típica de um carro por faixa da imagem, de uma câmera."""
 
-    def __init__(self) -> None:
+    def __init__(self, miudo: bool = False) -> None:
+        self.miudo = miudo  # tira o "carro" miúdo demais para o lugar (ZELO_MIUDO)
         self._alturas: list[deque[float]] = [deque(maxlen=_GUARDA) for _ in range(FAIXAS)]
         self._ultima = [0.0] * FAIXAS
 
@@ -78,11 +88,20 @@ class Porte:
         ref = self.carro(_faixa(d))
         return d.h / ref if ref else None
 
+    def e_miudo(self, d: Detection) -> bool:
+        """CARRO com confiança baixa e bem menor que um carro naquele ponto da imagem."""
+        if d.cls != "CARRO" or d.conf >= MIUDO_CONF:
+            return False
+        r = self.razao(d)
+        return r is not None and r < MIUDO_RAZAO
+
     def ajusta(self, dets: list[Detection], agora: float) -> list[Detection]:
         """Aprende com os carros e tira o rótulo de caminhão de quem não tem porte para isso."""
         if not dets:
             return dets
         self.aprende(dets, agora)
+        if self.miudo:
+            dets = [d for d in dets if not self.e_miudo(d)]
         if not any(d.sub for d in dets):
             return dets
         saida = []

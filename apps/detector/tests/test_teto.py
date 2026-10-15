@@ -69,6 +69,37 @@ def test_fixo_e_ate_4_escolhidas_nunca_pausam():
     assert _anda(t, 0, 60, escolhidas=4) == [] and t.ativas == 6  # nada a pausar
 
 
+class _CanalFalso:
+    def __init__(self, zona: bool = False, avisa: bool = False) -> None:
+        self._z, self._a = zona, avisa
+
+    def tem_zona(self) -> bool:
+        return self._z
+
+    def avisa(self) -> bool:
+        return self._a
+
+
+def test_prioridade_no_teto_zona_depois_aviso_depois_a_ordem():
+    # 15/10: a ordem salva em produção era 2,1,4,3,5,6 e a Garagem (6) tinha a zona de invasão
+    # ligada; com teto 5 só pela ordem ela seria a pausada e a zona pararia de alertar.
+    from zelo_detector.__main__ import _prioridade
+
+    canais = {
+        1: _CanalFalso(),
+        2: _CanalFalso(),
+        3: _CanalFalso(),
+        4: _CanalFalso(zona=True),
+        5: _CanalFalso(zona=True),
+        6: _CanalFalso(zona=True),
+        7: _CanalFalso(avisa=True),
+    }
+    assert _prioridade(canais, [2, 1, 4, 3, 5, 6]) == [4, 5, 6, 2, 1, 3]
+    assert _prioridade(canais, [2, 1, 4, 3, 5, 6])[:5] == [4, 5, 6, 2, 1]  # a 3 é a pausada
+    assert _prioridade(canais, [7, 3, 1]) == [7, 3, 1]  # quem avisa vem antes das outras
+    assert _prioridade(canais, [3, 7]) == [7, 3]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):

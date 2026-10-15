@@ -61,6 +61,19 @@ def test_so_aprende_com_carro_inteiro_e_seguro_e_um_por_segundo():
     assert len(p._alturas[6]) == 10  # uma amostra por segundo
 
 
+def test_carro_miudo_demais_para_o_lugar_sai_so_com_confianca_baixa():
+    p = _aprendida({0.65: 0.10, 0.85: 0.20})
+    p.miudo = True
+    obj = Detection("CARRO", 0.45, 0.2, 0.85 - 0.025, 0.04, 0.025)  # 0,025 onde carro tem 0,20
+    firme = Detection("CARRO", 0.75, 0.2, 0.85 - 0.04, 0.04, 0.04)
+    moto = Detection("MOTO", 0.45, 0.2, 0.85 - 0.04, 0.04, 0.04)
+    longe = Detection("CARRO", 0.45, 0.2, 0.05, 0.04, 0.04)  # faixa sem régua: não sabe
+    lanterna = Detection("CARRO", 0.36, 0.2, 0.85 - 0.05, 0.04, 0.05)  # 0,25 de um carro: fica
+    assert p.ajusta([obj, firme, moto, longe, lanterna], 20.0) == [firme, moto, longe, lanterna]
+    p.miudo = False
+    assert len(p.ajusta([obj], 21.0)) == 1  # desligado: como antes
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):
