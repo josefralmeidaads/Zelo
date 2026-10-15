@@ -37,49 +37,101 @@ import tls from "node:tls";
  */
 
 const OCIOSA_MS = 10 * 60_000;
+// Conexão sempre pronta (15/10, ZELO_PUSH_QUENTE, padrão ligado): a Apple fecha a conexão parada em
+// ~12,4 min (medido: 745 s) e o nosso limite era 10 min; depois de um tempo sem avisos, o push
+// seguinte pagava a abertura (390–500 ms) e a Apple levava 504–1.099 ms para aceitar (registro de
+// 15/10, contra ~150–200 ms com a conexão aberta). Agora, enquanto há aparelho inscrito, a conexão
+// que fecha é reaberta: uma conexão segura a cada ~10 min por serviço de push, nada mais.
+const PUSH_QUENTE = process.env.ZELO_PUSH_QUENTE !== "0";
+const REABRE_MS = 1000; // espera para reabrir; dobra a cada falha seguida, até REABRE_MAX_MS
+const REABRE_MAX_MS = 5 * 60_000;
 
 /**
- * Agente HTTPS que mantém a conexão e aceita uma já aberta por `aquece()`: quando precisa de
- * conexão nova para um serviço e há uma aquecida, usa essa em vez de abrir outra.
+ * Agente HTTPS que mantém as conexões e aceita as já abertas por `aquece()`: quando precisa de
+ * conexão nova para um serviço e há uma aquecida, usa essa em vez de abrir outra. Guarda uma por
+ * aparelho do serviço (15/10: os dois aparelhos inscritos são da Apple; com uma só pronta, o push
+ * do segundo, no mesmo instante, ainda abria conexão — 504 × 1.099 ms no registro).
  */
 class AgenteQuente extends https.Agent {
-  readonly quentes = new Map<string, tls.TLSSocket>();
+  readonly quentes = new Map<string, tls.TLSSocket[]>();
+  // Serviços ("host:porta") que ficam sempre com conexões prontas, e quantas (Push.mantemQuente).
+  readonly manter = new Map<string, number>();
+  readonly #espera = new Map<string, number>(); // próxima espera para reabrir (cresce com falhas)
+  readonly #agendado = new Set<string>();
 
   constructor() {
-    super({ keepAlive: true, maxSockets: 4, maxFreeSockets: 2, timeout: OCIOSA_MS });
+    super({ keepAlive: true, maxSockets: 4, maxFreeSockets: 4, timeout: OCIOSA_MS });
+    // Conexão que voltou de um pedido: quando ela fechar, reabre (se o serviço é mantido).
+    this.on("free", (s: tls.TLSSocket & { zeloOuvido?: boolean }, o: { host?: string; port?: number }) => {
+      if (s.zeloOuvido || !o.host) return;
+      s.zeloOuvido = true;
+      s.once("close", () => this.reabre(o.host as string, Number(o.port) || 443));
+    });
+  }
+
+  /** Conexão de um serviço mantido fechou: abre outra (sem pressa; mais devagar se falhar seguido). */
+  reabre(host: string, porta: number, falhou = false): void {
+    const chave = `${host}:${porta}`;
+    if (!this.manter.has(chave) || this.#agendado.has(chave)) return;
+    const espera = falhou ? Math.min((this.#espera.get(chave) ?? REABRE_MS) * 2, REABRE_MAX_MS) : REABRE_MS;
+    this.#espera.set(chave, espera);
+    this.#agendado.add(chave);
+    setTimeout(() => {
+      this.#agendado.delete(chave);
+      const n = this.manter.get(chave);
+      if (n) this.aquece(host, porta, n);
+    }, espera).unref();
   }
 
   override createConnection(
     opcoes: ClientRequestArgs,
     cb?: (erro: Error | null, fluxo: Duplex) => void,
   ): Duplex | null | undefined {
-    const chave = `${opcoes.host}:${opcoes.port}`;
-    const s = this.quentes.get(chave);
-    if (s) {
-      this.quentes.delete(chave);
+    const lista = this.quentes.get(`${opcoes.host}:${opcoes.port}`);
+    while (lista?.length) {
+      const s = lista.shift() as tls.TLSSocket;
       if (!s.destroyed) return s;
     }
     return super.createConnection(opcoes, cb);
   }
 
-  /** Há conexão pronta (aquecida ou devolvida por um pedido anterior) para este serviço? */
-  temPronta(host: string, porta: number): boolean {
-    const quente = this.quentes.get(`${host}:${porta}`);
-    if (quente && !quente.destroyed) return true;
-    return Object.entries(this.freeSockets).some(([nome, lista]) => nome.startsWith(`${host}:${porta}:`) && (lista?.length ?? 0) > 0);
+  /** Quantas conexões prontas (aquecidas ou devolvidas por um pedido anterior) há para o serviço. */
+  prontas(host: string, porta: number): number {
+    const quentes = (this.quentes.get(`${host}:${porta}`) ?? []).filter((s) => !s.destroyed).length;
+    const livres = Object.entries(this.freeSockets)
+      .filter(([nome]) => nome.startsWith(`${host}:${porta}:`))
+      .reduce((n, [, lista]) => n + (lista?.length ?? 0), 0);
+    return quentes + livres;
   }
 
-  aquece(host: string, porta: number): void {
-    if (this.temPronta(host, porta)) return;
+  temPronta(host: string, porta: number): boolean {
+    return this.prontas(host, porta) > 0;
+  }
+
+  /** Deixa `quantas` conexões prontas para o serviço (abre só as que faltam). */
+  aquece(host: string, porta: number, quantas = 1): void {
     const chave = `${host}:${porta}`;
-    const s = tls.connect({ host, port: porta, servername: host, ALPNProtocols: ["http/1.1"] });
-    const larga = () => {
-      if (this.quentes.get(chave) === s) this.quentes.delete(chave);
-    };
-    s.on("error", larga);
-    s.on("close", larga);
-    s.setTimeout(OCIOSA_MS, () => s.destroy()); // ninguém usou: não fica aberta para sempre
-    this.quentes.set(chave, s);
+    for (let falta = quantas - this.prontas(host, porta); falta > 0; falta--) {
+      const s = tls.connect({ host, port: porta, servername: host, ALPNProtocols: ["http/1.1"] });
+      let conectou = false;
+      s.once("secureConnect", () => {
+        conectou = true;
+        this.#espera.delete(chave);
+      });
+      const larga = () => {
+        // ainda guardada (ninguém a usou) e fechou: reabre se o serviço é mantido
+        const lista = this.quentes.get(chave) ?? [];
+        const k = lista.indexOf(s);
+        if (k >= 0) {
+          lista.splice(k, 1);
+          this.reabre(host, porta, !conectou);
+        }
+      };
+      s.on("error", () => {});
+      s.on("close", larga);
+      s.setTimeout(OCIOSA_MS, () => s.destroy()); // ninguém usou: não fica aberta para sempre
+      this.quentes.set(chave, [...(this.quentes.get(chave) ?? []), s]);
+    }
   }
 }
 
@@ -154,6 +206,7 @@ export class Push {
   ) {
     this.#dados = this.#carrega();
     this.#privado = createPrivateKey({ key: this.#dados.vapid.privado, format: "jwk" });
+    this.mantemQuente();
   }
 
   /** Chave pública do servidor (applicationServerKey do navegador). */
@@ -169,11 +222,13 @@ export class Push {
     if (!/^https:\/\//.test(i.endpoint) || !i.keys?.p256dh || !i.keys?.auth) return;
     this.#dados.inscricoes = [...this.#dados.inscricoes.filter((x) => x.endpoint !== i.endpoint), i].slice(-10);
     this.#salva();
+    this.mantemQuente();
   }
 
   remove(endpoint: string): void {
     this.#dados.inscricoes = this.#dados.inscricoes.filter((x) => x.endpoint !== endpoint);
     this.#salva();
+    this.mantemQuente();
   }
 
   tem(endpoint: string): boolean {
@@ -185,11 +240,38 @@ export class Push {
    * Chamado quando alguém aparece numa câmera que pode avisar: o aviso que vem em seguida
    * encontra a conexão aberta. Sem aparelho inscrito não faz nada.
    */
+  /**
+   * Mantém sempre uma conexão pronta com o serviço de push de cada aparelho inscrito (Apple,
+   * Google): chamado ao subir e quando a lista de aparelhos muda. ZELO_PUSH_QUENTE=0 desliga.
+   */
+  mantemQuente(): void {
+    if (!this.direto || !PUSH_QUENTE) return;
+    const servicos = this.#porServico();
+    for (const chave of [...this.#agente.manter.keys()]) if (!servicos.has(chave)) this.#agente.manter.delete(chave);
+    for (const [chave, n] of servicos) {
+      this.#agente.manter.set(chave, n);
+      const [host, porta] = chave.split(":");
+      this.#agente.aquece(host, Number(porta), n);
+    }
+  }
+
+  /** "host:porta" do serviço de push -> quantos aparelhos inscritos nele (até 4). */
+  #porServico(): Map<string, number> {
+    const servicos = new Map<string, number>();
+    for (const i of this.#dados.inscricoes) {
+      const u = new URL(i.endpoint);
+      if (u.protocol !== "https:") continue;
+      const chave = `${u.hostname}:${Number(u.port) || 443}`;
+      servicos.set(chave, Math.min(4, (servicos.get(chave) ?? 0) + 1));
+    }
+    return servicos;
+  }
+
   aquece(): void {
     if (!this.direto) return;
-    for (const origem of new Set(this.#dados.inscricoes.map((i) => new URL(i.endpoint).origin))) {
-      const u = new URL(origem);
-      if (u.protocol === "https:") this.#agente.aquece(u.hostname, Number(u.port) || 443);
+    for (const [chave, n] of this.#porServico()) {
+      const [host, porta] = chave.split(":");
+      this.#agente.aquece(host, Number(porta), n);
     }
   }
 
@@ -238,6 +320,7 @@ export class Push {
       };
       const cifrado = new Uint8Array(cifra(corpo, i.keys.p256dh, i.keys.auth));
       let r: { status: number; texto: string };
+      const pronta = this.#agente.temPronta(url.hostname, Number(url.port) || 443);
       if (this.direto && url.protocol === "https:") {
         r = await this.#posta(url, cabecalhos, cifrado);
       } else {
@@ -257,8 +340,10 @@ export class Push {
       }
       // Só o que passa de meio segundo vai ao registro (13/10: o usuário viu a campainha tocar
       // na hora no painel e o push chegar segundos depois; isto separa o nosso tempo do da Apple).
+      // Todo envio vai ao registro (15/10; são poucos por dia): separa o nosso tempo do serviço, e
+      // "conexão pronta" × "aberta agora" mostra o ganho da conexão sempre quente.
       const ms = Math.round(performance.now() - t0);
-      if (ms > 500) this.log(`[push] ${url.host} levou ${ms} ms para aceitar o aviso`);
+      this.log(`[push] ${url.host} aceitou em ${ms} ms (${pronta ? "conexão pronta" : "conexão aberta agora"})`);
     } catch (e) {
       this.log(`[push] falhou: ${String(e).slice(0, 120)}`);
     }
