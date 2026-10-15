@@ -78,6 +78,15 @@
   .transparente { border-left: 1.2mm solid var(--ambar); background: var(--ambar-claro); padding: 4mm 5mm; border-radius: 0 3mm 3mm 0; }
   .proximo { border-left: 1.2mm solid var(--azul2); background: var(--azul-claro); padding: 4mm 5mm; border-radius: 0 3mm 3mm 0; margin-top: 4mm; }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .plano { border: 1.2mm solid var(--azul2); border-radius: 5mm; padding: 9mm 10mm; margin-top: 6mm; text-align: center; }
+  .plano .nome { font-size: 13pt; color: var(--azul); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .plano .preco { font-size: 40pt; font-weight: 700; color: var(--azul2); line-height: 1.1; margin: 3mm 0 1mm; }
+  .plano .preco small { font-size: 14pt; color: var(--cinza); font-weight: 600; }
+  .plano .det { color: var(--cinza); font-size: 10.5pt; }
+  .inclui { margin-top: 7mm; display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm 6mm; }
+  .inclui div { font-size: 10.5pt; padding-left: 6mm; position: relative; }
+  .inclui div::before { content: ""; position: absolute; left: 0; top: 1.6mm; width: 3mm; height: 3mm; border-radius: 50%; background: var(--verde); }
+  .extra { margin-top: 7mm; border-top: 1px solid var(--linha); padding-top: 4mm; font-size: 10.5pt; }
 </style>
 </head>
 <body>
@@ -201,6 +210,29 @@
     <b>Próxima melhoria planejada:</b> guardar alguns segundos de vídeo de cada alerta, além da foto, para você ver o que aconteceu sem abrir outro aplicativo.
   </div>
   <div class="rodape"><span>Zelo · vigilância inteligente</span><span>5</span></div>
+</section>
+
+<!-- 6. Investimento -->
+<section class="pagina">
+  <h1>Investimento</h1>
+  <p class="sub">Uma mensalidade só pelo Zelo, para as suas 8 câmeras.</p>
+  <div class="plano">
+    <div class="nome">Zelo · 8 câmeras</div>
+    <div class="preco">R$ 249<small>/mês</small></div>
+    <div class="det">cerca de R$ 31 por câmera</div>
+  </div>
+  <div class="inclui">
+    <div>As 8 câmeras ao vivo no celular e no computador</div>
+    <div>Reconhecimento de pessoa, carro, moto, caminhão e cachorro</div>
+    <div>Áreas de invasão e campainha com sirene no painel</div>
+    <div>Avisos no celular com foto, com as suas regras</div>
+    <div>Central de alarme no mesmo aplicativo, com agenda</div>
+    <div>Modo econômico automático no 4G</div>
+    <div>Atualizações e melhorias do Zelo</div>
+    <div>Acompanhamento e suporte do sistema</div>
+  </div>
+  <div class="extra"><b>Câmera adicional:</b> R$ 25 por mês cada.</div>
+  <div class="rodape"><span>Zelo · vigilância inteligente</span><span>6</span></div>
 </section>
 
 </body>
