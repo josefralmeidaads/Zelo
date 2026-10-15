@@ -22,6 +22,10 @@ const H264 = args.includes("--h264");
 const CAMS = opc("cams", "1,2,3,4,5,6,7,8").split(",").map(Number);
 const AQUECE = Number(opc("aquece", "4"));
 const SAIDA = opc("saida", "");
+// --traco=arquivo: grava a chegada de cada quadro ([câmera, pts, chegada ms]) para repassar depois
+// pelo compasso com outros ajustes, nos mesmos dados (scripts/bateria/compasso-replay.mjs).
+const TRACO = opc("traco", "");
+const traco = [];
 const TRAVA_MS = 200;
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (v, p) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * p))] : null);
@@ -51,7 +55,10 @@ ws.onmessage = (e) => {
   let c = cam.get(h.channel);
   if (!c) cam.set(h.channel, (c = { chegadas: [], ts: [], atraso: [], bytes: 0, chaves: 0, comp: new Compasso(h.channel), pintas: [], segura: [], comPts: 0 }));
   c.chegadas.push(agora);
-  if (Number.isFinite(h.pts)) c.comPts++;
+  if (Number.isFinite(h.pts)) {
+    c.comPts++;
+    if (TRACO) traco.push([h.channel, h.pts, Math.round(agora * 10) / 10]);
+  }
   const em = Math.max(agora, c.comp.quando(h.pts, agora));
   c.pintas.push(em);
   c.segura.push(em - agora);
@@ -119,4 +126,5 @@ const r = {
 };
 console.log(JSON.stringify(r));
 if (SAIDA) appendFileSync(SAIDA, JSON.stringify(r) + "\n");
+if (TRACO) appendFileSync(TRACO, JSON.stringify({ rotulo, modo: r.modo, quadros: traco }) + "\n");
 process.exit(0);

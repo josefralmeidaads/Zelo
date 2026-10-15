@@ -171,4 +171,7 @@ por inferência. Detalhes: `docs/specs/zonas.md`.
 
 Rejeitados (medidos em 15/10): ACK a cada segmento no socket RTSP (colados 15–22% → 11%, p90 igual);
 JPEG com Huffman otimizado nas fotos dos avisos (−14% de bytes por +4 ms no caminho do alerta).
+Rejeitado (15/10, 17h, replay de 6 min nos mesmos dados): folga maior no compasso (janela 10 s/99%, memória de
+solavanco por câmera, teto 300–450 ms): travadas 16 → 12–14 em 6 min com +30 a +56 ms de espera mediana. As
+pausas que sobram são quadros atrasados 250–800 ms no caminho câmera → internet do local (Chácara: metade).
 

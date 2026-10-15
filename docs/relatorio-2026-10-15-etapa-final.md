@@ -124,3 +124,25 @@ ou só desligar: `ZELO_DETECCAO_A_PARTE=0`, `ZELO_MIUDO=0`, `?compasso=0`.
 Licenciamento (trava por mensalidade): **não implementado** — barrado pelo filtro de segurança do
 assistente. Alternativa entregue: `docs/cobranca.md` (Pix conferido à mão, corte do acesso de fora pelo
 Tailscale, contrato, computador em comodato).
+
+## Travadas que sobram no econômico (16:45–17:00)
+
+Gravadas 6 min de chegada real (3× 60 s econômico + 3× 60 s normal, 8 câmeras; `fluidez.mjs --traco`) e
+repassadas pelo compasso com ajustes diferentes nos MESMOS dados (`scripts/bateria/compasso-replay.mjs`):
+
+| Ajuste | Travadas econ. (6 min) | Travadas normal | Espera p50 / p95 |
+|---|---|---|---|
+| Sem compasso | 55 | 81 | 0 / 0 ms |
+| **Em uso (3 s, 95%, teto 250)** | **16** | **18** | **70 / 188 ms** |
+| Janela 10 s, 99%, teto 300 | 14 | 16 | 101 / 239 ms |
+| Memória de solavanco por câmera (40 s) | 14 | 15 | 106 / 199 ms |
+| Solavanco 120 s, teto 450 | 12 | 15 | 126 / 325 ms |
+
+Não adotado: no máximo −4 travadas em 6 min, com +56 ms de espera mediana. A opção existe no código e fica
+desligada (`picoMeiaVidaS`, padrão 0: zero custo).
+
+Origem das pausas > 250 ms: 28 em 6 min, **15 da Chácara (câmera 5)**, 7 do canal 4, o resto espalhado;
+quase nunca duas câmeras juntas; **todas de quadros que existiam** (o relógio da câmera andou 66–83 ms,
+o quadro chegou 250–800 ms depois). O Tailscale até a chácara e até o escritório é **direto** (25–27 ms,
+sem relay). O atraso nasce entre a câmera e a internet do local (Wi-Fi da câmera/roteador): é lá que se
+resolve (cabo ou repetidor perto da câmera da Chácara; conferir o sinal do canal 4).

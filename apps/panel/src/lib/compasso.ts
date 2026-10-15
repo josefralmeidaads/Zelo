@@ -29,6 +29,8 @@
  */
 
 const JANELA = 48; // ~3 s a 15 quadros/s
+const PCT = 0.95;
+const PICO_MEIA_VIDA_S = 0;
 const MAX_MS = 250;
 const DESCE_MS = 1;
 const PULO_MS = 2000;
@@ -47,7 +49,24 @@ const aprendido = new Map<number, number>();
 // ...e o passo do relógio dela (reabrir não espera 3 s para acertar o passo).
 const passoAprendido = new Map<number, number>();
 
+/** Ajustes do compasso (os padrões são os de uso; outros valores só para medir no replay). */
+export interface AjusteCompasso {
+  janela?: number; // quadros lembrados para medir o vaivém
+  pct?: number; // fração dos quadros da janela que tem de chegar a tempo
+  maxMs?: number; // espera máxima de um quadro
+  // Memória dos solavancos desta câmera (meia-vida, s; 0 = sem): o maior atraso recente de um quadro
+  // vira piso da espera e se apaga devagar. Câmera que trava de tempos em tempos fica com folga;
+  // câmera estável volta à espera pequena. Ver o cabeçalho (15/10, tarde).
+  picoMeiaVidaS?: number;
+}
+
 export class Compasso {
+  readonly #janela: number;
+  readonly #pct: number;
+  readonly #max: number;
+  readonly #meiaVida: number;
+  #pico = 0; // maior atraso recente de um quadro além da referência, ms (se apaga com a meia-vida)
+  #picoEm = 0;
   #offs: number[] = [];
   #i = 0;
   #atraso = Number.NEGATIVE_INFINITY; // deslocamento de reprodução: pinta em pts + #atraso
@@ -63,8 +82,15 @@ export class Compasso {
   #sxx = 0;
   #sxy = 0;
 
-  constructor(private readonly canal: number) {
+  constructor(
+    private readonly canal: number,
+    ajuste: AjusteCompasso = {},
+  ) {
     this.#passo = passoAprendido.get(canal) ?? 1;
+    this.#janela = ajuste.janela ?? JANELA;
+    this.#pct = ajuste.pct ?? PCT;
+    this.#max = ajuste.maxMs ?? MAX_MS;
+    this.#meiaVida = (ajuste.picoMeiaVidaS ?? PICO_MEIA_VIDA_S) * 1000;
   }
 
   /** Instante (relógio do performance.now) em que este quadro deve ser pintado. */
@@ -97,22 +123,28 @@ export class Compasso {
     const local = Number.isNaN(ant) ? pts : this.#local + (pts - ant) * this.#passo;
     this.#local = local;
     const off = agora - local;
-    if (this.#offs.length < JANELA) this.#offs.push(off);
+    if (this.#offs.length < this.#janela) this.#offs.push(off);
     else {
       this.#offs[this.#i] = off;
-      this.#i = (this.#i + 1) % JANELA;
+      this.#i = (this.#i + 1) % this.#janela;
     }
     const ord = this.#offs.length > 1 ? [...this.#offs].sort((a, b) => a - b) : this.#offs;
     const ref = ord[0] as number;
-    const p95 = ord[Math.min(ord.length - 1, Math.floor(ord.length * 0.95))] as number;
+    const p95 = ord[Math.min(ord.length - 1, Math.floor(ord.length * this.#pct))] as number;
     // poucos quadros ainda: vale o vaivém aprendido da última vez que esta câmera abriu
     const folgaMin = this.#offs.length < 8 ? (aprendido.get(this.canal) ?? 0) : 0;
-    const quer = Math.min(Math.max(p95, ref + folgaMin) + MARGEM_MS, ref + MAX_MS);
+    let piso = ref + folgaMin;
+    if (this.#meiaVida > 0) {
+      this.#pico = Math.max(this.#pico * 0.5 ** ((agora - this.#picoEm) / this.#meiaVida), off - ref);
+      this.#picoEm = agora;
+      piso = Math.max(piso, ref + this.#pico);
+    }
+    const quer = Math.min(Math.max(p95, piso) + MARGEM_MS, ref + this.#max);
     this.#atraso = quer >= this.#atraso ? quer : Math.max(quer, this.#atraso - DESCE_MS);
     // Nenhum quadro espera mais que MAX_MS: depois de um bolo (leitura que atrasou e despejou,
     // rede que segurou e soltou) o atraso que vinha alto desceria devagar e seguraria os quadros
     // seguintes por até meio segundo (visto na bateria de 15/10).
-    if (this.#atraso - off > MAX_MS) this.#atraso = off + MAX_MS;
+    if (this.#atraso - off > this.#max) this.#atraso = off + this.#max;
     if (this.#offs.length >= 8) aprendido.set(this.canal, Math.max(0, this.#atraso - ref));
     return local + this.#atraso;
   }
@@ -123,6 +155,7 @@ export class Compasso {
     this.#atraso = Number.NEGATIVE_INFINITY;
     this.#pts0 = Number.NaN;
     this.#passo = passoAprendido.get(this.canal) ?? 1;
+    this.#pico = 0;
   }
 }
 
