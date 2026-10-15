@@ -64,7 +64,9 @@ test("adulterada: mudar a validade dentro do arquivo invalida a assinatura", () 
   assert.equal(confere(JSON.stringify(a), PUB, "i_abc").ok, false);
   // e trocar um byte da assinatura também
   const b = JSON.parse(arquivo());
-  b.assinatura = `${b.assinatura.slice(0, -2)}AA`;
+  // troca um caractere do meio (o último do base64 só carrega 2 bits: trocá-lo pode não mudar nada)
+  const meio = b.assinatura.length >> 1;
+  b.assinatura = `${b.assinatura.slice(0, meio)}${b.assinatura[meio] === "A" ? "B" : "A"}${b.assinatura.slice(meio + 1)}`;
   assert.equal(confere(JSON.stringify(b), PUB, "i_abc").ok, false);
 });
 
@@ -189,7 +191,7 @@ test("hospedagem fora do ar (HTTP 404/500) e arquivo adulterado no servidor: man
 test("cache local adulterado à mão é recusado na partida", () => {
   const dir = mkdtempSync(join(tmpdir(), "zelo-lic-"));
   const a = JSON.parse(arquivo({ validaAte: new Date(T0 - 60 * DIA).toISOString() }));
-  writeFileSync(join(dir, "licenca.json"), JSON.stringify({ ...a, assinatura: a.assinatura.replace(/^./, "Z") }));
+  writeFileSync(join(dir, "licenca.json"), JSON.stringify({ ...a, assinatura: (a.assinatura[0] === "Z" ? "Y" : "Z") + a.assinatura.slice(1) }));
   const { l, log } = monta({ busca: fora, dir });
   l.parar();
   assert.equal(l.estado, "sem_licenca");
@@ -378,8 +380,8 @@ test("etapas padrão: dia 8 ao vivo, dia 16 avisos+fotos, dia 31 ajustes; zonas/
   assert.deepEqual(em(15).suspensos, ["video_remoto", "avisos_objeto", "fotos_remotas"]);
   assert.deepEqual(em(30).suspensos, ["video_remoto", "avisos_objeto", "fotos_remotas", "ajustes"]); // zonas/alarme ignorados
   assert.equal(em(30).proximaEtapa, undefined);
-  assert.match(mensagem(em(7), "WhatsApp"), /A partir de .*também os avisos de pessoa\/veículo no celular e as fotos e o histórico no celular ficam suspensos/);
-  assert.match(mensagem(em(3), "WhatsApp"), /Tudo continua funcionando/);
+  assert.match(mensagem(em(7), "WhatsApp"), /Em \d\d\/\d\d\/\d{4}, a licença também suspende os avisos de pessoa\/veículo no celular e as fotos e o histórico no celular\./);
+  assert.match(mensagem(em(3), "WhatsApp"), /Tudo continua funcionando por enquanto\. Em .*, a licença suspende o vídeo ao vivo no celular\./);
 });
 
 test("etapas: sem internet cada etapa espera +3 dias; revogada suspende todas de uma vez", () => {

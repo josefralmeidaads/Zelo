@@ -95,11 +95,17 @@ try {
   await cel.screenshot({ path: join(FOTOS, "2-celular-suspensa.png") });
   confere(quadrosCel === 0, `celular: aviso de vídeo suspenso e ${quadrosCel} quadros`);
 
+  // Ajustes > Licença: o que já saiu (20 dias de atraso) e o que sai a seguir
+  await pc.getByRole("button", { name: "Detalhes" }).click();
+  await pc.getByText("Suspenso agora: fotos e histórico no celular").waitFor({ timeout: 10_000 });
+  const lista = await pc.locator("#licenca-titulo ~ ul").innerText();
+  confere(/ao vivo no celular/.test(lista) && /avisos de pessoa/.test(lista) && /mudanças de ajustes/.test(lista), `seção Licença lista o suspenso e a próxima etapa: ${lista.replaceAll("\n", " | ")}`);
+  await pc.screenshot({ path: join(FOTOS, "2b-pc-etapas.png"), fullPage: true });
+
   // renova, publica e o cliente toca "verificar agora"
   admin("pagamento", "--instalacao", I);
   admin("renovar", "--instalacao", I);
   admin("publicar");
-  await pc.getByRole("button", { name: "Detalhes" }).click();
   await pc.getByRole("button", { name: /verificar agora/ }).click();
   await pc.getByText("Licença renovada").first().waitFor({ timeout: 10_000 });
   await pc.screenshot({ path: join(FOTOS, "3-pc-renovada.png"), fullPage: true });

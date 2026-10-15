@@ -2,7 +2,8 @@
 // (licença vencida em tolerância: consulta a cada ZELO_LICENCA_PENDENTE_S; aqui 15 s, mais apertado
 // que os 60 s da produção, para exagerar o custo). Mesmo medidor (gateway-carga.mjs), mesma carga
 // (8 câmeras × 15 quadros/s), um "GitHub Pages" de mentira contando as consultas.
-// Uso: node scripts/bateria/ab-licenca.mjs [--rodadas 4] [--s 30]     Saída: AB {...} por rodada.
+// Uso: node scripts/bateria/ab-licenca.mjs [--rodadas 4] [--s 30] [--aquece 5]
+//        [--lados desligada,ativa,pendente,ativa_sem_consulta]          Saída: AB {...} por rodada.
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
@@ -19,6 +20,7 @@ const arg = (n, d) => {
 };
 const RODADAS = Number(arg("rodadas", 4));
 const S = arg("s", "30");
+const AQUECE = arg("aquece", "5");
 
 const ADMIN = mkdtempSync(join(tmpdir(), "zelo-admin-"));
 const PUBLICA = mkdtempSync(join(tmpdir(), "zelo-pages-"));
@@ -58,7 +60,11 @@ const LADOS = {
   desligada: {},
   ativa: { ...ativa, ZELO_LICENCA_CHAVE: chave, ZELO_LICENCA_INICIO_S: "0" },
   pendente: { ...pendente, ZELO_LICENCA_CHAVE: chave, ZELO_LICENCA_INICIO_S: "0", ZELO_LICENCA_PENDENTE_S: "15" },
+  // ligada, mas a 1ª consulta só depois da medida: separa o custo de "estar ligada" do custo do 1º fetch
+  ativa_sem_consulta: { ...ativa, ZELO_LICENCA_CHAVE: chave, ZELO_LICENCA_INICIO_S: "3600" },
 };
+const ESCOLHA = arg("lados", "desligada,ativa,pendente").split(",");
+for (const k of Object.keys(LADOS)) if (!ESCOLHA.includes(k)) delete LADOS[k];
 
 for (let r = 1; r <= RODADAS; r++) {
   // a ordem gira a cada rodada: nenhum lado fica sempre com a máquina "fria" ou "quente"
@@ -69,7 +75,7 @@ for (let r = 1; r <= RODADAS; r++) {
     // assíncrono: o "GitHub Pages" de mentira roda neste processo e precisa responder durante a medida
     const { stdout: saida } = await promisify(execFile)(
       process.execPath,
-      [join(AQUI, "gateway-carga.mjs"), "--s", S, "--aquece", "5", "--rotulo", `${lado}-${r}`, "--env", JSON.stringify(LADOS[lado])],
+      [join(AQUI, "gateway-carga.mjs"), "--s", S, "--aquece", AQUECE, "--rotulo", `${lado}-${r}`, "--env", JSON.stringify(LADOS[lado])],
       { encoding: "utf8" },
     );
     const m = JSON.parse(/CARGA (.*)/.exec(saida)[1]);

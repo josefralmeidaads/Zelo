@@ -1,6 +1,7 @@
 import type { EstadoLicenca, LicencaMsg, RecursoLicenca } from "@zelo/protocol";
 import { type KeyObject, createPublicKey, sign, verify } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { appendFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -224,7 +225,9 @@ const data = (ms: number) => new Date(ms).toLocaleDateString("pt-BR", { timeZone
 export function mensagem(a: Avaliacao, contato?: string): string {
   const fale = contato ? ` Para regularizar: ${contato}.` : "";
   const preservado = " Câmeras neste computador, detecção, zonas e alarme continuam funcionando.";
-  const depois = a.proximaEtapa ? ` A partir de ${data(a.proximaEtapa.em)}: ${a.estado === "suspensa" ? "também " : ""}${lista(a.proximaEtapa.suspende)} ficam suspensos.` : "";
+  const depois = a.proximaEtapa
+    ? ` Em ${data(a.proximaEtapa.em)}, a licença ${a.estado === "suspensa" ? "também " : ""}suspende ${lista(a.proximaEtapa.suspende)}.`
+    : "";
   switch (a.estado) {
     case "ativa":
       return `Licença ativa até ${data(a.validaAte as number)}.`;
@@ -308,6 +311,7 @@ export class Licenca {
   #g: Guardado;
   #av: Avaliacao;
   #msgAnt = "";
+  #escrita: Promise<void> = Promise.resolve(); // gravações em fila, fora do laço de eventos
   #timer: ReturnType<typeof setTimeout> | undefined;
   #relogio: ReturnType<typeof setInterval> | undefined;
   #consultando: Promise<void> | null = null;
@@ -339,7 +343,7 @@ export class Licenca {
       else this.#audita(`licença guardada recusada: ${c.motivo}`);
     }
     this.#av = this.#avalia();
-    this.#msgAnt = JSON.stringify(this.msg());
+    this.#msgAnt = this.#chaveMsg();
     this.#salva();
   }
 
@@ -399,7 +403,7 @@ export class Licenca {
   consulta(): Promise<void> {
     if (!this.#consultando) {
       clearTimeout(this.#timer);
-      this.#consultando = this.#consulta().finally(() => {
+      this.#consultando = this.#consulta().then(() => this.#escrita).finally(() => {
         this.#consultando = null;
         this.#agenda(this.#proxima());
       });
@@ -447,20 +451,23 @@ export class Licenca {
   #ok(agora: number, _o: string): void {
     this.#falhas = 0;
     this.#g.verificadaEm = agora;
-    if (this.#g.falhaDesde !== undefined) this.#o.log(`[licença] consulta voltou a responder`);
+    const voltou = this.#g.falhaDesde !== undefined;
+    if (voltou) this.#o.log(`[licença] consulta voltou a responder`);
     this.#g.falhaDesde = undefined;
     this.#reavalia();
-    this.#salva();
+    // a consulta repetida (304) só vai ao disco quando algo mudou ou de 10 em 10 min
+    if (voltou || this.#etagSalva !== this.#g.etag || agora - this.#salvoRelogioEm > SALVA_RELOGIO_MS) this.#salva();
   }
 
   #falha(agora: number, porque: string): void {
     this.#falhas++;
-    if (this.#g.falhaDesde === undefined) this.#g.falhaDesde = agora;
+    const nova = this.#g.falhaDesde === undefined;
+    if (nova) this.#g.falhaDesde = agora;
     // Só a 1ª falha e depois uma a cada 8 vão ao registro (sem internet não vira enxurrada).
     if (this.#falhas === 1 || this.#falhas % 8 === 0)
       this.#o.log(`[licença] consulta falhou (${porque}); vale a última licença válida (${this.#falhas}ª falha seguida)`);
     this.#reavalia();
-    this.#salva();
+    if (nova) this.#salva();
   }
 
   /** Espera até a próxima consulta: 24 h; 60 s com renovação pendente; falha = recuo exponencial
@@ -503,7 +510,9 @@ export class Licenca {
       // Saiu da renovação pendente: a próxima consulta volta ao ritmo de 24 h.
       if (!this.#consultando) this.#agenda(this.#proxima());
     }
-    const m = JSON.stringify(this.msg());
+    // Só a "última verificação" mudou: não reenvia a todos os painéis (a cada 60 s com renovação
+    // pendente); quem pede "verificar agora" recebe a mensagem nova direto.
+    const m = this.#chaveMsg();
     if (m !== this.#msgAnt) {
       this.#msgAnt = m;
       this.#o.aoMudar(this.msg());
@@ -533,7 +542,13 @@ export class Licenca {
     this.#o.aoAvisar(titulo, mensagem(a, this.#lic?.contato));
   }
 
-  // ── disco: gravação atômica (arquivo temporário + rename) ──
+  #chaveMsg(): string {
+    const { verificadaEm: _v, ...resto } = this.msg();
+    return JSON.stringify(resto);
+  }
+
+  // ── disco: gravação atômica (arquivo temporário + rename), assíncrona e em fila: a consulta
+  // nunca segura o laço de eventos do gateway esperando o disco ──
   #le<T>(nome: string): T | null {
     try {
       return JSON.parse(readFileSync(join(this.#o.dir, nome), "utf8")) as T;
@@ -549,26 +564,28 @@ export class Licenca {
     }
   }
   #gravaTexto(nome: string, texto: string): void {
-    try {
-      const tmp = join(this.#o.dir, `${nome}.tmp`);
-      writeFileSync(tmp, texto);
-      renameSync(tmp, join(this.#o.dir, nome));
-    } catch (e) {
-      this.#o.log(`[licença] não gravou ${nome}: ${(e as Error).message}`);
-    }
+    const tmp = join(this.#o.dir, `${nome}.tmp`);
+    this.#escrita = this.#escrita
+      .then(() => writeFile(tmp, texto))
+      .then(() => rename(tmp, join(this.#o.dir, nome)))
+      .catch((e: Error) => this.#o.log(`[licença] não gravou ${nome}: ${e.message}`));
   }
+  #etagSalva: string | undefined;
   #salva(): void {
     this.#salvoRelogioEm = this.#o.agora();
+    this.#etagSalva = this.#g.etag;
     this.#gravaTexto("estado.json", JSON.stringify(this.#g));
+  }
+  /** Para testes e para sair limpo: espera as gravações pendentes. */
+  gravado(): Promise<void> {
+    return this.#escrita;
   }
   /** Registro de auditoria (sem segredo: o endereço da licença sai mascarado). */
   #audita(m: string): void {
     this.#o.log(`[licença] ${m}`);
-    try {
-      appendFileSync(join(this.#o.dir, "auditoria.log"), `${new Date(this.#o.agora()).toISOString()} ${m}\n`);
-    } catch {
-      /* disco cheio: o registro do gateway já tem a linha */
-    }
+    const linha = `${new Date(this.#o.agora()).toISOString()} ${m}\n`;
+    // disco cheio: o registro do gateway já tem a linha
+    this.#escrita = this.#escrita.then(() => appendFile(join(this.#o.dir, "auditoria.log"), linha)).catch(() => {});
   }
   #mascara(): string {
     try {
