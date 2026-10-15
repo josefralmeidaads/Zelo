@@ -1,6 +1,6 @@
 # Linha de base (Fase A) — antes do licenciamento (15/10/2026, noite)
 
-Branch `etapa_final`, commit de partida `0cc8bb1`, tag de rollback `backup/2026-10-15-antes-licenca`.
+Branch `etapa_final`, commit de partida e de rollback `0cc8bb1` (a tag `backup/2026-10-15-antes-licenca` no GitHub é de outra sessão e aponta para `300c48e`; não foi mexida).
 Licenciamento **desligado** (não existia no código).
 
 ## Onde esta medição rodou (e o que ela NÃO cobre)

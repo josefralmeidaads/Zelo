@@ -492,7 +492,7 @@ einicia-producao.ps1`**: constrói, roda o
   fora do repositório; publica em GitHub Pages). Sem chave pública em `licenca-chave.ts` ou sem
   `ZELO_LICENCA_URL`/`_INSTALACAO` = desligada. Testar sem a produção: `scripts/bateria/licenca-ponta.mjs`,
   `scripts/e2e/licenca-painel.mjs`, `ab-licenca.mjs`; gateway sozinho com `detector-falso.mjs`
-  (`ZELO_DETECTOR_CMD`) e `gateway-carga.mjs`. Rollback: `backup/2026-10-15-antes-licenca`.
+  (`ZELO_DETECTOR_CMD`) e `gateway-carga.mjs`. Rollback: commit `0cc8bb1`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

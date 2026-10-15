@@ -81,6 +81,8 @@ Sem internet não é inadimplência: a licença guardada (conferida pela assinat
 - **Duplicação da instalação**: copiar o `.env` para outro computador faz os dois valerem, porque
   não há servidor que conte cópias. Opcional e com o cliente sabendo: `--maquina NOME-DO-PC` na
   instalação fixa a licença ao nome do Windows (não é impressão digital de hardware).
+- Apagar a pasta `.zelo-licenca` recomeça a carência de instalação nova (7 dias): mais um motivo para
+  a conta do cliente não ser administradora.
 - **Revogação**: o dono emite uma licença `revogada` e publica; vale na próxima consulta (até 24 h,
   ou na hora com "verificar agora"). Sem internet, o computador só a vê quando voltar.
 - GitHub Pages é grátis, mas **grátis não é garantia de disponibilidade** (limite de uso aceitável,
@@ -101,4 +103,4 @@ Sem internet não é inadimplência: a licença guardada (conferida pela assinat
 
 - Desligar numa instalação: apagar as duas linhas do `.env` (ou `ZELO_LICENCA=0`) e reiniciar.
   Tudo volta a funcionar como antes, sem licença.
-- Desfazer o código: tag `backup/2026-10-15-antes-licenca`.
+- Desfazer o código: voltar ao commit `0cc8bb1` (o último antes da licença; `git checkout 0cc8bb1 -- .` ou `git revert` dos commits da licença).
