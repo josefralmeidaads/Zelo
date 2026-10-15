@@ -348,6 +348,7 @@ export function App() {
     </button>
   );
 
+  const ajustesSuspensos = state.licenca?.suspensos.includes("ajustes") === true;
   return (
     // Áreas seguras (PWA em tela cheia): entalhe na horizontal; em cima e embaixo, o
     // cabeçalho e a barra de seções cuidam das suas.
@@ -684,6 +685,12 @@ export function App() {
 
         {aba === "avisos" && (
           <main className="mx-auto max-w-xl p-3 sm:p-4">
+            {ajustesSuspensos && (
+              <p role="status" className="mb-3 rounded-lg border border-[color:var(--color-danger)] p-3 text-sm">
+                Ajustes suspensos pela licença: o que já está configurado continua funcionando, mas não dá para mudar
+                (ligar uma zona e o alarme continuam liberados). {state.licenca?.contato && `Para regularizar: ${state.licenca.contato}.`}
+              </p>
+            )}
             <Suspense fallback={null}>
             <AvisosControle
               avisos={state.avisos}
@@ -702,6 +709,12 @@ export function App() {
 
         {aba === "ajustes" && (
           <main className="mx-auto max-w-xl p-3 sm:p-4">
+            {ajustesSuspensos && (
+              <p role="status" className="mb-3 rounded-lg border border-[color:var(--color-danger)] p-3 text-sm">
+                Ajustes suspensos pela licença: o que já está configurado continua funcionando, mas não dá para mudar
+                (ligar uma zona e o alarme continuam liberados). {state.licenca?.contato && `Para regularizar: ${state.licenca.contato}.`}
+              </p>
+            )}
             <Suspense fallback={null}>
             <Ajustes
               cameras={channels}

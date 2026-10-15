@@ -41,8 +41,10 @@ zl instalacao nova --cliente c_XXXX --valor 50
 ```
 A segunda imprime duas linhas: cole no `.env` do computador do cliente (conta de administrador) e
 reinicie o Zelo. Opções: `--maquina NOME-DO-PC` (licença só vale naquele Windows; combine com o
-cliente), `--suspensao video_remoto,avisos_objeto` (o padrão é só `video_remoto`; avisos só com
-cláusula no contrato).
+cliente) e `--etapas` (o que sai conforme o atraso; padrão
+`"7:video_remoto;15:avisos_objeto,fotos_remotas;30:ajustes"` = dia 8 o ao vivo no celular, dia 16
+avisos e fotos no celular, dia 31 os ajustes). Avisos e fotos só com cláusula no contrato. Para mudar
+o cronograma depois: `zl instalacao etapas --instalacao i_XXXX --etapas "..."` e emitir/renovar.
 
 ```bat
 zl emitir --instalacao i_XXXX --ate 2026-11-15

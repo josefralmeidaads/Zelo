@@ -415,8 +415,10 @@ export interface IgnoradoMsg {
  * push), alarme, aviso de local sem câmera, dados e este painel de regularização.
  */
 export type EstadoLicenca = "desligada" | "ativa" | "proxima" | "tolerancia" | "suspensa" | "sem_licenca";
-/** Únicos recursos que uma licença vencida pode suspender (e só se o contrato os listar). */
-export type RecursoLicenca = "video_remoto" | "avisos_objeto";
+/** Únicos recursos que uma licença vencida pode suspender, por etapas conforme o atraso (e só se o
+ *  contrato os listar): ao vivo no celular, avisos de pessoa/veículo, fotos/histórico no celular,
+ *  mudanças de ajustes. */
+export type RecursoLicenca = "video_remoto" | "avisos_objeto" | "fotos_remotas" | "ajustes";
 
 /** Gateway → painel: situação da licença (mandada ao conectar e quando muda). */
 export interface LicencaMsg {
@@ -427,7 +429,8 @@ export interface LicencaMsg {
   validaAte?: number; // epoch ms
   toleranciaAte?: number; // epoch ms: depois disso, o que o contrato prevê fica suspenso
   dias?: number; // dias até o vencimento (negativo = vencida há N dias)
-  suspensos: RecursoLicenca[]; // em vigor agora
+  suspensos: RecursoLicenca[]; // em vigor agora (as etapas acumulam com o atraso)
+  proximaEtapa?: { em: number; suspende: RecursoLicenca[] }; // o que sai a seguir, e quando
   contato?: string; // como regularizar (telefone/WhatsApp do responsável)
   instalacao?: string; // identificador desta instalação (para o cliente informar)
   verificadaEm?: number; // última consulta que chegou ao servidor de licenças

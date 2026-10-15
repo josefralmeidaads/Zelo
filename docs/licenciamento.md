@@ -23,15 +23,28 @@ não apaga nem cifra dado nenhum, não desliga o Windows, não para a proteção
 A lista do que **pode** ser suspenso é fechada no código (`SUSPENSIVEIS`): qualquer outro nome dentro
 de uma licença é ignorado (teste "suspensão só do que é suspensível").
 
-## O que PODE ser suspenso (só se o contrato disser, depois da tolerância)
+## O que PODE ser suspenso: por etapas, conforme o atraso cresce
 
-| Recurso | Efeito | Exceção de segurança |
+Escolha do dono (15/10): quanto mais tempo vencida, mais serviços ficam indisponíveis. Padrão
+(dias **depois do vencimento**; as etapas acumulam):
+
+| Quando | Fica indisponível | Exceção de segurança |
 |---|---|---|
-| `video_remoto` (padrão) | painel **fora** do computador do Zelo (celular pelo Tailscale) não recebe vídeo ao vivo; vê o aviso com o contato | a câmera que teve **alerta de zona nos últimos 10 min** continua ao vivo no celular |
-| `avisos_objeto` (opcional) | os pushes "Pessoa/Veículo/Cachorro em …" (com o alarme armado) não saem | zonas, alarme e local sem câmera continuam |
+| dias 1–7 (tolerância) | nada | — |
+| a partir do **dia 8** | `video_remoto`: ao vivo no celular (painel fora do computador do Zelo) | a câmera com **alerta de zona nos últimos 10 min** continua ao vivo no celular |
+| a partir do **dia 16** | + `avisos_objeto`: pushes "Pessoa/Veículo/Cachorro em …" | zonas, alarme e local sem câmera continuam avisando |
+| a partir do **dia 16** | + `fotos_remotas`: fotos das câmeras e fotos dos avisos no celular | foto do **alerta de zona** sempre abre; as fotos continuam guardadas no PC |
+| a partir do **dia 31** | + `ajustes`: mudar configurações (modelo, detecção, avisos, zonas, agenda, vídeo, teto, "não é pessoa") | o que já está configurado continua valendo; **ligar uma zona**, armar/desarmar e inscrever aparelho continuam liberados |
 
-`avisos_objeto` **exige revisão contratual**: a apresentação ao cliente promete "avisos no celular
-com foto". A ferramenta do dono avisa ao emitir com ele. Sem cláusula clara, use só `video_remoto`.
+As etapas vão **assinadas dentro da licença** (`etapas: [{dias, suspende}]`): dá para mudar por
+cliente (`zl instalacao etapas --instalacao i_x --etapas "7:video_remoto;15:avisos_objeto,fotos_remotas;30:ajustes"`),
+mas o código só aceita os quatro nomes acima. Sem internet, cada etapa espera +3 dias. Licença
+revogada: todas as etapas de uma vez. Instalação sem licença: as mesmas etapas contadas do dia em
+que o licenciamento foi ligado. O painel e o aviso diário dizem **o que já saiu e o que sai a seguir,
+com a data**.
+
+`avisos_objeto` e `fotos_remotas` **exigem revisão contratual**: a apresentação ao cliente promete
+"avisos no celular com foto". A ferramenta avisa ao emitir. Sem cláusula clara, tire-os das etapas.
 
 ## Estados
 
@@ -40,10 +53,10 @@ com foto". A ferramenta do dono avisa ao emitir com ele. Sem cláusula clara, us
 | **ATIVA** | até 7 dias antes do vencimento | nada (seção "Licença" em Ajustes) | nada |
 | **PRÓXIMA DO VENCIMENTO** | últimos 7 dias | faixa discreta no topo, que pode ser fechada | nada |
 | **TOLERÂNCIA** | 7 dias depois do vencimento | faixa + 1 push por dia (9h–20h de Brasília) | nada |
-| **SUSPENSA** | depois da tolerância, ou licença revogada | faixa vermelha com o contato; aviso no ao vivo do celular | só o que a licença lista (acima) |
+| **SUSPENSA** | a partir da 1ª etapa (dia 8), ou licença revogada | faixa vermelha com o contato, o que está suspenso e o que sai a seguir | as etapas já alcançadas (acima) |
 | **RENOVADA** | licença nova com validade maior chega | faixa verde "Licença renovada" por 10 min | volta tudo **sem reiniciar e sem mexer em dados** |
-| **SEM LICENÇA** | instalação nova, licença ainda não publicada | faixa com a data limite | nada nos 7 primeiros dias; depois só `video_remoto` |
-| **Validação indisponível** (`semConexao`) | a consulta falha (sem internet, hospedagem fora) | "sem conexão agora: vale a última licença válida" | **não muda nada**; quem cruza o fim da tolerância sem conseguir consultar ganha +3 dias |
+| **SEM LICENÇA** | instalação nova, licença ainda não publicada | faixa com a próxima etapa | nada nos 7 primeiros dias; depois as etapas padrão |
+| **Validação indisponível** (`semConexao`) | a consulta falha (sem internet, hospedagem fora) | "sem conexão agora: vale a última licença válida" | **não muda nada**; cada etapa espera +3 dias enquanto a consulta falha |
 
 Sem internet não é inadimplência: a licença guardada (conferida pela assinatura a cada partida) vale.
 
@@ -52,8 +65,8 @@ Sem internet não é inadimplência: a licença guardada (conferida pela assinat
 1. **Assinatura**: Ed25519 (`node:crypto`, OpenSSL). Assinado = `"zelo-licenca-v1\n" + dados em
    base64url`. O arquivo publicado é `{formato, dados, assinatura}`; os dados têm: id único da
    licença, instalação, cliente **pseudônimo** (`c_…`; o nome fica só no PC do dono), emissão,
-   validade, plano, recursos contratados, versão do formato, política (aviso 7 d, tolerância 7 d,
-   +3 d sem rede, 1 aviso/dia), lista de suspensão, contato, computador (opcional) e revogação.
+   validade, plano, recursos contratados, versão do formato, política (aviso 7 d, +3 d sem rede,
+   1 aviso/dia), etapas de suspensão, contato, computador (opcional) e revogação.
 2. **Chave**: a privada só no PC do dono (`%APPDATA%\zelo-licenca`, cifrada com senha — PKCS#8
    AES-256 — e, no Windows, também pelo cofre do usuário, DPAPI). A pública vai no gateway
    (`apps/gateway/src/licenca-chave.ts`). A ferramenta recusa guardar dados dentro do repositório.

@@ -10,7 +10,7 @@
 // Uso: node scripts/bateria/licenca-ponta.mjs      (precisa de: pnpm --filter @zelo/gateway build)
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -60,7 +60,7 @@ admin("chaves", "criar");
 const PUB = admin("chaves", "publica").trim();
 admin("config", "--contato", "WhatsApp (11) 90000-0000", "--base", BASE, "--publicar-dir", PUBLICA);
 const C = /c_[\w-]+/.exec(admin("cliente", "novo", "--nome", "Cliente de Teste"))[0];
-const saidaInst = admin("instalacao", "nova", "--cliente", C, "--suspensao", "video_remoto");
+const saidaInst = admin("instalacao", "nova", "--cliente", C); // etapas padrão: 7 → 15 → 30 dias
 const I = /ZELO_LICENCA_INSTALACAO=(\S+)/.exec(saidaInst)[1];
 const URL_LIC = /ZELO_LICENCA_URL=(\S+)/.exec(saidaInst)[1];
 const diaBr = (ms) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10);
@@ -69,6 +69,13 @@ admin("publicar");
 
 // ── gateway de teste ──
 const DADOS = mkdtempSync(join(tmpdir(), "zelo-gw-"));
+// duas fotos de aviso guardadas: uma de pessoa e uma de invasão (zona)
+const FOTO_P = `1-p-${Date.now() - 60_000}`;
+const FOTO_I = `3-i-${Date.now() - 60_000}`;
+mkdirSync(join(DADOS, ".zelo-eventos"), { recursive: true });
+for (const f of [FOTO_P, FOTO_I]) writeFileSync(join(DADOS, ".zelo-eventos", `${f}.jpg`), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+const foto = async (id, deFora) =>
+  (await fetch(`http://127.0.0.1:${PORTA_GW}/eventos/${id}.jpg`, deFora ? { headers: { "x-forwarded-for": "100.64.0.9" } } : {})).status;
 const gw = spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
   env: {
     ...process.env,
@@ -133,6 +140,29 @@ confere(fora.licenca?.videoRemotoBloqueado === true, "painel de fora avisado (vi
 confere(/WhatsApp/.test(fora.licenca?.mensagem ?? ""), `mensagem com o contato: "${fora.licenca?.mensagem}"`);
 const saude = await (await fetch(`http://127.0.0.1:${PORTA_GW}/saude`)).json();
 confere(saude.licenca?.estado === "suspensa", "/saude mostra a licença");
+// etapas (20 dias de atraso): ao vivo + avisos + fotos no celular; ajustes ainda livres
+confere(
+  ["video_remoto", "avisos_objeto", "fotos_remotas"].every((r) => fora.licenca?.suspensos.includes(r)) && !fora.licenca?.suspensos.includes("ajustes"),
+  `20 dias de atraso: suspensos ${fora.licenca?.suspensos.join(", ")}; próxima etapa ${fora.licenca?.proximaEtapa?.suspende?.join(", ")}`,
+);
+confere((await foto(FOTO_P, true)) === 403 && (await foto(FOTO_P, false)) === 200, "foto de aviso de pessoa: bloqueada no celular, aberta no PC");
+confere((await foto(FOTO_I, true)) === 200, "foto de alerta de invasão: aberta no celular mesmo suspensa");
+// 35 dias de atraso: ajustes também (o painel muda a chave, o gateway recusa e devolve o estado)
+admin("emitir", "--instalacao", I, "--ate", diaBr(Date.now() - 35 * 86_400_000));
+admin("publicar");
+local.ws.send(JSON.stringify({ type: "licencaVerificar" }));
+for (let i = 0; i < 50 && !local.licenca?.suspensos.includes("ajustes"); i++) await dorme(100);
+confere(local.licenca?.suspensos.includes("ajustes"), "35 dias de atraso: ajustes suspensos");
+let estadoVolta = null;
+local.ws.on("message", (d, bin) => {
+  if (!bin && JSON.parse(d.toString()).type === "estado") estadoVolta = JSON.parse(d.toString());
+});
+local.ws.send(JSON.stringify({ type: "detectar", channel: 8, enabled: true }));
+await dorme(500);
+confere(estadoVolta && !estadoVolta.detectar.includes(8), `ajuste recusado e estado devolvido (detecção continua ${estadoVolta?.detectar?.join(",")})`);
+const l35 = local.quadros;
+await dorme(1000);
+confere(local.quadros - l35 > 100, "35 dias de atraso: o PC continua vendo as câmeras");
 
 // 2. renovação publicada, sem tocar em nada
 admin("pagamento", "--instalacao", I, "--ref", "pix teste");

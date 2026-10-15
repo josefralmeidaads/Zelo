@@ -126,6 +126,12 @@ const http = createServer((req, res) => {
       res.writeHead(404).end();
       return;
     }
+    // Licença (etapa "fotos e histórico no celular"): foto de aviso de pessoa/veículo/cachorro não
+    // sai para fora desta máquina. Foto de ZONA (…-i-…, …-c-…) sai sempre: é do alerta de invasão.
+    if (/^\d+-[pva]-/.test(evento[1]) && !ehLocal(req) && licenca && !licenca.permite("fotos_remotas")) {
+      res.writeHead(403, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).end("suspenso pela licença");
+      return;
+    }
     // no-cache: a foto do aviso é trocada pela melhor da visita quando o objeto sai
     res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-cache" });
     createReadStream(arq).pipe(res);
@@ -707,6 +713,42 @@ function criaLicenca(): Licenca | undefined {
 function remotoBloqueado(ws: WebSocket): boolean {
   return Boolean(licenca && deFora.has(ws) && !licenca.permite("video_remoto"));
 }
+/** Etapa "fotos e histórico no celular": painel de fora sem as fotos das câmeras (salvo a do alerta
+ *  de zona dos últimos 10 min). As fotos continuam guardadas e voltam ao renovar. */
+function fotoLiberada(ws: WebSocket, ch: number): boolean {
+  if (!licenca || !deFora.has(ws) || licenca.permite("fotos_remotas")) return true;
+  return Date.now() - (alertaEm.get(ch) ?? -Infinity) < ALERTA_LIBERA_MS;
+}
+// Etapa "ajustes": o que já está configurado continua valendo; só não muda. Alarme, ligar uma zona
+// (só acrescenta proteção), inscrever aparelho, testes e "verificar agora" continuam sempre.
+const AJUSTES = new Set<string>([
+  "toggle",
+  "modo",
+  "detectar",
+  "agenda",
+  "avisosCameras",
+  "avisosPerfil",
+  "ignorarCaixa",
+  "ignorarEvento",
+  "zonaSalvar",
+  "zonaLigar",
+  "fpsVivo",
+  "tetoDeteccao",
+  "buscarCamera",
+]);
+let ajusteRecusadoEm = 0;
+function ajusteBloqueado(msg: ClientMsg): boolean {
+  if (!licenca || licenca.permite("ajustes") || !AJUSTES.has(msg.type)) return false;
+  return !(msg.type === "zonaLigar" && msg.ligada === true);
+}
+/** Ajuste recusado: devolve o estado de verdade (o painel já tinha mudado a chave na tela). */
+function recusaAjuste(ws: WebSocket, tipo: string): void {
+  for (const m of [hello(), msgEstado(), msgAvisos(), msgZonas(), msgIgnorar(), msgVideo(), msgLicenca(ws)])
+    envia(ws, JSON.stringify(m), false);
+  if (agenda) envia(ws, JSON.stringify(agenda.msg()), false);
+  if (Date.now() - ajusteRecusadoEm > 60_000) logHora(`[licença] ajuste "${tipo}" recusado: ajustes suspensos pela licença`);
+  ajusteRecusadoEm = Date.now();
+}
 function liberadas(ws: WebSocket, pedido: Set<number>): Set<number> {
   if (!remotoBloqueado(ws)) return pedido;
   const agora = Date.now();
@@ -720,6 +762,7 @@ function msgLicenca(ws: WebSocket): LicencaMsg {
 function reaplicaLicenca(): void {
   for (const ws of clients.keys()) {
     envia(ws, JSON.stringify(msgLicenca(ws)), false);
+    if (deFora.has(ws)) mandaFotos(ws, false); // fotos liberadas de novo (renovou, ou alerta de zona)
     const pedido = pedidos.get(ws);
     if (!deFora.has(ws) || !pedido) continue;
     const vendo = liberadas(ws, pedido);
@@ -733,7 +776,7 @@ function reaplicaLicenca(): void {
 }
 function zonaAlertouEm(ch: number): void {
   alertaEm.set(ch, Date.now());
-  if (licenca && !licenca.permite("video_remoto")) {
+  if (licenca && (!licenca.permite("video_remoto") || !licenca.permite("fotos_remotas"))) {
     reaplicaLicenca();
     setTimeout(reaplicaLicenca, ALERTA_LIBERA_MS + 1000).unref();
   }
@@ -964,6 +1007,7 @@ detector.on("message", (msg: ServerMsg) => {
     data = JSON.stringify(msg);
   }
   for (const ws of clients.keys()) {
+    if (msg.type === "snapshot" && !fotoLiberada(ws, msg.channel)) continue;
     envia(ws, data, false);
     if (msg.type === "snapshot") fotoMandada.get(ws)?.add(msg.channel);
   }
@@ -1006,7 +1050,7 @@ function mandaFotos(ws: WebSocket, todas: boolean): void {
   if (!ja || ws.readyState !== ws.OPEN) return;
   const vendo = clients.get(ws);
   for (const [ch, foto] of fotos) {
-    if (ja.has(ch) || (!todas && vendo?.has(ch))) continue;
+    if (ja.has(ch) || (!todas && vendo?.has(ch)) || !fotoLiberada(ws, ch)) continue;
     ja.add(ch);
     ws.send(foto);
   }
@@ -1112,6 +1156,10 @@ wss.on("connection", (ws, req) => {
       msg = JSON.parse(raw.toString()) as ClientMsg;
     } catch {
       return; // ignora lixo
+    }
+    if (ajusteBloqueado(msg)) {
+      recusaAjuste(ws, msg.type);
+      return;
     }
     switch (msg.type) {
       case "toggle": {

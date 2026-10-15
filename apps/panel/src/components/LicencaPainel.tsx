@@ -61,6 +61,13 @@ export function LicencaFaixa({ licenca, onAbrir }: { licenca: LicencaMsg | null;
   );
 }
 
+const RECURSO: Record<LicencaMsg["suspensos"][number], string> = {
+  video_remoto: "ao vivo no celular",
+  avisos_objeto: "avisos de pessoa/veículo no celular",
+  fotos_remotas: "fotos e histórico no celular",
+  ajustes: "mudanças de ajustes",
+};
+
 const NOMES: Record<LicencaMsg["estado"], string> = {
   desligada: "Sem licenciamento",
   ativa: "Ativa",
@@ -105,6 +112,20 @@ export function LicencaPainel({ licenca, conectado, onVerificar }: { licenca: Li
         <dd className="break-all font-mono text-xs">{licenca.instalacao}</dd>
       </dl>
       <p className="mt-2 text-sm">{licenca.mensagem}</p>
+      {(licenca.suspensos.length > 0 || licenca.proximaEtapa) && (
+        <ul className="mt-2 flex flex-col gap-1 text-sm">
+          {licenca.suspensos.map((r) => (
+            <li key={r} className="text-[color:var(--color-danger)]">
+              Suspenso agora: {RECURSO[r]}
+            </li>
+          ))}
+          {licenca.proximaEtapa && (
+            <li className="text-muted-foreground">
+              A partir de {data(licenca.proximaEtapa.em)}: {licenca.proximaEtapa.suspende.map((r) => RECURSO[r]).join(", ")}
+            </li>
+          )}
+        </ul>
+      )}
       {licenca.relogioAtrasado && (
         <p className="mt-1 text-xs text-muted-foreground">O relógio deste computador está atrasado: acerte a data e a hora do Windows.</p>
       )}

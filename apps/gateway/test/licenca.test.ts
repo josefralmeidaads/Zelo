@@ -19,6 +19,7 @@ import {
   buscaHttp,
   chavePublica,
   confere,
+  mensagem,
 } from "../src/licenca.ts";
 
 const DIA = 86_400_000;
@@ -353,4 +354,49 @@ test("custo: permite() e confere() medidos (fora do caminho crítico, mas sem su
   const confereUs = ((performance.now() - t) * 1000) / 200;
   console.log(`# permite(): ${permiteNs.toFixed(1)} ns por chamada; confere(): ${confereUs.toFixed(0)} µs por licença`);
   assert.ok(permiteNs < 1000);
+});
+
+// ── suspensão por etapas (pedido de 15/10: mais serviços indisponíveis conforme o atraso cresce) ──
+test("etapas padrão: dia 8 ao vivo, dia 16 avisos+fotos, dia 31 ajustes; zonas/alarme nunca", () => {
+  const lic = dados({ etapas: undefined, suspensao: [] }); // sem etapas e sem lista = nada a suspender
+  assert.deepEqual(avalia(lic, T0 + 100 * DIA, T0, false).suspensos, []);
+  const com = dados({
+    etapas: [
+      { dias: 7, suspende: ["video_remoto"] },
+      { dias: 15, suspende: ["avisos_objeto", "fotos_remotas"] },
+      { dias: 30, suspende: ["ajustes", "zonas", "alarme"] },
+    ],
+  });
+  const fim = T0 + 30 * DIA;
+  const em = (d: number) => avalia(com, fim + d * DIA + 1, T0, false);
+  assert.equal(em(3).estado, "tolerancia");
+  assert.deepEqual(em(3).suspensos, []);
+  assert.deepEqual(em(3).proximaEtapa, { em: fim + 7 * DIA, suspende: ["video_remoto"] });
+  assert.equal(em(7).estado, "suspensa");
+  assert.deepEqual(em(7).suspensos, ["video_remoto"]);
+  assert.deepEqual(em(7).proximaEtapa?.suspende, ["avisos_objeto", "fotos_remotas"]);
+  assert.deepEqual(em(15).suspensos, ["video_remoto", "avisos_objeto", "fotos_remotas"]);
+  assert.deepEqual(em(30).suspensos, ["video_remoto", "avisos_objeto", "fotos_remotas", "ajustes"]); // zonas/alarme ignorados
+  assert.equal(em(30).proximaEtapa, undefined);
+  assert.match(mensagem(em(7), "WhatsApp"), /A partir de .*também os avisos de pessoa\/veículo no celular e as fotos e o histórico no celular ficam suspensos/);
+  assert.match(mensagem(em(3), "WhatsApp"), /Tudo continua funcionando/);
+});
+
+test("etapas: sem internet cada etapa espera +3 dias; revogada suspende todas de uma vez", () => {
+  const com = dados({ etapas: [{ dias: 7, suspende: ["video_remoto"] }, { dias: 15, suspende: ["ajustes"] }] });
+  const fim = T0 + 30 * DIA;
+  assert.deepEqual(avalia(com, fim + 16 * DIA, T0, true).suspensos, ["video_remoto"]);
+  assert.deepEqual(avalia(com, fim + 19 * DIA, T0, true).suspensos, ["video_remoto", "ajustes"]);
+  const rev = avalia({ ...com, revogada: true }, T0, T0, false);
+  assert.deepEqual(rev.suspensos, ["video_remoto", "ajustes"]);
+});
+
+test("sem licença: segue as etapas padrão a partir da instalação", () => {
+  assert.equal(avalia(null, T0 + 6 * DIA, T0, false).estado, "sem_licenca");
+  assert.deepEqual(avalia(null, T0 + 16 * DIA, T0, false).suspensos, ["video_remoto", "avisos_objeto", "fotos_remotas"]);
+});
+
+test("etapas inválidas na licença assinada são recusadas", () => {
+  assert.equal(confere(arquivo({ etapas: [{ dias: 999, suspende: ["video_remoto"] }] }), PUB, "i_abc").ok, false);
+  assert.equal(confere(arquivo({ etapas: "x" as never }), PUB, "i_abc").ok, false);
 });

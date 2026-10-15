@@ -25,10 +25,23 @@ export const FORMATO = 1;
 const DOMINIO = "zelo-licenca-v1\n";
 const DIA = 86_400_000;
 const MAX_BYTES = 16 * 1024; // um arquivo de licença tem ~1 KB
-export const SUSPENSIVEIS: readonly RecursoLicenca[] = ["video_remoto", "avisos_objeto"];
-/** Sem licença nenhuma depois da carência de instalação: só o vídeo de fora. */
-const SUSPENSAO_SEM_LICENCA: RecursoLicenca[] = ["video_remoto"];
-const CARENCIA_INSTALACAO_DIAS = 7;
+export const SUSPENSIVEIS: readonly RecursoLicenca[] = ["video_remoto", "avisos_objeto", "fotos_remotas", "ajustes"];
+
+/** Uma etapa da suspensão: N dias depois do vencimento, estes recursos ficam indisponíveis
+ *  (acumulando com as etapas anteriores). */
+export interface Etapa {
+  dias: number;
+  suspende: string[];
+}
+/** Padrão (escolhido pelo dono em 15/10): tolerância de 7 dias com tudo funcionando; no 8º dia o
+ *  ao vivo no celular; no 16º os avisos de pessoa/veículo e as fotos/histórico no celular; no 31º os
+ *  ajustes do sistema. */
+export const ETAPAS_PADRAO: Etapa[] = [
+  { dias: 7, suspende: ["video_remoto"] },
+  { dias: 15, suspende: ["avisos_objeto", "fotos_remotas"] },
+  { dias: 30, suspende: ["ajustes"] },
+];
+const MAX_ETAPAS = 6;
 
 export interface Politica {
   avisoDias: number; // "próxima do vencimento" começa N dias antes
@@ -49,7 +62,8 @@ export interface DadosLicenca {
   plano: string;
   recursos: string[]; // funcionalidades contratadas (informativo; o que vale é `suspensao`)
   politica: Politica;
-  suspensao: string[]; // o que o contrato suspende depois da tolerância (só SUSPENSIVEIS vale)
+  suspensao: string[]; // tudo o que o contrato pode suspender (revogação; licença sem etapas: depois da tolerância)
+  etapas?: Etapa[]; // suspensão por etapas (dias depois do vencimento); ausente = uma etapa só
   contato: string;
   maquina?: string; // nome do computador, se o dono o fixou (com o cliente sabendo)
   revogada?: boolean;
@@ -88,6 +102,13 @@ function validaDados(d: Partial<DadosLicenca>): string | null {
   if (!p || !ehNum(p.avisoDias, 60) || !ehNum(p.toleranciaDias, 60) || !ehNum(p.semRedeDias, 30) || !ehNum(p.avisosPorDia, 3))
     return "política";
   if (d.maquina !== undefined && !ehTexto(d.maquina, 64)) return "máquina";
+  if (
+    d.etapas !== undefined &&
+    (!Array.isArray(d.etapas) ||
+      d.etapas.length > MAX_ETAPAS ||
+      !d.etapas.every((e) => e && ehNum(e.dias, 365) && Array.isArray(e.suspende) && e.suspende.every((x) => typeof x === "string")))
+  )
+    return "etapas";
   return null;
 }
 
@@ -132,58 +153,90 @@ export interface Avaliacao {
   estado: Exclude<EstadoLicenca, "desligada">;
   suspensos: RecursoLicenca[];
   validaAte?: number;
-  toleranciaAte?: number;
+  toleranciaAte?: number; // fim da tolerância (1ª etapa)
   dias?: number;
+  proximaEtapa?: { em: number; suspende: RecursoLicenca[] }; // o que sai a seguir, e quando
 }
 
-const suspensaoDe = (lic: DadosLicenca): RecursoLicenca[] =>
-  SUSPENSIVEIS.filter((r) => lic.suspensao.includes(r));
+const validos = (lista: string[]): RecursoLicenca[] => SUSPENSIVEIS.filter((r) => lista.includes(r));
+
+/** Etapas em ordem, só com o que pode ser suspenso; licença sem etapas = uma etapa no fim da
+ *  tolerância com a lista `suspensao` (formato do 1º dia). */
+export function etapasDe(lic: DadosLicenca | null): { dias: number; suspende: RecursoLicenca[] }[] {
+  const brutas = !lic ? ETAPAS_PADRAO : (lic.etapas ?? [{ dias: lic.politica.toleranciaDias, suspende: lic.suspensao }]);
+  return brutas
+    .map((e) => ({ dias: e.dias, suspende: validos(e.suspende) }))
+    .filter((e) => e.suspende.length)
+    .sort((a, b) => a.dias - b.dias);
+}
 
 /**
- * @param semRede a consulta está falhando agora (dá `semRedeDias` a mais no fim da tolerância)
- * @param primeiraVez quando esta instalação ligou o licenciamento pela 1ª vez (carência sem licença)
+ * @param semRede a consulta está falhando agora: cada etapa espera `semRedeDias` a mais
+ * @param primeiraVez quando esta instalação ligou o licenciamento (sem licença, conta como vencida
+ *        nesse dia e segue as etapas padrão: 7 dias com tudo funcionando)
  */
 export function avalia(lic: DadosLicenca | null, agora: number, primeiraVez: number, semRede: boolean): Avaliacao {
-  if (!lic) {
-    const ate = primeiraVez + CARENCIA_INSTALACAO_DIAS * DIA;
-    return agora < ate
-      ? { estado: "sem_licenca", suspensos: [], toleranciaAte: ate }
-      : { estado: "suspensa", suspensos: [...SUSPENSAO_SEM_LICENCA], toleranciaAte: ate };
+  const etapas = etapasDe(lic);
+  const fim = lic ? Date.parse(lic.validaAte) : primeiraVez;
+  const extra = semRede ? (lic?.politica.semRedeDias ?? POLITICA_PADRAO.semRedeDias) : 0;
+  const quando = (e: { dias: number }) => fim + (e.dias + extra) * DIA;
+  const tolerancia = etapas.length ? quando(etapas[0]) : Infinity;
+  const base = lic ? { validaAte: fim, dias: Math.floor((fim - agora) / DIA) } : {};
+  if (lic?.revogada) {
+    // revogação: tudo o que o contrato prevê, de uma vez
+    const todos = validos([...lic.suspensao, ...etapas.flatMap((e) => e.suspende)]);
+    return { ...base, estado: "suspensa", suspensos: todos };
   }
-  const fim = Date.parse(lic.validaAte);
-  const p = lic.politica;
-  const tol = fim + p.toleranciaDias * DIA;
-  const base = { validaAte: fim, toleranciaAte: tol, dias: Math.floor((fim - agora) / DIA) };
-  if (lic.revogada) return { ...base, estado: "suspensa", suspensos: suspensaoDe(lic) };
-  if (agora < fim - p.avisoDias * DIA) return { ...base, estado: "ativa", suspensos: [] };
-  if (agora < fim) return { ...base, estado: "proxima", suspensos: [] };
-  if (agora < tol) return { ...base, estado: "tolerancia", suspensos: [] };
-  if (semRede && agora < tol + p.semRedeDias * DIA)
-    return { ...base, toleranciaAte: tol + p.semRedeDias * DIA, estado: "tolerancia", suspensos: [] };
-  return { ...base, estado: "suspensa", suspensos: suspensaoDe(lic) };
+  if (lic && agora < fim - lic.politica.avisoDias * DIA) return { ...base, estado: "ativa", suspensos: [] };
+  if (lic && agora < fim) return { ...base, estado: "proxima", suspensos: [], ...proxima(etapas, quando, []) };
+  const passadas = etapas.filter((e) => agora >= quando(e));
+  const suspensos = validos(passadas.flatMap((e) => e.suspende));
+  const comum = { ...base, toleranciaAte: tolerancia, ...proxima(etapas, quando, suspensos, agora) };
+  if (!passadas.length) return { ...comum, estado: lic ? "tolerancia" : "sem_licenca", suspensos: [] };
+  return { ...comum, estado: "suspensa", suspensos };
+}
+
+function proxima(
+  etapas: { dias: number; suspende: RecursoLicenca[] }[],
+  quando: (e: { dias: number }) => number,
+  ja: RecursoLicenca[],
+  agora = -Infinity,
+): { proximaEtapa?: Avaliacao["proximaEtapa"] } {
+  for (const e of etapas) {
+    const novos = e.suspende.filter((r) => !ja.includes(r));
+    if (quando(e) > agora && novos.length) return { proximaEtapa: { em: quando(e), suspende: novos } };
+  }
+  return {};
 }
 
 const NOME_RECURSO: Record<RecursoLicenca, string> = {
-  video_remoto: "o vídeo ao vivo fora deste computador",
+  video_remoto: "o vídeo ao vivo no celular",
   avisos_objeto: "os avisos de pessoa/veículo no celular",
+  fotos_remotas: "as fotos e o histórico no celular",
+  ajustes: "as mudanças de ajustes",
+};
+const lista = (rs: RecursoLicenca[]) => {
+  const n = rs.map((r) => NOME_RECURSO[r]);
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n.at(-1)}` : (n[0] ?? "");
 };
 const data = (ms: number) => new Date(ms).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
 export function mensagem(a: Avaliacao, contato?: string): string {
   const fale = contato ? ` Para regularizar: ${contato}.` : "";
   const preservado = " Câmeras neste computador, detecção, zonas e alarme continuam funcionando.";
+  const depois = a.proximaEtapa ? ` A partir de ${data(a.proximaEtapa.em)}: ${a.estado === "suspensa" ? "também " : ""}${lista(a.proximaEtapa.suspende)} ficam suspensos.` : "";
   switch (a.estado) {
     case "ativa":
       return `Licença ativa até ${data(a.validaAte as number)}.`;
     case "proxima":
       return `A licença vence em ${data(a.validaAte as number)}.${fale}`;
     case "tolerancia":
-      return `Licença vencida em ${data(a.validaAte as number)}. Tudo continua funcionando até ${data(a.toleranciaAte as number)}.${fale}`;
+      return `Licença vencida em ${data(a.validaAte as number)}. Tudo continua funcionando por enquanto.${depois}${fale}`;
     case "sem_licenca":
-      return `Instalação ainda sem licença. Tudo funciona até ${data(a.toleranciaAte as number)}.${fale}`;
+      return `Instalação ainda sem licença. Tudo funciona por enquanto.${depois}${fale}`;
     case "suspensa": {
-      const o = a.suspensos.map((r) => NOME_RECURSO[r]).join(" e ");
-      return `${o ? `Suspenso por falta de pagamento: ${o}.` : "Licença suspensa."}${preservado}${fale}`;
+      const o = lista(a.suspensos);
+      return `${o ? `Suspenso por falta de pagamento: ${o}.` : "Licença suspensa."}${depois}${preservado}${fale}`;
     }
   }
 }
@@ -323,6 +376,7 @@ export class Licenca {
       ...(a.validaAte !== undefined ? { validaAte: a.validaAte } : {}),
       ...(a.toleranciaAte !== undefined ? { toleranciaAte: a.toleranciaAte } : {}),
       ...(a.dias !== undefined ? { dias: a.dias } : {}),
+      ...(a.proximaEtapa ? { proximaEtapa: a.proximaEtapa } : {}),
       suspensos: a.suspensos,
       instalacao: this.#o.instalacao,
       ...(this.#g.verificadaEm ? { verificadaEm: this.#g.verificadaEm } : {}),

@@ -22,6 +22,8 @@ import { join, resolve } from "node:path";
 import {
   type ArquivoLicenca,
   type DadosLicenca,
+  ETAPAS_PADRAO,
+  type Etapa,
   POLITICA_PADRAO,
   SUSPENSIVEIS,
   assina,
@@ -79,7 +81,8 @@ interface Instalacao {
   plano: string;
   valor: number;
   recursos: string[];
-  suspensao: string[];
+  suspensao: string[]; // cadastros antigos (antes das etapas): uma etapa no 8º dia
+  etapas?: Etapa[];
   criadaEm: string;
 }
 interface Pagamento {
@@ -280,17 +283,46 @@ function cliente(c: Cadastro): void {
   console.log(`Cliente ${cl.id} (${cl.nome}). Na licença vai só o ${cl.id}; o nome fica neste PC.`);
 }
 
-function suspensaoDe(texto: string | undefined): string[] {
-  const lista = (texto ?? "video_remoto").split(",").map((s) => s.trim()).filter(Boolean);
+function confereRecursos(lista: string[]): string[] {
   for (const r of lista)
     if (!(SUSPENSIVEIS as readonly string[]).includes(r)) falha(`"${r}" não pode ser suspenso. Suspensíveis: ${SUSPENSIVEIS.join(", ")}`);
-  if (lista.includes("avisos_objeto"))
-    console.warn("AVISO: suspender os avisos de pessoa/veículo exige cláusula clara no contrato (ver docs/licenciamento.md).");
   return lista;
 }
+/** "7:video_remoto;15:avisos_objeto,fotos_remotas;30:ajustes" (dias depois do vencimento). */
+function etapasDe(texto: string | undefined, suspensao: string | undefined): Etapa[] {
+  let etapas: Etapa[];
+  if (texto) {
+    etapas = texto.split(";").filter(Boolean).map((t) => {
+      const [d, rs = ""] = t.split(":");
+      const dias = Number(d);
+      if (!Number.isInteger(dias) || dias < 0 || dias > 365) falha(`etapa "${t}": dias de 0 a 365`);
+      return { dias, suspende: confereRecursos(rs.split(",").map((x) => x.trim()).filter(Boolean)) };
+    });
+  } else if (suspensao) {
+    etapas = [{ dias: 7, suspende: confereRecursos(suspensao.split(",").map((x) => x.trim()).filter(Boolean)) }];
+  } else etapas = ETAPAS_PADRAO.map((e) => ({ ...e, suspende: [...e.suspende] }));
+  etapas.sort((a, b) => a.dias - b.dias);
+  if (!etapas.length || etapas.length > 6) falha("de 1 a 6 etapas");
+  if (etapas.some((e) => e.suspende.includes("avisos_objeto")))
+    console.warn("AVISO: suspender os avisos de pessoa/veículo exige cláusula clara no contrato (ver docs/licenciamento.md).");
+  return etapas;
+}
+const etapasDaInstalacao = (i: Instalacao): Etapa[] => i.etapas ?? [{ dias: 7, suspende: i.suspensao }];
+const textoEtapas = (es: Etapa[]) => es.map((e) => `dia ${e.dias + 1}: ${e.suspende.join(", ")}`).join(" · ");
 
 function instalacao(c: Cadastro): void {
-  if (sub !== "nova") falha("use: instalacao nova --cliente c_xxx [--maquina NOME-DO-PC] [--plano mensal] [--valor 50] [--suspensao video_remoto]");
+  if (sub === "etapas") {
+    // muda o cronograma de uma instalação; vale a partir da próxima licença emitida
+    const inst = c.instalacoes.find((x) => x.id === exige("instalacao")) ?? falha("instalação não cadastrada");
+    inst.etapas = etapasDe(exige("etapas"), undefined);
+    inst.suspensao = [...new Set(inst.etapas.flatMap((e) => e.suspende))];
+    salva(c);
+    historico(`etapas de ${inst.id}: ${textoEtapas(inst.etapas)}`);
+    console.log(`Etapas de ${inst.id}: ${textoEtapas(inst.etapas)}. Valem na próxima licença: emitir/renovar e publicar.`);
+    return;
+  }
+  if (sub !== "nova")
+    falha('use: instalacao nova --cliente c_xxx [--maquina NOME-DO-PC] [--plano mensal] [--valor 50] [--etapas "7:video_remoto;15:avisos_objeto,fotos_remotas;30:ajustes"]');
   const cl = c.clientes.find((x) => x.id === exige("cliente")) ?? falha("cliente não cadastrado");
   if (!c.base) falha('configure antes: config --base https://SEU-USUARIO.github.io/zelo-licencas --contato "WhatsApp ..."');
   const i: Instalacao = {
@@ -299,14 +331,17 @@ function instalacao(c: Cadastro): void {
     opaco: randomBytes(18).toString("base64url"), // 144 bits: não dá para adivinhar
     plano: opcao("plano") ?? "mensal",
     valor: Number(opcao("valor") ?? 50),
-    recursos: ["deteccao", "zonas", "alarme", "video_local", "video_remoto", "avisos_objeto"],
-    suspensao: suspensaoDe(opcao("suspensao")),
+    recursos: ["deteccao", "zonas", "alarme", "video_local", "video_remoto", "avisos_objeto", "fotos_remotas", "ajustes"],
+    suspensao: [],
+    etapas: etapasDe(opcao("etapas"), opcao("suspensao")),
     criadaEm: new Date().toISOString(),
     ...(opcao("maquina") ? { maquina: opcao("maquina") } : {}),
   };
   c.instalacoes.push(i);
   salva(c);
-  historico(`instalação ${i.id} do cliente ${cl.id} (${i.plano}, R$ ${i.valor})`);
+  i.suspensao = [...new Set(etapasDaInstalacao(i).flatMap((e) => e.suspende))];
+  historico(`instalação ${i.id} do cliente ${cl.id} (${i.plano}, R$ ${i.valor}; ${textoEtapas(etapasDaInstalacao(i))})`);
+  console.log(`Suspensão por atraso: ${textoEtapas(etapasDaInstalacao(i))} (depois do vencimento).`);
   console.log(`Instalação ${i.id}. No .env do computador do cliente (conta de administrador):\n`);
   console.log(`ZELO_LICENCA_URL=${c.base}/l/${i.opaco}.json`);
   console.log(`ZELO_LICENCA_INSTALACAO=${i.id}`);
@@ -340,8 +375,10 @@ async function emiteComo(c: Cadastro, inst: Instalacao, validaAte: string, extra
     validaAte,
     plano: inst.plano,
     recursos: inst.recursos,
-    politica: { ...POLITICA_PADRAO },
-    suspensao: inst.suspensao,
+    // tolerância = dias até a 1ª etapa (o gateway usa as etapas; o campo fica coerente)
+    politica: { ...POLITICA_PADRAO, toleranciaDias: etapasDaInstalacao(inst)[0]?.dias ?? POLITICA_PADRAO.toleranciaDias },
+    suspensao: [...new Set(etapasDaInstalacao(inst).flatMap((e) => e.suspende))],
+    etapas: etapasDaInstalacao(inst),
     contato: c.contato || "o responsável pelo Zelo",
     ...(inst.maquina ? { maquina: inst.maquina } : {}),
     ...extra,
@@ -385,7 +422,7 @@ async function revogar(c: Cadastro): Promise<void> {
   const u = ultima(c, inst.id);
   const e = await emiteComo(c, inst, u?.validaAte ?? new Date().toISOString(), { revogada: true, motivo });
   historico(`licença da instalação ${inst.id} REVOGADA (${e.id}): ${motivo}`);
-  console.log(`Revogada (${e.id}). Suspende só: ${inst.suspensao.join(", ")}. Falta publicar: publicar --git`);
+  console.log(`Revogada (${e.id}). Suspende de uma vez: ${[...new Set(etapasDaInstalacao(inst).flatMap((x) => x.suspende))].join(", ")}. Falta publicar: publicar --git`);
 }
 
 function publicar(c: Cadastro): void {
@@ -446,7 +483,7 @@ async function conferir(): Promise<void> {
   const texto = /^https?:\/\//.test(fonte) ? await (await fetch(fonte)).text() : readFileSync(fonte, "utf8");
   const r = confere(texto, chavePublica(readFileSync(ARQ_PUB, "utf8").trim()), exige("instalacao"));
   if (!r.ok) falha(r.motivo);
-  console.log(`OK: ${r.lic.id}, ${r.lic.plano}, até ${dataBr(r.lic.validaAte)}${r.lic.revogada ? ", REVOGADA" : ""}; suspende ${r.lic.suspensao.join(", ") || "nada"}`);
+  console.log(`OK: ${r.lic.id}, ${r.lic.plano}, até ${dataBr(r.lic.validaAte)}${r.lic.revogada ? ", REVOGADA" : ""}; atraso: ${r.lic.etapas ? textoEtapas(r.lic.etapas) : r.lic.suspensao.join(", ") || "nada"}`);
 }
 
 const AJUDA = `Zelo — licenças (rode no SEU computador, nunca no do cliente). Dados em ${DIR}
@@ -456,10 +493,11 @@ const AJUDA = `Zelo — licenças (rode no SEU computador, nunca no do cliente).
   chaves publica | gravar-no-gateway   mostra a chave pública | grava no código do gateway
   config --contato "WhatsApp ..." --base https://USUARIO.github.io/zelo-licencas --publicar-dir PASTA
   cliente novo --nome "Nome"           cadastra (o nome não vai na licença)
-  instalacao nova --cliente c_x [--maquina NOME-PC] [--valor 50] [--suspensao video_remoto[,avisos_objeto]]
+  instalacao nova --cliente c_x [--maquina NOME-PC] [--valor 50] [--etapas "7:video_remoto;15:avisos_objeto,fotos_remotas;30:ajustes"]
   pagamento --instalacao i_x [--valor 50] [--data AAAA-MM-DD] [--ref "pix ..."]
   emitir --instalacao i_x --ate AAAA-MM-DD
   renovar --instalacao i_x [--meses 1]   (exige pagamento registrado; --sem-pagamento para cortesia)
+  instalacao etapas --instalacao i_x --etapas "7:video_remoto;15:avisos_objeto,fotos_remotas;30:ajustes"
   revogar --instalacao i_x --motivo "..."
   publicar [--git]                     escreve as licenças na pasta publicada (e faz push)
   listar | vencimentos [--dias 10] | historico
