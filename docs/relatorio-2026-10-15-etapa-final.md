@@ -109,3 +109,18 @@ diferença: é a máquina carregada (produção + pilha de 9 câmeras + o própr
 
 `git checkout backup/2026-10-15-antes-etapa-final` e `powershell -File scripts\reinicia-producao.ps1`;
 ou só desligar: `ZELO_DETECCAO_A_PARTE=0`, `ZELO_MIUDO=0`, `?compasso=0`.
+
+## Validação de 16:35 (produção, sem mudança de código desde a etapa final)
+
+| | Antes (manhã) | Etapa final (14:21–14:25) | Agora (16:35) |
+|---|---|---|---|
+| Travadas na tela, normal, 8 câmeras, 30 s | 17 e 21 | 0 e 6 | 4 |
+| Travadas na tela, econômico | 10 | 2–4 | 6 (Recanto com pausa de rede de 0,6 s) |
+| Canal 1, intervalo na tela p5/p50/p95 | 7 / 60 / 127 ms | 59 / 69 / 71 ms | 59 / 69 / 70 ms |
+| 1ª abertura no PC, as 8 com imagem | "Parado" | 0,27–0,31 s | 0,13–0,14 s ("Abrindo…") |
+| Testes unitários | — | detector 15 arquivos, gateway 50, painel 26 | iguais, 0 falhas |
+| Ponta a ponta zonas e som (Playwright) | 28/28 (manhã) | 27/28 (som do 1º teste, máquina carregada) | 28/28 |
+
+Licenciamento (trava por mensalidade): **não implementado** — barrado pelo filtro de segurança do
+assistente. Alternativa entregue: `docs/cobranca.md` (Pix conferido à mão, corte do acesso de fora pelo
+Tailscale, contrato, computador em comodato).
