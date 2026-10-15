@@ -407,6 +407,42 @@ export interface IgnoradoMsg {
   ok: boolean; // false = o gateway não tem mais a caixa desse aviso
 }
 
+// ── Licença de uso (gateway/src/licenca.ts; política em docs/licenciamento.md) ──────
+
+/**
+ * Situação da licença desta instalação. "desligada" = instalação sem licenciamento configurado
+ * (tudo funciona). A licença NUNCA mexe em: vídeo nesta máquina, detecção, zonas (alerta e
+ * push), alarme, aviso de local sem câmera, dados e este painel de regularização.
+ */
+export type EstadoLicenca = "desligada" | "ativa" | "proxima" | "tolerancia" | "suspensa" | "sem_licenca";
+/** Únicos recursos que uma licença vencida pode suspender (e só se o contrato os listar). */
+export type RecursoLicenca = "video_remoto" | "avisos_objeto";
+
+/** Gateway → painel: situação da licença (mandada ao conectar e quando muda). */
+export interface LicencaMsg {
+  type: "licenca";
+  estado: EstadoLicenca;
+  mensagem: string; // texto pronto para o cliente (o que acontece e o que fazer)
+  plano?: string;
+  validaAte?: number; // epoch ms
+  toleranciaAte?: number; // epoch ms: depois disso, o que o contrato prevê fica suspenso
+  dias?: number; // dias até o vencimento (negativo = vencida há N dias)
+  suspensos: RecursoLicenca[]; // em vigor agora
+  contato?: string; // como regularizar (telefone/WhatsApp do responsável)
+  instalacao?: string; // identificador desta instalação (para o cliente informar)
+  verificadaEm?: number; // última consulta que chegou ao servidor de licenças
+  semConexao: boolean; // a última consulta falhou: vale a última licença válida guardada
+  relogioAtrasado?: boolean; // o relógio do PC voltou no tempo: vale a maior hora já vista
+  renovadaEm?: number; // renovação reconhecida (o painel mostra "renovada" uma vez)
+  /** Só nesta conexão: painel de fora sem o ao vivo (o contrato suspende o vídeo remoto). */
+  videoRemotoBloqueado?: boolean;
+}
+
+/** Painel → gateway: "verificar agora" (o cliente acabou de pagar). Limitado no gateway. */
+export interface LicencaVerificarMsg {
+  type: "licencaVerificar";
+}
+
 /** Painel → gateway: passa a ignorar esta caixa (caixa) ou tira uma da lista (indice). */
 export interface IgnorarCaixaMsg {
   type: "ignorarCaixa";
@@ -528,7 +564,8 @@ export type ServerMsg =
   | RedeLentaMsg
   | TetoMsg
   | SemH264Msg
-  | IgnoradoMsg;
+  | IgnoradoMsg
+  | LicencaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
 
@@ -640,7 +677,8 @@ export type ClientMsg =
   | ZonaTestarMsg
   | BuscarCameraMsg
   | TetoDeteccaoMsg
-  | FpsVivoMsg;
+  | FpsVivoMsg
+  | LicencaVerificarMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //
