@@ -1,10 +1,21 @@
 # TODO
 
+## Branch etapa_final (15/10/2026, tarde) — relatório em docs/relatorio-2026-10-15-etapa-final.md
+
+- [x] Fluidez câmera a câmera: compasso do ao vivo (pts) + inferência em thread própria; escada sem RAM.
+- [x] "Parado" na 1ª abertura do PC: fases ao conectar, painel local nunca no econômico, "Abrindo…".
+- [x] Teto 5 em produção, com prioridade para câmera com zona ligada / que avisa.
+- [x] Falso CARRO ao pé da bandeira do canal 2 (`ZELO_MIUDO`), validado em 22 gravações.
+- [ ] **Usuário:** abrir no iPhone (Wi-Fi e 4G) e no PC e dizer se o vídeo ficou fluido; se a espera do
+  compasso incomodar em alguma câmera, `?compasso=0` mostra como era.
+- [ ] **Usuário:** se quiser a Garagem detectando com teto 5, ligar a zona dela ou mudar a ordem no painel.
+- [ ] Ideia (não testada): a Garagem por lente custa 2 inferências; lote das duas metades numa só.
+
 ## Branch feat/aviso-local (15/10/2026) — relatório em docs/relatorio-2026-10-15-aviso-local.md
 
 - [x] Aviso no celular quando um local inteiro fica sem câmera > 5 min e quando volta (`locais.ts`); desligável na aba Avisos.
 - [x] Testes: unitários (o 15/10 refeito: 1 aviso de queda + 1 de volta por local) e pilha 4801 (`locais9.mjs`).
-- [ ] **Usuário:** pôr `ZELO_LOCAIS=Escritório=1,2,3,4,6,7;Chácara=5,8` no `.env` e reiniciar com `reinicia-producao.ps1`.
+- [x] **Usuário:** pôr `ZELO_LOCAIS=Escritório=1,2,3,4,6,7;Chácara=5,8` no `.env` (feito; em uso desde 12:13 de 15/10).
 - [ ] **Usuário:** conferir na próxima queda real (ou TV box desligada > 5 min) que chegam "sem câmeras" e "voltou".
 - [ ] Limite: a chácara só é vista enquanto a câmera 5 detecta (ou alguém assiste); se o teto pausar a 5, não avisa.
 

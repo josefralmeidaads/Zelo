@@ -468,6 +468,19 @@ einicia-producao.ps1`**: constrói, roda o
   (sem conexão aberta = desconhecido, não avisa). Volta só depois de 60 s de pé (piscada não avisa).
   `PerfilAvisos.locais` (aba Avisos), `locais` na `/saude`. Teste: `scripts/bateria/locais9.mjs` na
   pilha 4801 com prazos curtos. Rollback: `backup/2026-10-15-antes-aviso-local`.
+- **Branch `etapa_final` (15/10, tarde; relatório `docs/relatorio-2026-10-15-etapa-final.md`):** os
+  quadros de TODAS as câmeras chegam aos pares pela rede (0 e ~130 ms; a câmera os marca certinho):
+  **compasso do ao vivo** no painel (`lib/compasso.ts`; `pts` no cabeçalho do quadro/pacote; espera
+  adaptativa, teto 250 ms por quadro, passo do relógio de cada câmera por mínimos quadrados;
+  `?compasso=0` desliga): travadas na tela 17–21 → 0–6 em 30 s com as 8 ao vivo. **Inferência numa
+  thread própria por câmera** (`camera.Canal._laco_deteccao`, `ZELO_DETECCAO_A_PARTE`): a Garagem no
+  econômico 4 → 12 q/s, GPU −8 pts; o cão de guarda vê inferência travada. Escada do vídeo só por CPU
+  e perda (RAM e latência saíram). **Teto 5** em uso e **prioridade no teto** (zona ligada > avisa >
+  ordem). **Carro miúdo** (`porte.e_miudo`, `ZELO_MIUDO`): o objeto ao pé da bandeira do canal 2. Painel
+  desta máquina nunca vai ao econômico (`ehLocal`); painel novo recebe as fases. Medidores:
+  `scripts/bateria/fluidez.mjs` (+`fluidez-tabela.mjs`), `ab-deteccao.sh`, `avalia_miudo.py`, `ack_rtsp.py`.
+  Rejeitado (medido): ACK a cada segmento no RTSP; Huffman otimizado nas fotos dos avisos.
+  Rollback: `backup/2026-10-15-antes-etapa-final`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

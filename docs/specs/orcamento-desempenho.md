@@ -159,3 +159,16 @@ infere); valem quando há movimento. Teste de carga com vídeo de verdade:
 104 avisos por minuto é o máximo que as regras deixam passar com 4 câmeras e 8 zonas. Nesse
 ritmo: detector +1,5% de um núcleo, gateway 2,2% de um núcleo. Num dia normal: 0,02–0,11 ms
 por inferência. Detalhes: `docs/specs/zonas.md`.
+
+## Adotado em 15/10, tarde (etapa final; detalhes em `docs/relatorio-2026-10-15-etapa-final.md`)
+
+| mudança | antes | depois |
+|---|---|---|
+| compasso do ao vivo (pts, `lib/compasso.ts`) | quadros pintados aos pares: canal 1 p5/p95 7/127 ms; 17–21 travadas em 30 s com 8 ao vivo | 59/71 ms; 0–6 travadas; espera mediana 18–82 ms (DVR, Chácara), até 180 ms (Xiongmai), teto 250 ms |
+| inferência em thread própria (`ZELO_DETECCAO_A_PARTE`) | Garagem econômico 3,8–4,5 q/s; 50–119 travadas na chegada (pilha, 8 câmeras) | 12,2 q/s; 1–3 travadas; GPU 28 → 20%; avisos iguais |
+| escada do vídeo sem RAM/latência | 12–13 q/s com RAM livre < 350 MB (comum com o app do Claude aberto) | só CPU > 85% ou perda > 25% descem |
+| carro miúdo (`ZELO_MIUDO`) | objeto do canal 2 = CARRO 30–53% | some (79 caixas em 22 gravações, 0 veículo de verdade) |
+
+Rejeitados (medidos em 15/10): ACK a cada segmento no socket RTSP (colados 15–22% → 11%, p90 igual);
+JPEG com Huffman otimizado nas fotos dos avisos (−14% de bytes por +4 ms no caminho do alerta).
+
