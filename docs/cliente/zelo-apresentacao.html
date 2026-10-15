@@ -78,6 +78,12 @@
   .transparente { border-left: 1.2mm solid var(--ambar); background: var(--ambar-claro); padding: 4mm 5mm; border-radius: 0 3mm 3mm 0; }
   .proximo { border-left: 1.2mm solid var(--azul2); background: var(--azul-claro); padding: 4mm 5mm; border-radius: 0 3mm 3mm 0; margin-top: 4mm; }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  table.comp { font-size: 8.8pt; }
+  table.comp td.item { width: 24%; }
+  table.comp th.zcol { background: var(--azul2); }
+  table.comp td.zcol { background: var(--azul-claro) !important; color: var(--azul); }
+  table.comp tr.preco td { font-size: 10pt; font-weight: 600; border-top: 2px solid var(--azul); }
+  table.comp tr.preco td.zcol b { font-size: 13pt; }
   .plano { border: 1.2mm solid var(--azul2); border-radius: 5mm; padding: 9mm 10mm; margin-top: 6mm; text-align: center; }
   .plano .nome { font-size: 13pt; color: var(--azul); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
   .plano .preco { font-size: 40pt; font-weight: 700; color: var(--azul2); line-height: 1.1; margin: 3mm 0 1mm; }
@@ -131,44 +137,38 @@
 
 <!-- 3. Comparativo -->
 <section class="pagina">
-  <h1>Zelo × aplicativo da Intelbras</h1>
-  <p class="sub">Comparação honesta, item por item, com as suas 8 câmeras.</p>
-  <table>
-    <tr><th>O que você quer</th><th>Aplicativo Intelbras + DVR</th><th>Zelo</th><th>Melhor</th></tr>
-    <tr class="grupo"><td colspan="4">Vigiar agora</td></tr>
-    <tr><td class="item">Ver todas as câmeras no mesmo lugar</td><td>Só as 4 câmeras Intelbras</td><td>As 8, de 3 marcas</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Reconhecer pessoa e veículo</td><td>Nas 4 câmeras do DVR</td><td>Em qualquer câmera (até 6 ao mesmo tempo)</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">O que ele reconhece</td><td>Pessoa e veículo</td><td>Pessoa, carro, moto, caminhão, cachorro</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Acabar com falso alarme repetido</td><td>Ajustar sensibilidade no DVR</td><td>Um toque: "não é pessoa"</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Áreas de invasão e campainha</td><td>Não oferece da mesma forma</td><td>Desenhadas no app, com sirene e foto</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Aviso no celular com regras</td><td>Conforme o aparelho</td><td>Só com alarme armado, por câmera e por tipo</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Central de alarme</td><td>Em outro aplicativo</td><td>No mesmo app, com agenda</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Assistir no 4G</td><td>Pela nuvem Intelbras</td><td>Modo econômico automático, 8 câmeras fluidas</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td class="item">Privacidade</td><td>Nuvem da Intelbras</td><td>Computador seu, rede privada</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr class="grupo"><td colspan="4">Guardar e rever</td></tr>
-    <tr><td class="item">Gravar 24 horas</td><td>Sim, no HD do DVR</td><td>Não grava vídeo</td><td><span class="selo i">Intelbras</span></td></tr>
-    <tr><td class="item">Rever o que aconteceu ontem</td><td>Linha do tempo das gravações</td><td>Só a foto de cada aviso</td><td><span class="selo i">Intelbras</span></td></tr>
-    <tr><td class="item">Procurar pessoa ou veículo no passado</td><td>Sim, nas gravações</td><td>Não</td><td><span class="selo i">Intelbras</span></td></tr>
-    <tr><td class="item">Funcionar com o computador desligado</td><td>Sim</td><td>Não</td><td><span class="selo i">Intelbras</span></td></tr>
-    <tr><td class="item">Acesso de fora sem instalar nada</td><td>Sim, pela nuvem</td><td>Precisa do app de rede privada no celular</td><td><span class="selo i">Intelbras</span></td></tr>
-    <tr><td class="item">Suporte</td><td>Do fabricante</td><td>Do responsável pelo Zelo</td><td><span class="selo i">Intelbras</span></td></tr>
+  <h1>Zelo × concorrência</h1>
+  <p class="sub">O que você encontra no mercado para vigiar 8 câmeras, lado a lado.</p>
+  <table class="comp">
+    <tr><th>O que você quer</th><th>App que vem com a câmera</th><th>Alarme monitorado</th><th>Nuvem de câmeras com IA</th><th class="zcol">Zelo</th></tr>
+    <tr><td class="item">Todas as câmeras, de marcas diferentes, num só app</td><td>Não: só as da marca</td><td>Não: o foco é o alarme</td><td>Em geral, sim</td><td class="zcol"><b>Sim</b></td></tr>
+    <tr><td class="item">Reconhecer pessoa e veículo</td><td>Depende do modelo</td><td>Não (sensores de presença)</td><td>Sim</td><td class="zcol"><b>Sim</b>: pessoa, carro, moto, caminhão, cachorro</td></tr>
+    <tr><td class="item">Áreas de invasão e campainha desenhadas na imagem</td><td>Raro</td><td>Não</td><td>Varia por plano</td><td class="zcol"><b>Sim</b>, com sirene no painel</td></tr>
+    <tr><td class="item">Avisar só com o alarme armado</td><td>Não</td><td>Só o alarme avisa</td><td>Varia</td><td class="zcol"><b>Sim</b>, por câmera e por tipo</td></tr>
+    <tr><td class="item">Central de alarme no mesmo app</td><td>Não</td><td>Sim (é o próprio serviço)</td><td>Em geral, não</td><td class="zcol"><b>Sim</b>, com agenda</td></tr>
+    <tr><td class="item">Acabar com falso alarme repetido com um toque</td><td>Não</td><td>Não</td><td>Varia</td><td class="zcol"><b>Sim</b>: "não é pessoa"</td></tr>
+    <tr><td class="item">Leve no 4G</td><td>Varia</td><td>—</td><td>Varia</td><td class="zcol"><b>Sim</b>: 8 câmeras com ~2 Mbps</td></tr>
+    <tr><td class="item">Imagens fora de nuvem de terceiros</td><td>Não</td><td>—</td><td>Não</td><td class="zcol"><b>Sim</b>: computador seu, rede privada</td></tr>
+    <tr><td class="item">Usa as câmeras que você já tem</td><td>Só as da marca</td><td>Instala sensores próprios</td><td>Em geral, sim</td><td class="zcol"><b>Sim</b>, as 8</td></tr>
+    <tr><td class="item">Grava vídeo</td><td>Sim (cartão ou DVR)</td><td>Não</td><td>Sim, na nuvem</td><td class="zcol">Não: o seu DVR e os cartões continuam gravando</td></tr>
+    <tr class="preco"><td class="item">Mensalidade para 8 câmeras</td><td>Grátis (sem inteligência)</td><td>R$ 120 a R$ 150 (só o alarme)</td><td>R$ 280 a R$ 460</td><td class="zcol"><b>R$ 50</b></td></tr>
   </table>
-  <p class="nota">Sobre a Intelbras: datasheet e manual oficiais do DVR MHDX 1004-C e página do aplicativo ISIC Lite (outubro de 2026).</p>
+  <p class="nota">Valores de referência do mercado pesquisados em outubro de 2026 (alarme monitorado residencial; nuvem de câmeras com recursos, de R$ 35 a R$ 57 por câmera por mês). Variam por empresa, plano e região.</p>
   <div class="rodape"><span>Zelo · vigilância inteligente</span><span>3</span></div>
 </section>
 
-<!-- 4. Qual é melhor -->
+<!-- 4. Por que o Zelo -->
 <section class="pagina">
-  <h1>Qual é melhor?</h1>
-  <p class="sub">Depende do que você precisa naquele momento — e por isso os dois trabalham juntos.</p>
+  <h1>Por que o Zelo</h1>
+  <p class="sub">Tudo o que os outros fazem separados, junto num só aplicativo — por uma fração do preço.</p>
   <div class="veredito">
-    <div class="caixa z"><h3>Para vigiar: Zelo</h3>
-      <p>Vê as 8 câmeras num lugar só, reconhece mais coisas em mais câmeras, avisa com critério (alarme armado, foto de perto, sem repetir falso alarme), tem áreas de invasão com sirene e a central de alarme junto. No 4G é mais leve e abre as câmeras mais rápido. O aplicativo da Intelbras não enxerga 4 das suas 8 câmeras.</p></div>
-    <div class="caixa i"><h3>Para guardar e rever: Intelbras</h3>
-      <p>O Zelo não grava. Se alguém entrar, quem tem o vídeo para mostrar à polícia ou ao seguro é o DVR. E se o computador do Zelo desligar ou a internet cair, o aplicativo da Intelbras continua vendo as câmeras do DVR.</p></div>
+    <div class="caixa z"><h3>Mais completo</h3>
+      <p>Vê as 8 câmeras de marcas diferentes num lugar só, reconhece quem chega, tem áreas de invasão com sirene, avisa só quando importa e controla o alarme. Os outros entregam uma parte disso cada um.</p></div>
+    <div class="caixa z"><h3>Mais barato</h3>
+      <p>Uma nuvem de câmeras com inteligência artificial para 8 câmeras custa de R$ 280 a R$ 460 por mês. O Zelo custa <b>R$ 50</b> e usa as câmeras que você já tem — sem comprar nada novo.</p></div>
   </div>
-  <div class="recomenda"><h3>Recomendação: use os dois</h3>
-    <p>O <b>Zelo no dia a dia</b> — alertas, áreas de invasão, alarme e câmeras ao vivo — e o <b>DVR com o aplicativo Intelbras gravando por trás</b>, como garantia. Desligar o aplicativo da Intelbras seria perder a gravação; usar só ele seria perder metade das câmeras e os alertas inteligentes.</p></div>
+  <div class="recomenda"><h3>Funciona junto com o que você já tem</h3>
+    <p>O Zelo é a <b>inteligência por cima</b> das suas câmeras: ele vigia, entende e avisa. A gravação continua onde já está — no seu DVR e nos cartões das câmeras —, para você rever o que aconteceu quando precisar.</p></div>
 
   <h2>Quem faz o quê</h2>
   <table>
@@ -178,8 +178,7 @@
     <tr><td>Áreas de invasão e campainha, com sirene</td><td><span class="selo z">Zelo</span></td></tr>
     <tr><td>Aviso no celular com foto, só com o alarme armado</td><td><span class="selo z">Zelo</span></td></tr>
     <tr><td>Armar, desarmar e agendar o alarme</td><td><span class="selo z">Zelo</span></td></tr>
-    <tr><td>Gravar 24 horas as câmeras do DVR</td><td><span class="selo i">DVR Intelbras</span></td></tr>
-    <tr><td>Rever um vídeo do passado</td><td><span class="selo i">App Intelbras</span> (câmeras do DVR) · app de cada câmera (as outras)</td></tr>
+    <tr><td>Gravar e rever vídeos do passado</td><td><span class="selo i">Seu DVR e os cartões das câmeras</span></td></tr>
   </table>
   <div class="rodape"><span>Zelo · vigilância inteligente</span><span>4</span></div>
 </section>
@@ -218,8 +217,8 @@
   <p class="sub">Uma mensalidade só pelo Zelo, para as suas 8 câmeras.</p>
   <div class="plano">
     <div class="nome">Zelo · 8 câmeras</div>
-    <div class="preco">R$ 249<small>/mês</small></div>
-    <div class="det">cerca de R$ 31 por câmera</div>
+    <div class="preco">R$ 50<small>/mês</small></div>
+    <div class="det">as 8 câmeras — cerca de R$ 6,25 por câmera</div>
   </div>
   <div class="inclui">
     <div>As 8 câmeras ao vivo no celular e no computador</div>
@@ -231,7 +230,7 @@
     <div>Atualizações e melhorias do Zelo</div>
     <div>Acompanhamento e suporte do sistema</div>
   </div>
-  <div class="extra"><b>Câmera adicional:</b> R$ 25 por mês cada.</div>
+  <div class="extra"><b>Para comparar:</b> uma nuvem de câmeras com inteligência artificial para 8 câmeras custa de R$ 280 a R$ 460 por mês; um alarme monitorado, de R$ 120 a R$ 150 — só o alarme.</div>
   <div class="rodape"><span>Zelo · vigilância inteligente</span><span>6</span></div>
 </section>
 
