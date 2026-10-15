@@ -444,6 +444,14 @@ einicia-producao.ps1`**: constrói, roda o
   driver esperando a GPU). **OpenCV com 1 thread** (`ZELO_CV_THREADS`, padrão 1). A/B de CPU por fase:
   `scripts/bateria/ab-cpu.sh` + `cpu_fases.py`. Substream do DVR com chave a cada 4 s: medido, não
   vale (`ab-gop.sh`, `SUB_GOP` na pilha). Rollback: `backup/2026-10-14-antes-rodada-noite`.
+- **Branch `feat/zonas-som` (15/10, manhã; relatório `docs/relatorio-2026-10-15-zonas-som.md`):** a
+  invasão do canal 4 "não alertava" porque estava **desligada** (toque duplo no interruptor de 20 px
+  ligava e desligava no mesmo segundo). Interruptor com repique de 0,7 s e 44 px; zona desligada em
+  vermelho e na aba Avisos com "ligar". **Som no iPhone:** o push e a chave de silencioso deixavam o
+  áudio da página "interrupted" — `som.ts` faz suspend+resume e recria no toque; "testar" toca no
+  próprio toque (`tocaTeste`); o service worker mostra o push de zona **sem som** com o painel visível.
+  **Teste ponta a ponta:** `node scripts/e2e/zonas-som.mjs` (Playwright `playwright-core` + Edge, contra a
+  pilha 4801; nunca a produção). Rollback: `backup/2026-10-15-antes-zonas-som`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

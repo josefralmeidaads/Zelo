@@ -1,5 +1,14 @@
 # TODO
 
+## Branch feat/zonas-som (15/10/2026, manhã) — relatório em docs/relatorio-2026-10-15-zonas-som.md
+
+- [x] Zona do canal 4 desligada por toque duplo: interruptor sem repique, 44 px, aviso na aba Avisos.
+- [x] Som do teste no toque; áudio "interrompido" religado/recriado; push mudo com o painel visível.
+- [x] Teste ponta a ponta com Playwright (`scripts/e2e/zonas-som.mjs`): 28 de 28.
+- [ ] **Usuário:** no iPhone, trocar a chave de silencioso e testar campainha/invasão (painel aberto).
+- [ ] **Usuário:** revisar as zonas desligadas dos canais 3, 5 e 6; aumentar a do canal 4 se quiser.
+- [ ] Push: medir o atraso de aceitação da Apple em todo envio (hoje só > 500 ms vai ao registro).
+
 ## Branch feat/rodada-noite (15/10/2026, madrugada) — relatório em docs/relatorio-2026-10-14-noite.md
 
 - [x] Medidor de CPU por etapa (`ZELO_PERFIL`); OpenCV com 1 thread (−64% no pré da inferência).
