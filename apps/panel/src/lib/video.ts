@@ -224,7 +224,8 @@ export class DecodificadorH264 {
   #descricao: Uint8Array | null = null;
   #pronto = false; // já passou por um quadro-chave desde a última (re)configuração
   #seq = -1;
-  readonly #caixas = new Map<number, Box[]>();
+  // caixas e relógio da câmera de cada pacote, pela marca do pedaço (seq): saem com o quadro
+  readonly #caixas = new Map<number, { boxes: Box[]; pts?: number }>();
   #ultimas: Box[] = []; // o cabeçalho só traz as caixas quando mudam
   #saiu = false;
   #vigia: ReturnType<typeof setTimeout> | undefined;
@@ -233,12 +234,12 @@ export class DecodificadorH264 {
   #falhas = 0;
 
   constructor(
-    private readonly aoQuadro: (quadro: VideoFrame, boxes: Box[]) => void,
+    private readonly aoQuadro: (quadro: VideoFrame, boxes: Box[], pts?: number) => void,
     /** Não deu para decodificar neste aparelho: quem chama volta para o JPEG. */
     private readonly aoFalhar: () => void,
   ) {}
 
-  pacote(h: { seq: number; key: boolean; codec?: string; boxes?: Box[] }, dados: Uint8Array): void {
+  pacote(h: { seq: number; key: boolean; codec?: string; boxes?: Box[]; pts?: number }, dados: Uint8Array): void {
     if (h.boxes) this.#ultimas = h.boxes;
     const buraco = this.#seq >= 0 && h.seq !== this.#seq + 1;
     this.#seq = h.seq;
@@ -260,7 +261,7 @@ export class DecodificadorH264 {
     }
     const ts = h.seq * 1000;
     if (this.#caixas.size > 60) this.#caixas.clear();
-    this.#caixas.set(ts, this.#ultimas);
+    this.#caixas.set(ts, { boxes: this.#ultimas, pts: h.pts });
     try {
       dec.decode(new EncodedVideoChunk({ type: h.key ? "key" : "delta", timestamp: ts, data: quadro }));
     } catch {
@@ -286,9 +287,9 @@ export class DecodificadorH264 {
           output: (q) => {
             this.#saiu = true;
             this.#falhas = 0;
-            const boxes = this.#caixas.get(q.timestamp) ?? [];
+            const c = this.#caixas.get(q.timestamp);
             this.#caixas.delete(q.timestamp);
-            this.aoQuadro(q, boxes);
+            this.aoQuadro(q, c?.boxes ?? [], c?.pts);
           },
           error: () => this.#falha(),
         });

@@ -81,6 +81,13 @@ export interface FrameMsg {
   channel: number;
   seq: number;
   ts: number; // epoch ms
+  /**
+   * Relógio da própria câmera (ms, pts do quadro): o DVR e as Xiongmai marcam os quadros a
+   * intervalos certos (66 / 83 ms), mas pela rede eles chegam aos pares (0 e ~130 ms, medido em
+   * 15/10). O painel mostra cada quadro no compasso deste relógio (lib/compasso.ts). Ausente na
+   * ponte e em detector antigo: mostra na chegada.
+   */
+  pts?: number;
   jpeg: string; // data base64 (sem prefixo data:)
   boxes: Box[];
   stats: ChannelStats;
@@ -103,6 +110,7 @@ export interface VideoHeader {
   channel: number;
   seq: number; // contínuo por câmera; buraco = esperar o próximo quadro-chave
   ts: number; // epoch ms
+  pts?: number; // relógio da câmera, ms (ver FrameMsg.pts)
   key: boolean;
   codec?: string; // "avc1.PPCCLL"
   boxes?: Box[]; // só quando mudam e em todo quadro-chave; ausente = as mesmas de antes

@@ -3,16 +3,19 @@ import type { Box, BuscaMsg, Ponto } from "@zelo/protocol";
 import { Loader2, Lock, Maximize2, Search, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
+import { Agenda, Compasso } from "@/lib/compasso";
 import { type Camadas, desenha } from "@/lib/desenho";
 import type { ChannelView, QuadroAoVivo } from "@/lib/useZeloSocket";
 import { DecodificadorH264 } from "@/lib/video";
 
+// O cartão só existe com o ao vivo pedido: "parado" (ou fase ainda não dita) é o vídeo abrindo,
+// não câmera parada — até 15/10 ele dizia "Parado" na 1ª abertura do painel no PC.
 const PHASE_LABEL: Record<string, string> = {
   conectando: "Conectando…",
   autenticando: "Autenticando…",
   streaming: "",
   erro: "Sem sinal",
-  parado: "Parado",
+  parado: "Abrindo…",
 };
 
 // Busca da câmera que mudou de endereço (só câmeras com ZELO_BUSCA_<n>).
@@ -158,65 +161,72 @@ export function CameraTile({
     if (u && canvasRef.current) desenha(canvasRef.current, u.bmp, u.boxes, camadas);
   }, [camadas]);
 
-  // Quadros chegam fora do React: decodifica o JPEG fora da thread principal
-  // (createImageBitmap) e pinta direto no canvas. Se chegar quadro com o anterior
-  // ainda decodificando, guarda só o mais novo ("último frame vence").
+  // Quadros chegam fora do React: o JPEG é decodificado fora da thread principal
+  // (createImageBitmap), o H.264 pelo WebCodecs, e cada quadro é pintado direto no canvas no
+  // compasso do relógio da câmera (lib/compasso.ts: pela rede eles chegam aos pares).
   useEffect(() => {
     let vivo = true;
-    let ocupado = false;
-    let pendente: QuadroAoVivo | null = null;
     let primeiro = true;
+    let decodificando = 0;
     setTemQuadro(false);
+    const compasso = new Compasso(channel);
 
-    const pinta = async (q: QuadroAoVivo) => {
-      ocupado = true;
-      try {
-        const blob = new Blob([q.jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" });
-        const bmp = await createImageBitmap(blob);
-        const boxes = q.header.boxes ?? [];
-        if (vivo && canvasRef.current) desenha(canvasRef.current, bmp, boxes, camadasRef.current);
-        ultimo.current?.bmp.close();
-        ultimo.current = { bmp, boxes };
-        if (vivo && primeiro) {
-          primeiro = false;
-          setTemQuadro(true);
-          setDim([bmp.width, bmp.height]);
-        }
-      } catch {
-        /* quadro corrompido: espera o próximo */
-      } finally {
-        ocupado = false;
-        const p = pendente;
-        pendente = null;
-        if (p && vivo) void pinta(p);
+    type Pronto = { bmp: ImageBitmap | VideoFrame; boxes: Box[] };
+    const pinta = ({ bmp, boxes }: Pronto) => {
+      if (!vivo) return bmp.close();
+      if (canvasRef.current) desenha(canvasRef.current, bmp, boxes, camadasRef.current);
+      ultimo.current?.bmp.close();
+      ultimo.current = { bmp, boxes };
+      if (primeiro) {
+        primeiro = false;
+        setTemQuadro(true);
+        setDim(bmp instanceof ImageBitmap ? [bmp.width, bmp.height] : [bmp.displayWidth, bmp.displayHeight]);
       }
+    };
+    const agenda = new Agenda<Pronto>(pinta, (p) => p.bmp.close());
+
+    const jpeg = (q: QuadroAoVivo) => {
+      const em = compasso.quando(q.header.pts, performance.now());
+      // Muitos decodificando ao mesmo tempo = aparelho atrasado: este fica de fora (último vence).
+      if (decodificando >= 4) return;
+      decodificando++;
+      const boxes = q.header.boxes ?? [];
+      createImageBitmap(new Blob([q.jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }))
+        .then((bmp) => (vivo ? agenda.poe({ bmp, boxes }, em) : bmp.close()))
+        .catch(() => {
+          /* quadro corrompido: espera o próximo */
+        })
+        .finally(() => decodificando--);
     };
 
     // Ao vivo econômico: o pacote H.264 do DVR é decodificado aqui e o quadro pintado como
     // os outros (mesmas caixas, mesmas zonas). Só existe quando chega pacote de vídeo.
     let h264: DecodificadorH264 | null = null;
-    const pintaVideo = (quadro: VideoFrame, boxes: Box[]) => {
+    const pintaVideo = (quadro: VideoFrame, boxes: Box[], pts?: number) => {
       if (!vivo) return quadro.close();
-      if (canvasRef.current) desenha(canvasRef.current, quadro, boxes, camadasRef.current);
-      ultimo.current?.bmp.close();
-      ultimo.current = { bmp: quadro, boxes };
-      if (primeiro) {
-        primeiro = false;
-        setTemQuadro(true);
-        setDim([quadro.displayWidth, quadro.displayHeight]);
-      }
+      const agora = performance.now();
+      const em = compasso.quando(pts, agora);
+      if (em <= agora + 1) return agenda.poe({ bmp: quadro, boxes }, em);
+      // Vai esperar a vez: copia para um ImageBitmap e devolve já o quadro ao decodificador (ele
+      // tem poucos quadros de saída; segurá-los travaria a decodificação). 352×240: ~0,1 ms.
+      createImageBitmap(quadro)
+        .then((bmp) => (vivo ? agenda.poe({ bmp, boxes }, em) : bmp.close()))
+        .catch(() => {
+          /* sem cópia: perde este quadro */
+        })
+        .finally(() => quadro.close());
     };
 
     const cancela = assinar(channel, (q) => {
       if (q.header.type === "video") {
         h264 ??= new DecodificadorH264(pintaVideo, () => semH264.current?.());
         h264.pacote(q.header, q.jpeg);
-      } else if (ocupado) pendente = q;
-      else void pinta(q);
+      } else jpeg(q);
     });
     return () => {
       vivo = false;
       cancela();
+      agenda.fecha();
       h264?.fecha();
       ultimo.current?.bmp.close();
       ultimo.current = null;
