@@ -360,6 +360,19 @@ export function AvisosControle({
                 />
               </label>
             )}
+            {Boolean(avisos?.locais?.length) && (
+              <label className="flex min-h-11 items-center justify-between gap-3 border-t pt-2 text-sm md:text-xs">
+                <span>
+                  Avisar quando {avisos?.locais?.join(" ou ")} ficar <strong>sem câmeras</strong> por mais de 5
+                  min e quando voltar
+                </span>
+                <Switch
+                  checked={perfil.locais !== false}
+                  disabled={!conectado}
+                  onCheckedChange={(v) => trocaPerfil({ locais: v })}
+                />
+              </label>
+            )}
           </div>
           {algumSempre && (
             <p className="mt-2 text-xs text-[color:var(--color-warn)]">

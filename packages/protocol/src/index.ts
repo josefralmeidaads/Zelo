@@ -328,9 +328,12 @@ export interface PerfilAvisos {
   // Avisa quando o alarme passa a ARMADO ou DESARMADO (visto numa leitura da central: na
   // hora quando é pelo painel ou pela agenda; pelo teclado do local, na leitura seguinte).
   alarme: boolean;
+  // Avisa quando um local inteiro (ZELO_LOCAIS: escritório, chácara) fica sem câmera por mais
+  // de 5 min e quando volta. Ausente (painel/estado antigo) = sim.
+  locais?: boolean;
 }
 
-export const PERFIL_PADRAO: PerfilAvisos = { intervalo: 0, saida: "silenciosa", alarme: true };
+export const PERFIL_PADRAO: PerfilAvisos = { intervalo: 0, saida: "silenciosa", alarme: true, locais: true };
 
 /**
  * Avisos no celular (Web Push): por câmera, de pessoas e/ou veículos, **só com o alarme
@@ -342,6 +345,7 @@ export interface AvisosMsg {
   chave: string; // applicationServerKey (VAPID, base64url)
   aparelhos: number; // aparelhos inscritos
   perfil?: PerfilAvisos; // ausente (gateway antigo) = PERFIL_PADRAO
+  locais?: string[]; // locais vigiados (ZELO_LOCAIS); ausente ou vazio = o painel não mostra a opção
 }
 
 /** Painel → gateway: troca o perfil de quantidade de avisos. */

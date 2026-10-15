@@ -48,6 +48,7 @@ import { Agenda, validaItens } from "./agenda.js";
 import { alarmeDoAmbiente } from "./alarme.js";
 import { Vigia } from "./vigia.js";
 import { Avisos, ID_VISITA } from "./avisos.js";
+import { Locais } from "./locais.js";
 import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
 import { Fluxo } from "./fluxo.js";
@@ -107,6 +108,7 @@ const http = createServer((req, res) => {
       teto: tetoAgora,
       painéis: clients.size,
       aparelhos_push: push.aparelhos,
+      ...(locais.configurado ? { locais: locais.resumo() } : {}),
       memoria_gateway_mb: Math.round(process.memoryUsage().rss / 1048576),
     };
     res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -255,6 +257,7 @@ function validaPerfil(v: unknown): PerfilAvisos {
     intervalo: intervalo >= 0 && intervalo <= 600 ? Math.round(intervalo) : PERFIL_PADRAO.intervalo,
     saida: p.saida === "som" || p.saida === "nenhuma" ? p.saida : "silenciosa",
     alarme: p.alarme !== false,
+    locais: p.locais !== false,
   };
 }
 
@@ -533,6 +536,17 @@ const avisos = new Avisos(
   (ch) => estado.avisos[ch]?.zonas !== false,
   () => estado.perfil.saida,
 );
+// Local inteiro sem câmera (escritório, chácara): avisa depois de 5 min e na volta. Só reage às
+// fases que o detector já manda; timer só enquanto um local está caindo ou voltando.
+const locais = new Locais(
+  config.locais,
+  (m) => avisos.local(m, estado.perfil.locais !== false),
+  logHora,
+  config.localForaS * 1000,
+  config.localVoltaS * 1000,
+);
+if (locais.configurado)
+  logHora(`[local] vigiando ${Object.entries(config.locais).map(([n, c]) => `${n} (${c.join(",")})`).join(", ")}; aviso depois de ${config.localForaS} s fora`);
 // Vigia do alarme: o estado chega sozinho (sem "atualizar"). Lê a central a cada vigiaS com
 // algum painel visível; sem painel, a cada vigiaFundoS se há aparelho inscrito que quer o
 // aviso de armado/desarmado OU se alguma câmera avisa só com o alarme armado; sem nada disso,
@@ -621,6 +635,7 @@ const msgAvisos = (): AvisosMsg => ({
   chave: push.chavePublica,
   aparelhos: push.aparelhos,
   perfil: estado.perfil,
+  ...(locais.configurado ? { locais: locais.nomes } : {}),
 });
 const mandaAvisar = () =>
   detector.send({ type: "avisar", canais: estado.avisos, intervalo: estado.perfil.intervalo });
@@ -787,7 +802,10 @@ function pedeChaveNaPerda(ch: number, agora: number): void {
 
 detector.on("message", (msg: ServerMsg) => {
   detectorFalouEm = Date.now();
-  if (msg.type === "phase") fases.set(`${msg.channel}/${msg.stream ?? "video"}`, { fase: msg.phase, desde: Date.now() });
+  if (msg.type === "phase") {
+    fases.set(`${msg.channel}/${msg.stream ?? "video"}`, { fase: msg.phase, desde: Date.now() });
+    locais.fase(msg.channel, msg.stream ?? "video", msg.phase);
+  }
   if (msg.type === "frame") {
     // Compatibilidade: quadro em JSON (detector antigo) vira binário aqui.
     let bin: Uint8Array | undefined;
@@ -1057,7 +1075,7 @@ wss.on("connection", (ws, req) => {
         broadcast(msgAvisos());
         ajustaVigia();
         logHora(
-          `[painel] avisos: 1 a cada ${estado.perfil.intervalo} s, saída ${estado.perfil.saida}, alarme ${estado.perfil.alarme ? "avisa" : "não avisa"}`,
+          `[painel] avisos: 1 a cada ${estado.perfil.intervalo} s, saída ${estado.perfil.saida}, alarme ${estado.perfil.alarme ? "avisa" : "não avisa"}, locais ${estado.perfil.locais !== false ? "avisam" : "não avisam"}`,
         );
         break;
       case "ignorarCaixa": {

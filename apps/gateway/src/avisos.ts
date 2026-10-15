@@ -1,6 +1,7 @@
 import type { AlertaMsg, VisitaMsg, ZonaEventoMsg } from "@zelo/protocol";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFile, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { MudancaLocal } from "./locais.js";
 import type { Push } from "./push.js";
 
 /**
@@ -44,7 +45,7 @@ export function resumo(contagem: Record<string, number> | undefined, grupo: Visi
 const hora = (ms: number) =>
   new Date(ms).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
 
-function duracao(s: number): string {
+export function duracao(s: number): string {
   if (s < 60) return `${s} s`;
   const m = Math.floor(s / 60);
   return m < 60 ? `${m} min${s % 60 ? ` ${s % 60} s` : ""}` : `${Math.floor(m / 60)} h ${m % 60} min`;
@@ -220,6 +221,23 @@ export class Avisos {
       tag: "alarme", // o aviso novo troca o anterior
       url: "/?aba=alarme",
     });
+  }
+
+  /**
+   * Local inteiro sem câmera há mais de 5 min (ou de volta depois disso): ver locais.ts. A volta
+   * troca a mesma notificação (mesma tag) e apita: o celular fica com "voltou", não com as duas.
+   * Vale com o alarme armado ou não — sem câmera, nenhum outro aviso daquele local sai.
+   */
+  local(m: MudancaLocal, avisar: boolean): void {
+    if (!avisar || !this.push.aparelhos) return;
+    const n = m.cameras.length;
+    const fora = m.fase === "fora";
+    const titulo = fora ? `${m.local} sem câmeras` : `${m.local} voltou`;
+    const corpo = fora
+      ? `${n === 1 ? "A câmera não responde" : `Nenhuma das ${n} câmeras responde`} desde ${hora(m.desde)}`
+      : `Câmeras de volta às ${hora(m.ate ?? Date.now())} · ficou fora ${duracao(Math.round(((m.ate ?? Date.now()) - m.desde) / 1000))} (desde ${hora(m.desde)})`;
+    this.log(`[local] aviso: ${titulo} (${corpo})`);
+    void this.push.envia({ titulo, corpo, tag: `local-${m.local}`, url: "/" });
   }
 
   async teste(endpoint: string): Promise<void> {

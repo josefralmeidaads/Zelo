@@ -3,6 +3,7 @@ import { config as loadEnv } from "dotenv";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lerLocais } from "./locais.js";
 
 // Carrega o .env da raiz do monorepo (…/Zelo/.env), onde quer que o gateway rode.
 function findEnv(): string | undefined {
@@ -65,6 +66,11 @@ const animais = Object.keys(nomes)
       : /^rtsps?:\/\//i.test(process.env[`ZELO_RTSP_${n}`]?.trim() ?? ""),
   );
 
+// Locais vigiados (locais.ts): ZELO_LOCAIS="Escritório=1,2,3,4,6,7;Chácara=5,8". Um local sem
+// nenhuma câmera transmitindo por ZELO_LOCAL_FORA_S (padrão 5 min) avisa no celular; a volta
+// avisa depois de ZELO_LOCAL_VOLTA_S (padrão 60 s) de pé. Sem ZELO_LOCAIS: nada.
+const locais = lerLocais(process.env.ZELO_LOCAIS, Object.keys(nomes).length);
+
 export const config = {
   port: num(process.env.ZELO_PORT, 4800),
   // Só esta máquina por padrão: o painel não tem senha. Acesso de fora (celular)
@@ -74,6 +80,9 @@ export const config = {
   nomes,
   busca,
   animais,
+  locais,
+  localForaS: Math.max(10, num(process.env.ZELO_LOCAL_FORA_S, 300)),
+  localVoltaS: Math.max(0, num(process.env.ZELO_LOCAL_VOLTA_S, 60)),
   model: process.env.ZELO_MODEL ?? "yolo26n",
   // Opcional: modelo usado por canal quando a câmera entra em IR (ver detector/dianoite.py).
   modelNoite: process.env.ZELO_MODEL_NOITE?.trim() || undefined,
