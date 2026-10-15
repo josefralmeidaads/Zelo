@@ -79,7 +79,10 @@ for (let i = 1; i <= 4; i++) {
   const a = REAL7 ? DVR_REAL[i - 1] : DVR[i - 1];
   if (DVR_RTSP) {
     const [p, s] = [8600 + i * 10 + 1, 8600 + i * 10 + 2];
-    servidas.push(`${p}=${G}/${a}.dav`, `${s}=${G}/sub2-${a}.mkv`);
+    // SUB_GOP=2|4 (14/10): substream recodificado com quadro-chave a cada 2 ou 4 s (simula mudar o
+    // "intervalo de quadro I" do substream no DVR); sem ela, a gravação do substream como veio.
+    const sub = process.env.SUB_GOP ? `sub2g${process.env.SUB_GOP}-${a}` : `sub2-${a}`;
+    servidas.push(`${p}=${G}/${a}.dav`, `${s}=${G}/${sub}.mkv`);
     env[`ZELO_RTSP_${i}`] = `${url(p)}|${url(s)}`;
     env[`ZELO_ARQUIVO_${i}`] = "";
   } else env[`ZELO_ARQUIVO_${i}`] = `${G}/${a}.dav|${G}/sub2-${a}.mkv`;
