@@ -968,11 +968,22 @@ function pinga(ws: WebSocket): void {
   ws.ping(`${performance.now()}|${limpo ? 1 : 0}`);
 }
 
+// Painel aberto nesta máquina (o do PC: Host localhost e sem X-Forwarded-For; o celular chega pelo
+// `tailscale serve`, com o nome .ts.net e X-Forwarded-For — conferido em 15/10). Ele nunca está
+// "longe" nem perde vídeo pela rede: em 15/10 a 1ª medida do PC, com a máquina ocupada abrindo o
+// Edge, deu 287 ms e o painel foi mandado ao econômico, voltou ao normal 2 s depois e foi de novo
+// ao econômico — cada troca reabre o vídeo de todas as câmeras ("Parado" na 1ª abertura).
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const ehLocal = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
+  LOCAL_HOST.test(String(req.headers.host ?? "")) && !req.headers["x-forwarded-for"];
+
 wss.on("connection", (ws, req) => {
   clients.set(ws, new Set());
   fluxos.set(ws, new Fluxo());
-  quem.set(ws, aparelho(req.headers["user-agent"]));
-  caminhos.set(ws, new Caminho(LONGE, PERTO_MS, REDE_LENTA));
+  const local = ehLocal(req);
+  quem.set(ws, `${aparelho(req.headers["user-agent"])}${local ? " (nesta máquina)" : ""}`);
+  // sem Caminho: nenhum recado de rede lenta para o painel local (ver ehLocal)
+  if (!local) caminhos.set(ws, new Caminho(LONGE, PERTO_MS, REDE_LENTA));
   ws.on("pong", (dados) => {
     semResposta.set(ws, 0);
     const [saiu, limpo] = dados.toString().split("|");
@@ -985,6 +996,14 @@ wss.on("connection", (ws, req) => {
   // ao caminho direto em 1–2 s, e na rede local isso desfaz a 1ª impressão.
   for (const ms of [0, 15, 30, 1_500, 3_000, 6_000, 12_000]) setTimeout(() => pinga(ws), ms).unref();
   ws.send(JSON.stringify(hello()));
+  // Painel local: desfaz uma "rede lenta" que ele lembre de outra abertura (localStorage).
+  if (local && h264Disponivel) ws.send(JSON.stringify({ type: "redeLenta", lenta: false } satisfies RedeLentaMsg));
+  // Em que fase está cada conexão de câmera agora: sem isso o painel novo não sabia de nada até
+  // o 1º quadro e mostrava "Parado" em câmera que estava transmitindo.
+  for (const [k, v] of fases) {
+    const [ch, stream] = k.split("/");
+    ws.send(JSON.stringify({ type: "phase", channel: Number(ch), phase: v.fase, stream } as ServerMsg));
+  }
   // As fotos (~21 KB por câmera) esperam o primeiro "assistir", que o painel manda ao
   // conectar: quem abre direto no ao vivo (toque na notificação, reconexão no meio do vídeo)
   // não precisa das fotos das câmeras que vai ver, e em rede móvel elas chegavam na frente

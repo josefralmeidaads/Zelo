@@ -71,6 +71,8 @@ type Ouvinte = (q: QuadroAoVivo) => void;
 const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 // Legenda (fps, inf, decode...) não precisa de 12 atualizações por segundo.
 const STATS_MS = 500;
+// Legendas que chegam juntas (várias câmeras) viram uma renderização só.
+const LEGENDA_JUNTA_MS = 250;
 // Confirmação de recebimento do vídeo (o gateway mede o atraso da rede com ela).
 const RECEBI_MS = 100;
 
@@ -155,9 +157,21 @@ export function useZeloSocket() {
       chegaram.current.set(ch, 0);
       // 1ª legenda (ou volta depois de parado): ainda sem intervalo para medir
       const fps = antes && agora - antes < 5000 ? Math.round((n / (agora - antes)) * 10000) / 10 : stats.fps;
+      // As legendas de todas as câmeras vão juntas numa renderização só (15/10): com 8 ao vivo eram
+      // até 16 renderizações da página por segundo, cada uma refazendo os 8 cartões.
+      legendas.set(ch, { ...stats, fps });
+      legendaTimer ??= setTimeout(soltaLegendas, LEGENDA_JUNTA_MS);
+    };
+    const legendas = new Map<number, ChannelStats>();
+    let legendaTimer: ReturnType<typeof setTimeout> | undefined;
+    const soltaLegendas = () => {
+      legendaTimer = undefined;
+      if (!legendas.size) return;
+      const novas = [...legendas];
+      legendas.clear();
       setState((s) => {
         const views = new Map(s.views);
-        views.set(ch, { ...views.get(ch), phase: "streaming", stats: { ...stats, fps } });
+        for (const [ch, stats] of novas) views.set(ch, { ...views.get(ch), phase: "streaming", stats });
         return { ...s, views };
       });
     };
@@ -300,6 +314,7 @@ export function useZeloSocket() {
       closed = true;
       clearTimeout(retry);
       clearTimeout(confirmaDepois);
+      clearTimeout(legendaTimer);
       wsRef.current?.close();
     };
   }, []);

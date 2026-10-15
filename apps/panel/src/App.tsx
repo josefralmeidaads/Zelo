@@ -200,6 +200,9 @@ export function App() {
 
   const channels = useMemo(() => Array.from({ length: state.channels }, (_, i) => i + 1), [state.channels]);
   const detectar = useMemo(() => new Set(state.detectar), [state.detectar]);
+  // Quantas detectam de fato agora: as escolhidas menos as pausadas pelo teto (15/10: com teto 5
+  // e 6 escolhidas o topo dizia "6/6").
+  const detectamAgora = state.detectar.filter((c) => !state.teto?.pausadas.includes(c)).length;
   // No teto, ligar mais uma desliga a que está ligada há mais tempo (o gateway decide).
   const vaiSair = detectar.size >= state.maxDeteccoes ? state.detectar[0] : undefined;
 
@@ -465,7 +468,10 @@ export function App() {
                   />
                   <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={ativos || undefined}>
                     <span className="sm:hidden">det.</span>
-                    <span className="hidden sm:inline">detecção</span> {detectar.size}/{state.maxDeteccoes}
+                    <span className="hidden sm:inline">detecção</span> {detectamAgora}/{state.teto?.ativas ?? state.maxDeteccoes}
+                    {detectamAgora < detectar.size && (
+                      <span className="hidden sm:inline"> ({detectar.size - detectamAgora} em pausa)</span>
+                    )}
                     <span className="hidden md:inline">{ativos && ` · ${ativos}`}</span>
                   </span>
                   {vista === "todas" && chipVideo}
