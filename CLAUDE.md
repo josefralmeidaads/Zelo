@@ -481,6 +481,18 @@ einicia-producao.ps1`**: constrói, roda o
   `scripts/bateria/fluidez.mjs` (+`fluidez-tabela.mjs`), `ab-deteccao.sh`, `avalia_miudo.py`, `ack_rtsp.py`.
   Rejeitado (medido): ACK a cada segmento no RTSP; Huffman otimizado nas fotos dos avisos.
   Rollback: `backup/2026-10-15-antes-etapa-final`.
+- **Licença mensal (15/10, noite; branch `etapa_final`; relatório `docs/relatorio-2026-10-15-licenca.md`,
+  política `docs/licenciamento.md`):** licença assinada com Ed25519 (`node:crypto`), conferida **só no
+  gateway** (`licenca.ts`), em cache (`.zelo-licenca/`), consultada 30 s depois de subir, a cada 24 h e a
+  cada 60 s com renovação pendente (ETag; falha = recuo até 1 h). Estados ativa · próxima · tolerância
+  (7 d) · suspensa · sem licença (7 d de carência); sem internet vale a última válida (+3 d). Suspende
+  **só** o que a licença lista dentro de `SUSPENSIVEIS` = `video_remoto` (padrão; câmera com alerta de
+  zona < 10 min continua) e `avisos_objeto` (só com cláusula). **Nunca:** vídeo nesta máquina, detecção,
+  zonas, alarme, local sem câmera. Ferramenta do dono: `tools/licenca-admin` (chave com senha + DPAPI,
+  fora do repositório; publica em GitHub Pages). Sem chave pública em `licenca-chave.ts` ou sem
+  `ZELO_LICENCA_URL`/`_INSTALACAO` = desligada. Testar sem a produção: `scripts/bateria/licenca-ponta.mjs`,
+  `scripts/e2e/licenca-painel.mjs`, `ab-licenca.mjs`; gateway sozinho com `detector-falso.mjs`
+  (`ZELO_DETECTOR_CMD`) e `gateway-carga.mjs`. Rollback: `backup/2026-10-15-antes-licenca`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).

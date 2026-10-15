@@ -1,5 +1,20 @@
 # TODO
 
+## Licença mensal (15/10/2026, noite) — relatório em docs/relatorio-2026-10-15-licenca.md
+
+- [x] Licença assinada (Ed25519) com verificação local, estados, tolerância, cache, relógio e consulta 24 h/60 s.
+- [x] Ferramenta do dono (`tools/licenca-admin`): chave com senha + DPAPI, cliente, instalação, pagamento,
+  emitir, renovar, revogar, publicar (GitHub Pages), vencimentos, histórico.
+- [x] Painel: faixa, seção Licença em Ajustes, "verificar agora"; celular sem vídeo só se o contrato suspender
+  (exceto câmera com alerta de zona nos últimos 10 min).
+- [x] Testes: 25 unitários, ponta a ponta (16 checagens), Playwright no painel buildado, A/B ligada × desligada.
+- [ ] **Dono:** `chaves criar` + backup, repositório do GitHub Pages, `chaves gravar-no-gateway`, build, reiniciar.
+- [ ] **Dono:** cláusula no contrato (o que é suspenso, tolerância, contato); `avisos_objeto` só com cláusula.
+- [ ] **Não testado aqui:** DPAPI no Windows (a ferramenta confere ida e volta e cai para só senha se falhar);
+  `publicar --git` contra o GitHub de verdade; o painel no iPhone.
+- [ ] Fases 2–9 (desempenho por câmera, celular, detecção, push): exigem a máquina de produção; não medidas nesta
+  rodada (contêiner na nuvem, sem câmeras). Ver o relatório.
+
 ## Branch etapa_final (15/10/2026, tarde) — relatório em docs/relatorio-2026-10-15-etapa-final.md
 
 - [x] Fluidez câmera a câmera: compasso do ao vivo (pts) + inferência em thread própria; escada sem RAM.

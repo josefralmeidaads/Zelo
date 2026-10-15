@@ -1,10 +1,16 @@
-# Cobrança da mensalidade do Zelo (sem trava no programa)
+# Cobrança da mensalidade do Zelo
+
+> **Atualizado em 15/10 (noite):** o Zelo agora tem **licença mensal no programa**, transparente e com
+> tolerância — ver `docs/licenciamento.md` e `tools/licenca-admin/README.md`. Ela suspende só o vídeo
+> ao vivo fora do computador (e, se o contrato disser, os avisos de pessoa/veículo); zonas, alarme,
+> detecção e o vídeo no computador nunca. O roteiro abaixo (Pix conferido à mão, corte pelo
+> Tailscale) continua valendo como alternativa e para quem não tiver a licença ligada.
 
 Mensalidade de referência: **R$ 50 por instalação**, recebida por Pix e conferida por você. Não há
 gateway de pagamento nem cobrança automática: nada disso roda no computador do cliente.
 
-O Zelo **não tem trava de licença no código**: a cobrança é feita pelo contrato e pelo acesso de fora,
-que passa pela sua rede Tailscale.
+Sem a licença ligada, a cobrança é feita pelo contrato e pelo acesso de fora, que passa pela sua rede
+Tailscale.
 
 ## Todo mês
 
