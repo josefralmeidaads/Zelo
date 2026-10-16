@@ -13,6 +13,9 @@ Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Cla
 > Siga a regra nº 1 do CLAUDE.md (medir antes e depois, A/B intercalado). Não mude a regra da licença
 > (etapas e o que nunca é suspenso) sem me perguntar.
 
+Para as **otimizações** (depois da licença ligada): cole o prompt de `docs/prompt-otimizacao.md` no
+Claude Code do PC do Zelo. Passo a passo da licença: `docs/passo-a-passo-licenca.md`.
+
 Antes de tudo, na máquina nova: `git pull origin etapa_final`, `pnpm install`, `pnpm build`; para o
 detector, `cd apps/detector && uv sync`.
 
