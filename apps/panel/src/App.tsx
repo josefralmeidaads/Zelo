@@ -165,13 +165,14 @@ export function App() {
   // O navegador só libera som dentro de um toque, e o celular volta a suspender o áudio
   // quando o app sai da frente: todo toque religa (uma comparação quando já está ligado).
   // Sem toque nenhum, o alerta mostra "tocar som".
+  // touchend/click/keydown (16/10): são os eventos que dão ativação ao navegador; pointerdown de toque
+  // NÃO dá (especificação HTML), e o iPhone recusava o áudio criado nele.
   useEffect(() => {
     const libera = () => destravaSom();
-    window.addEventListener("pointerdown", libera, { passive: true });
-    window.addEventListener("keydown", libera);
+    const eventos = ["touchend", "click", "keydown"] as const;
+    for (const t of eventos) window.addEventListener(t, libera, { passive: true });
     return () => {
-      window.removeEventListener("pointerdown", libera);
-      window.removeEventListener("keydown", libera);
+      for (const t of eventos) window.removeEventListener(t, libera);
     };
   }, []);
 

@@ -42,6 +42,26 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
     }
   }, [alerta]);
 
+  // Alerta sem som (iPhone: app aberto pelo push, ou áudio suspenso em segundo plano): o 1º toque em
+  // QUALQUER lugar faz o que o botão "tocar som" faz — o caminho que o iPhone aceita (registro [som] de
+  // 16/10: só o botão tocava). touchend/click, não pointerdown: no toque, só eles dão ativação ao
+  // navegador. Botões de som ([data-som]: "testar", "tocar som") tocam eles mesmos.
+  useEffect(() => {
+    if (!semSom || !visivel) return;
+    const zona = visivel.zona;
+    let feito = false;
+    const toque = (e: Event) => {
+      if (feito || (e.target as Element | null)?.closest?.("[data-som]")) return;
+      feito = true;
+      destravaSom(true);
+      void toca(zona).then((ok) => setSemSom(!ok));
+    };
+    for (const t of ["touchend", "click"]) window.addEventListener(t, toque, { capture: true, passive: true });
+    return () => {
+      for (const t of ["touchend", "click"]) window.removeEventListener(t, toque, { capture: true });
+    };
+  }, [semSom, visivel]);
+
   if (!visivel) return null;
   const invasao = visivel.zona === "invasao";
   return (
@@ -71,6 +91,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
         {semSom && (
           <button
             type="button"
+            data-som
             onClick={() => {
               destravaSom(true); // contexto novo: o velho pode estar "running" e mudo (lib/som.ts)
               void toca(visivel.zona).then((ok) => setSemSom(!ok));

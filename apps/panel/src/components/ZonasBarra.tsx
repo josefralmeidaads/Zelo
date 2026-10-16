@@ -107,6 +107,7 @@ export function ZonasBarra({
             key={tipo}
             type="button"
             disabled={!conectado || testado === tipo}
+            data-som
             onClick={() => {
               void tocaTeste(tipo); // o som sai já, dentro do toque (o iPhone só deixa assim)
               send({ type: "zonaTestar", channel, zona: tipo });
