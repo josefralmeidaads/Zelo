@@ -12,6 +12,9 @@
   cada uma em A/B: mandar o pts do quadro inferido junto das caixas e deslocar a caixa pela velocidade
   da trilha (com limite e só para quem anda), subir det/s só enquanto há veículo andando (custo de GPU),
   ou esconder/esmaecer a caixa velha de objeto rápido. Precisão dos avisos e zonas não pode mudar.
+  **Dados:** o usuário autorizou gravar os canais 1 e 2 para testar (16/10): gravações de 20 min do
+  stream de detecção em `apps/detector/gravacoes/canal1-20261016-1227.mkv` e `canal2-…` (fora do git);
+  reproduzir pelo `Canal` com o relógio do vídeo e medir o deslocamento caixa × carro nos quadros pintados.
 - [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).
 - [ ] Usuário: OneDrive fechado e fora da inicialização (era a causa do Explorer a 16–22% de um núcleo);
   a Área de Trabalho deixou de ir para a nuvem. Se precisar, abrir o OneDrive à mão.
