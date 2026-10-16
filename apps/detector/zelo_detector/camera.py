@@ -353,6 +353,18 @@ def _forma(dets, largura: int, altura: int, alt_max: int) -> list:
 VEL_CASA = 0.25
 VEL_MIN = 0.05  # fração do quadro por segundo
 VEL_DT_MAX = 1.0  # s: depois de um buraco maior que isso não estima
+# Detecção mais rápida com veículo andando (ZELO_DETECT_RAPIDO): quem conta como "andando", quanto tempo
+# fica rápida depois do último e a trava pela inferência média da câmera (máquina apertada = volta).
+RAPIDO_V = 0.1  # fração do quadro por segundo
+RAPIDO_SEGURA_S = 1.0
+RAPIDO_INF_MAX_MS = 60.0
+
+
+def _veiculo_andando(lista: list[dict]) -> bool:
+    return any(
+        d["cls"] in ("CARRO", "MOTO") and (d.get("vx", 0) ** 2 + d.get("vy", 0) ** 2) ** 0.5 >= RAPIDO_V
+        for d in lista
+    )
 
 
 def _com_velocidade(agora: list[dict], antes: list[dict], dt: float) -> list[dict]:
@@ -446,6 +458,11 @@ class Canal:
         self._lock = threading.Lock()
         self._streams: dict[int, _Stream] = {}
         self._det_cad = _Cadencia(max(cfg.detect_fps, 1))
+        # ZELO_DETECT_RAPIDO: esta câmera detecta mais rápido enquanto há veículo andando
+        self._rapido_hz = cfg.detect_rapido_fps if channel in cfg.detect_rapido else 0
+        self._rapido_ate = 0.0
+        self._det_hz = float(max(cfg.detect_fps, 1))
+        self._inf_media = 0.0
         self._portao = Portao() if cfg.movimento else None
         self._farol = Farol() if cfg.farol else None
         # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
@@ -725,6 +742,8 @@ class Canal:
                     self._vel_ant, self._vel_t = lista, now
                 st.boxes.ts = now
                 st.boxes.lista = lista
+                if self._rapido_hz:
+                    self._ritmo_rapido(lista, now, st.boxes.infer_ms)
             else:
                 self._parada += 1
                 self._salto = 0
@@ -931,6 +950,19 @@ class Canal:
                 "model": self.model.name,
             }
         emit_quadro(cab, dados)
+
+    def _ritmo_rapido(self, lista: list[dict], now: float, infer_ms: float) -> None:
+        """ZELO_DETECT_RAPIDO: 10/s enquanto há veículo andando (e 1 s depois), se a inferência média
+        desta câmera não passar de RAPIDO_INF_MAX_MS; senão o ritmo de sempre."""
+        self._inf_media = infer_ms if not self._inf_media else 0.8 * self._inf_media + 0.2 * infer_ms
+        if _veiculo_andando(lista):
+            self._rapido_ate = now + RAPIDO_SEGURA_S
+        rapido = now < self._rapido_ate and self._inf_media <= RAPIDO_INF_MAX_MS
+        hz = float(self._rapido_hz if rapido else max(self.cfg.detect_fps, 1))
+        if hz != self._det_hz:
+            self._det_hz = hz
+            self._det_cad.define_hz(hz)
+            self._det_cad.proximo = min(self._det_cad.proximo, now + self._det_cad.intervalo)
 
     def define_avisar(self, grupos: set[str], intervalo: float | None = None) -> None:
         self._grupos_aviso = grupos

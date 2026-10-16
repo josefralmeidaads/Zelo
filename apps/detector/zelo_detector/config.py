@@ -318,6 +318,19 @@ class Config:
         return max(0.0, min(15.0, _float("ZELO_PONTE_S", 5.0)))
 
     @property
+    def detect_rapido(self) -> frozenset[int]:
+        """Câmeras que detectam a ZELO_DETECT_RAPIDO_FPS (padrão 10) enquanto há veículo andando
+        (16/10, escolha do usuário: canais 1 e 2). Nas gravações do canal 2: caixa que perde o
+        veículo 15% -> 9,6% com a caixa andando; custo até +79% de inferências naquela câmera com a
+        rua movimentada. Trava: inferência média > RAPIDO_INF_MAX_MS volta a detect_fps.
+        ZELO_DETECT_RAPIDO="1,2"; vazio = desligado."""
+        return _canais("ZELO_DETECT_RAPIDO")
+
+    @property
+    def detect_rapido_fps(self) -> int:
+        return max(1, min(15, _int("ZELO_DETECT_RAPIDO_FPS", 10)))
+
+    @property
     def duas_lentes(self) -> frozenset[int]:
         """Câmeras de duas lentes empilhadas (a imagem é uma em cima da outra): cada metade
         vira uma inferência (camera.Canal._infere). ZELO_DUAS_LENTES="6"."""

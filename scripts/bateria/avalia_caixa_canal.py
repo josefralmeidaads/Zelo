@@ -120,6 +120,17 @@ def main() -> int:
     )
     canal.define_zonas({k: [tuple(p) for p in v] for k, v in estado["zonas"].get(str(ch), {}).items()})
     zoom = canal._zoom  # região do zoom (só canal com ZELO_ZOOM_<n>)
+    # Conta as inferências do CANAL (custo), não as da verdade: o contador só vale dentro do on_frame.
+    inferencias = [0, False]
+    _infer, _extra = canal.model.infer, canal.model.infer_extra
+
+    def conta(f):
+        def g(*x, **k):
+            inferencias[0] += inferencias[1]
+            return f(*x, **k)
+        return g
+
+    canal.model.infer, canal.model.infer_extra = conta(_infer), conta(_extra)
     sub = cfg.subs(ch)[0]
 
     c = av.open(a.video)
@@ -140,7 +151,9 @@ def main() -> int:
         if r > a.min * 60:
             break
         relogio.agora = T0 + r
+        inferencias[1] = True
         canal.on_frame(sub, f, s.codec_context.name)
+        inferencias[1] = False
         # Só conta como inferência nova quando as caixas MUDAM (com a cena parada o Canal troca a lista
         # a cada quadro com as mesmas caixas: contar isso deixaria a caixa "mais nova" do que é).
         lista = [dict(d) for d in canal.state.boxes.lista]
@@ -156,6 +169,7 @@ def main() -> int:
             exibidos.append((r, _filtra(dets, canal.state.toggles, canal._ignorar, canal._ignorar_tip)))
     c.close()
     print(f"{nome}: canal {ch}, {len(exibidos)} quadros exibidos, {len(publicadas)} listas publicadas, "
+          f"{inferencias[0]} inferências do canal, "
           f"{(tempo_real.time() - w0) / 60:.1f} min de máquina; zoom {'sim' if zoom else 'não'}", flush=True)
 
     res = {}
@@ -215,7 +229,8 @@ def main() -> int:
             print(f"  lat {lat * 1000:.0f} ms {nomev:8s}: {r}", flush=True)
     if a.saida:
         with open(a.saida, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"video": nome, "min": a.min, "inicio": a.inicio, **res}, ensure_ascii=False) + "\n")
+            fh.write(json.dumps({"video": nome, "min": a.min, "inicio": a.inicio, "inferencias": inferencias[0],
+                                 "rapido": os.environ.get("ZELO_DETECT_RAPIDO", ""), **res}, ensure_ascii=False) + "\n")
     return 0
 
 
