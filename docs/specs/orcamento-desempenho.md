@@ -175,3 +175,11 @@ Rejeitado (15/10, 17h, replay de 6 min nos mesmos dados): folga maior no compass
 solavanco por câmera, teto 300–450 ms): travadas 16 → 12–14 em 6 min com +30 a +56 ms de espera mediana. As
 pausas que sobram são quadros atrasados 250–800 ms no caminho câmera → internet do local (Chácara: metade).
 
+
+## Rejeitado em 16/10 (PC do Zelo; detalhes em `docs/relatorio-2026-10-16-otimizacao.md`)
+
+- **JPEG do ao vivo pelo `ImageDecoder` (WebCodecs) em vez de `Blob` + `createImageBitmap`:** a página
+  gasta menos (294 → 193 ms/s), mas o Edge inteiro gasta o mesmo (119,5 × 123,6% de um núcleo) e a RAM
+  privada dele sobe de ~297 para 639–1.269 MB (8 câmeras × 15 q/s, 5 rodadas intercaladas,
+  `painel-cpu.mjs --painel`). O trabalho só muda de processo. Medir sempre a CPU de todos os processos
+  do navegador, não só as métricas da página.

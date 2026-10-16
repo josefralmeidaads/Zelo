@@ -115,3 +115,25 @@ nela a cada ciclo; o ícone de sincronização roda dentro do Explorer. Atençã
 
 O maior consumidor fora do Zelo continua o app do Claude (1,5–1,7 GB, 1,5–2 núcleos enquanto trabalha):
 fechar quando não estiver em uso.
+
+## Fase 2 — Zelo no PC
+
+### Painel: JPEG pelo ImageDecoder — **rejeitado**
+
+Perfil no Edge desta máquina (8 câmeras × 15 q/s, detector falso): montar o `Blob` de cada quadro custa
+95–107 ms/s de script (o dobro do `createImageBitmap`, 43–49). Microbenchmark (6 rodadas intercaladas):
+`ImageDecoder` 241 → 125 ms/s de CPU da página. Mas no painel inteiro, medindo **todos** os processos do
+Edge (5 rodadas intercaladas, `painel-cpu.mjs --painel`, build A = produção × build B):
+
+| | A: Blob (produção) | B: ImageDecoder |
+|---|---|---|
+| CPU da página (ms/s) | 294 [252–320] | 193 [175–231] |
+| CPU do Edge inteiro (% de 1 núcleo) | 119,5 [100,6–126,7] | 123,6 [105,1–127,7] |
+| RAM privada do Edge | 291–301 MB | 639–1.269 MB |
+
+O trabalho só muda de processo e a memória explode. Desfeito; anotado nos rejeitados do orçamento.
+Ficaram os medidores: `painel-cpu.mjs` mede a CPU e a RAM de todos os processos do navegador e aceita
+`--painel <pasta>` (o gateway serve outro build com `ZELO_PAINEL_DIR`, só para teste).
+Fontes consultadas: [Castaño, Image Loading on the Web (2026)](https://www.ludicon.com/castano/blog/2026/05/image-loading-on-the-web/),
+[Skia: ImageDecoder](https://skia.googlesource.com/skia/+/chrome/m102/modules/canvaskit/future_apis/ImageDecoder.md),
+[MDN: ImageDecoder](https://www-igm.univ-mlv.fr/~forax/MDN/developer.mozilla.org/en-US/docs/Web/API/ImageDecoder.html).

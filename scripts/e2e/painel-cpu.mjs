@@ -4,6 +4,9 @@
 // memória JS e quadros pintados por segundo (pela mudança do canvas). Para A/B de mudanças no painel:
 // rodar com o build A e o build B, intercalado.
 // Uso: node scripts/e2e/painel-cpu.mjs [--s 20] [--aquece 5] [--rodadas 3] [--celular] [--rotulo X] [--perfil]
+//        [--painel <pasta de outro build do painel>]
+// No Windows mede também a CPU de TODOS os processos do navegador de teste (navegador, GPU, página),
+// pelo Windows: uma mudança que só empurra trabalho para outro processo não passa por ganho.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +25,14 @@ const CELULAR = process.argv.includes("--celular");
 const ROTULO = arg("rotulo", "");
 const PERFIL = process.argv.includes("--perfil");
 const PORTA = Number(arg("porta", 4815));
+const PAINEL = arg("painel", "");
+// CPU (s) somada do navegador lançado pelo Playwright (--remote-debugging-pipe) e de todos os filhos.
+const PS_CPU = `$t = Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'"; $r = @($t | Where-Object { $_.CommandLine -match 'remote-debugging-pipe' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }); $f = $r; for ($i = 0; $i -lt 4; $i++) { $f += @($t | Where-Object { $f -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) }; $s = 0; $m = 0; foreach ($id in ($f | Select-Object -Unique)) { $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $s += $p.TotalProcessorTime.TotalSeconds; $m += $p.PrivateMemorySize64 } }; "{0} {1}" -f $s, $m`;
+const cpuNavegador = () => {
+  if (process.platform !== "win32") return null;
+  const [s, m] = execFileSync("powershell", ["-NoProfile", "-Command", PS_CPU], { encoding: "utf8" }).trim().replace(/,/g, ".").split(" ").map(Number);
+  return { s, mb: m / 1048576 };
+};
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const JPG = mkdtempSync(join(tmpdir(), "zelo-jpg-"));
@@ -36,6 +47,7 @@ const gw = spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
     ZELO_VIDEO_FONTE: "hibrido",
     ALARME_MAC: "",
     ZELO_LICENCA_URL: "",
+    ...(PAINEL ? { ZELO_PAINEL_DIR: PAINEL } : {}),
     ZELO_DETECTOR_CMD: JSON.stringify(["node", join(RAIZ, "scripts/bateria/detector-falso.mjs")]),
     FALSO_REAL: "1",
     FALSO_JPEG_DIR: JPG,
@@ -65,12 +77,16 @@ try {
     await pag.goto(`http://127.0.0.1:${PORTA}/?vista=todas`);
     await dorme(AQUECE * 1000);
     // 1) CPU da página sem nada nosso rodando nela
+    const c0 = cpuNavegador();
+    const tc0 = Date.now();
     const m0 = await cdp.send("Performance.getMetrics");
     if (PERFIL) await cdp.send("Profiler.enable").then(() => cdp.send("Profiler.start"));
     const t0 = Date.now();
     await dorme(S * 1000);
     const m1 = await cdp.send("Performance.getMetrics");
     const dur = (Date.now() - t0) / 1000;
+    const c1 = cpuNavegador();
+    const navegador = c0 && c1 ? { navegador_cpu_pct: +((100 * (c1.s - c0.s)) / ((Date.now() - tc0) / 1000)).toFixed(1), navegador_priv_mb: Math.round(c1.mb) } : {};
     if (PERFIL) {
       const { profile } = await cdp.send("Profiler.stop");
       const proprio = new Map();
@@ -122,6 +138,7 @@ try {
       heap_js_mb: +(metrica(m1, "JSHeapUsedSize") / 1048576).toFixed(1),
       nos_dom: metrica(m1, "Nodes"),
       quadros_vistos_por_s: +(pintados / 5).toFixed(1),
+      ...navegador,
     };
     console.log(`PAINEL ${JSON.stringify(out)}`);
     await ctx.close();

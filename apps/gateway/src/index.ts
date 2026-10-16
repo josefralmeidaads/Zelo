@@ -58,7 +58,9 @@ import { Licenca, chavePublica } from "./licenca.js";
 import { CHAVE_PUBLICA_LICENCA } from "./licenca-chave.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const panelDir = resolve(here, "../../panel/dist");
+// ZELO_PAINEL_DIR: outro build do painel, só para A/B na pilha de teste (scripts/e2e/painel-cpu.mjs)
+// sem trocar o que a produção serve.
+const panelDir = process.env.ZELO_PAINEL_DIR?.trim() ? resolve(process.env.ZELO_PAINEL_DIR) : resolve(here, "../../panel/dist");
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
