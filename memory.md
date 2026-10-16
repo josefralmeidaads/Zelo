@@ -1,0 +1,109 @@
+# Memória da sessão — licença mensal do Zelo (15–16/10/2026)
+
+Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Claude Code**. Branch
+`etapa_final`. Leia também `CLAUDE.md` (regras e histórico do projeto).
+
+## Como retomar (cole no Claude Code da outra máquina)
+
+> Estou continuando a sessão da licença mensal do Zelo. Leia `memory.md`, `CLAUDE.md`,
+> `docs/licenciamento.md`, `docs/relatorio-2026-10-15-licenca.md` e `docs/roteiro-desempenho-local.md`.
+> Branch `etapa_final` (faça `git pull origin etapa_final`). A licença está pronta e testada, mas
+> desligada. Próximo passo: [escolha: (a) ligar a licença na produção seguindo
+> `tools/licenca-admin/README.md`; (b) as otimizações do roteiro, começando pela Fase 11 na máquina real].
+> Siga a regra nº 1 do CLAUDE.md (medir antes e depois, A/B intercalado). Não mude a regra da licença
+> (etapas e o que nunca é suspenso) sem me perguntar.
+
+Antes de tudo, na máquina nova: `git pull origin etapa_final`, `pnpm install`, `pnpm build`; para o
+detector, `cd apps/detector && uv sync`.
+
+## O que esta sessão fez
+
+1. **Linha de base** do gateway sozinho (detector falso, sem câmeras): `docs/baseline-2026-10-15-licenca.md`.
+2. **Licença mensal** implementada e testada (detalhes abaixo). Relatório com antes × depois:
+   `docs/relatorio-2026-10-15-licenca.md`.
+3. **Roteiro de otimização** para rodar no PC do Zelo: `docs/roteiro-desempenho-local.md`.
+4. As fases de desempenho com câmeras reais (2–9) **não** foram feitas: a sessão rodou num contêiner na
+   nuvem, sem DVR, câmeras, GPU, Tailscale ou celular. Decisão do usuário: fazer no Claude Code do PC.
+
+Ponto de rollback: commit `0cc8bb1` (o último antes da licença). A tag `backup/2026-10-15-antes-licenca`
+no GitHub é de outra sessão (aponta para `300c48e`); este ambiente não deixou enviar tag nova.
+
+## Como a licença funciona (resumo)
+
+- **Quem roda o quê:** a licença é conferida só no **gateway** (`apps/gateway/src/licenca.ts`), nunca no
+  detector nem por quadro. O dono emite as licenças no **próprio PC** com `tools/licenca-admin`
+  (no Windows: `tools\licenca-admin\zelo-licenca.cmd`, apelido `zl` na documentação).
+- **Cripto:** Ed25519 (`node:crypto`). Chave privada só no PC do dono, em `%APPDATA%\zelo-licenca\`
+  (senha + cofre do Windows/DPAPI), nunca no Git. Chave pública em `apps/gateway/src/licenca-chave.ts`
+  (hoje **vazia** = licença desligada).
+- **Distribuição:** pasta estática no GitHub Pages, um arquivo por instalação com nome imprevisível
+  (`l/<id>.json`). O `.env` do cliente tem `ZELO_LICENCA_URL` e `ZELO_LICENCA_INSTALACAO`.
+- **Consulta:** 30 s depois de subir, a cada 24 h, e a cada 60 s quando há renovação pendente; botão
+  "Já paguei: verificar agora" no painel (Ajustes → Licença). Sem internet vale a última licença válida.
+- **Estados:** ativa → próxima do vencimento (7 dias antes, faixa discreta) → tolerância (dias 1–7 depois
+  do vencimento, tudo funciona, 1 aviso/dia no celular) → suspensa por etapas → renovada (volta tudo sem
+  reiniciar).
+- **Etapas escolhidas pelo dono** (assinadas na licença, mudam por cliente com `zl instalacao etapas`):
+  - dia 8: ao vivo no celular (`video_remoto`);
+  - dia 16: + avisos de pessoa/veículo (`avisos_objeto`) e fotos/histórico no celular (`fotos_remotas`);
+  - dia 31: + mudanças de ajustes (`ajustes`).
+- **Nunca suspenso (garantido no código):** vídeo no computador do local, detecção, zonas de
+  invasão/campainha (com push e foto), alarme, aviso de local sem câmera, painel de regularização, dados.
+  Câmera com alerta de zona volta ao celular por 10 min; foto de zona sempre abre; com ajustes bloqueados,
+  ligar zona e armar/desarmar continuam.
+- **Contrato:** avisos e fotos no celular estão na apresentação ao cliente → suspender exige cláusula.
+
+## Para ligar a licença (passo a passo completo em `tools/licenca-admin/README.md`)
+
+1. `zl chaves criar` → backup com `zl chaves exportar --para E:\backup\zelo-chave.pem` (guardar a senha à parte).
+2. Criar repositório vazio `zelo-licencas` no GitHub, clonar em `C:\zelo-licencas`, ativar Pages.
+3. `zl config --contato "WhatsApp ..." --base https://USUARIO.github.io/zelo-licencas --publicar-dir C:\zelo-licencas`
+4. `zl chaves gravar-no-gateway` → commit → `powershell -File scripts\reinicia-producao.ps1`.
+5. `zl cliente novo --nome "..."` → `zl instalacao nova --cliente c_...` → colar as 2 linhas no `.env` do cliente.
+6. `zl emitir --instalacao i_... --ate AAAA-MM-DD` → `zl publicar --git`.
+7. Todo mês: `zl vencimentos`, `zl pagamento --instalacao i_...`, `zl renovar --instalacao i_...`, `zl publicar --git`.
+
+Conferir depois de reiniciar: `/saude` tem o campo `licenca`; no painel, Ajustes → Licença.
+
+## Números medidos (gateway, na nuvem; detalhes no relatório)
+
+- CPU do gateway: desligada 2,37% × ativa 2,47% (dentro do ruído) × pendente consultando a cada 15 s 2,60%.
+- Uma consulta: 1,1–2,6 ms de CPU. Renovação reconhecida sozinha em 52–67 s; "verificar agora" em ~20 ms.
+- Bug achado e corrigido: gravação síncrona do estado causava picos de 86/233 ms → assíncrona, máx. 12 ms.
+- Painel: +448 B no carregamento inicial (+1,6%).
+- Testes: gateway 80/80 (29 da licença), painel 26/26, detector 15/15, ponta a ponta 22/22, navegador 7/7.
+
+## Como testar sem a produção
+
+```bash
+pnpm --filter @zelo/gateway build && pnpm --filter panel build
+pnpm --filter @zelo/gateway test                     # unitários (inclui test/licenca.test.ts)
+node scripts/bateria/licenca-ponta.mjs               # ponta a ponta (porta 4811, pastas temporárias)
+node scripts/e2e/licenca-painel.mjs                  # painel no Chromium/Edge (porta 4812)
+node scripts/bateria/ab-licenca.mjs --rodadas 8      # A/B ligada × desligada (porta 4810)
+node scripts/bateria/gateway-carga.mjs               # gateway sozinho com o detector falso
+```
+No Windows, o `e2e/licenca-painel.mjs` precisa de `CHROMIUM=<caminho do msedge.exe ou chrome.exe>`.
+
+## Pendências
+
+- [ ] Dono: criar a chave e o repositório do Pages, gravar a chave pública, reiniciar (ligar a licença).
+- [ ] Dono: cláusula no contrato (etapas, tolerância, contato).
+- [ ] Não testado: DPAPI no Windows, `publicar --git` contra o GitHub de verdade, painel no iPhone.
+- [ ] Fases 2–9 de otimização e a Fase 11 com as câmeras reais: `docs/roteiro-desempenho-local.md`.
+- [ ] Não explicado: +0,2 ponto de CPU no estado pendente além do custo das consultas (hipótese: o
+  cliente HTTP do Node mantendo conexão e timers). Só ocorre nos dias de renovação pendente.
+
+## Arquivos da licença
+
+| Arquivo | Para quê |
+|---|---|
+| `apps/gateway/src/licenca.ts` | formato, verificação, estados, etapas, cache, consulta |
+| `apps/gateway/src/licenca-chave.ts` | chave pública (vazia = desligada) |
+| `apps/gateway/src/index.ts` | onde a licença bloqueia vídeo de fora, fotos e ajustes |
+| `apps/gateway/src/avisos.ts` | onde bloqueia os avisos de pessoa/veículo |
+| `packages/protocol/src/index.ts` | `LicencaMsg`, `LicencaVerificarMsg`, `RecursoLicenca` |
+| `apps/panel/src/components/LicencaPainel.tsx` | faixa e seção Licença (carregados sob demanda) |
+| `tools/licenca-admin/` | ferramenta do dono + README |
+| `docs/licenciamento.md` | política completa |
+| `apps/gateway/test/licenca.test.ts`, `scripts/bateria/licenca-ponta.mjs`, `scripts/e2e/licenca-painel.mjs` | testes |
