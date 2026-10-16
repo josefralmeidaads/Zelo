@@ -343,3 +343,16 @@ test("o mesmo alerta pedido duas vezes no mesmo toque (banner + destravamento) t
   assert.equal(ctx.osciladores, SIRENE, "uma sirene só (14:03 no iPhone: saía 2 vezes)");
 });
 
+
+test("WebAudio 'running' com o relógio parado depois de tocar: toca de novo pelo elemento (14:18 no iPhone)", async () => {
+  demoraNovos = 0;
+  outroToque();
+  som.destravaSom(true);
+  await espera(30);
+  const antes = AudioFalso.tocados.length;
+  assert.equal(await som.toca("campainha"), true); // saiu pelo WebAudio... que não anda (relógio falso parado)
+  await espera(450);
+  // (a conferência do teste anterior também pode tocar aqui: o relógio falso nunca anda)
+  assert.ok(AudioFalso.tocados.length > antes, "o elemento tocou a campainha");
+  assert.match(AudioFalso.tocados.at(-1) ?? "", /^blob:/);
+});

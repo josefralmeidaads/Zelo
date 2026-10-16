@@ -86,12 +86,19 @@ function estado(): string {
   return `${c.state}${suspeito ? ", suspeito" : ""}${destravado ? "" : ", travado"}`;
 }
 /** Depois de disparar: o relógio do áudio andou? (parado = o som não saiu) */
-function confere(c: AudioContext, oque: string): void {
+function confere(c: AudioContext, oque: string, tipo?: Tipo): void {
   const ct0 = c.currentTime;
   setTimeout(() => {
     const andou = Math.round((c.currentTime - ct0) * 1000);
-    if (andou < 200 && c === ctx) suspeito = true; // não saiu som: o próximo toque recria
     conta(`${oque}: ${andou >= 200 ? "tocou" : "RELÓGIO PARADO (mudo?)"} (relógio andou ${andou} ms em 400; ${c.state}${c === ctx ? "" : ", contexto já trocado"})`);
+    if (andou >= 200 || c !== ctx) return;
+    suspeito = true; // não saiu som: o próximo toque recria
+    // 16/10 14:18 (iPhone, volta do segundo plano pelo push): "running" com o relógio parado. O som
+    // não saiu: toca já pelo elemento <audio> liberado, sem esperar toque.
+    if (tipo && tocando?.tipo === tipo) {
+      tocando = null;
+      void tocaElemento(tipo);
+    }
   }, 400);
 }
 
@@ -164,7 +171,7 @@ function dispara(c: AudioContext, tipo: Tipo, vez: number): void {
   else campainha(c);
   tocando = { tipo, fim: Date.now() + DURA_MS[tipo], vez };
   naoTocado = null;
-  confere(c, `${tipo}${vez ? ` (de novo, ${vez}ª vez)` : ""}`);
+  confere(c, `${tipo}${vez ? ` (de novo, ${vez}ª vez)` : ""}`, tipo);
 }
 
 /** O contexto de áudio mudou de estado (ligou, foi suspenso ou interrompido). Só evento: nada roda parado. */
@@ -178,6 +185,15 @@ function aoMudar(): void {
     const p = pendente;
     pendente = null;
     if (p && agora < p.ate) {
+      // Voltou de "suspenso" (o iPhone na volta do segundo plano) com o contexto suspeito: o elemento
+      // <audio> liberado é o caminho que toca de verdade; o WebAudio pode estar "running" e mudo.
+      if (suspeito && elementoLivre && !document.hidden) {
+        void tocaElemento(p.tipo).then((ok) => {
+          if (!ok) dispara(c, p.tipo, p.vez);
+          p.resolve?.(true);
+        });
+        return;
+      }
       dispara(c, p.tipo, p.vez);
       p.resolve?.(true);
     } else p?.resolve?.(false);
