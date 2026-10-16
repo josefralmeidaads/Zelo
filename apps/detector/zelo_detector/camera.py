@@ -430,7 +430,7 @@ class Canal:
         self._grade: float | None = None  # vez regular guardada enquanto uma adiantada roda
         self._so_zona = False  # a adiantada pendente veio da borda da zona (não conta no aviso)
         # Avisos (grupos marcados) e zonas desenhadas desta câmera (comandos do gateway).
-        self._avisos = AvisosCamera(channel, cfg.zona_cedo, cfg.foto_perto)
+        self._avisos = AvisosCamera(channel, cfg.zona_cedo, cfg.foto_perto, cfg.zona_toque)
         self._grupos_aviso: set[str] = set()
         self._zonas: dict[str, list[tuple[float, float]]] = {}
         # Botão de teste do painel: (zona, pontos, prazo). O próximo quadro vira a foto.

@@ -533,6 +533,7 @@ export interface ZonaEventoMsg {
   ts: number;
   jpeg?: string;
   teste?: boolean; // pedido pelo botão de teste (a foto é a área da zona, sem pessoa)
+  objeto?: "cachorro"; // quem entrou não é pessoa (desde 16/10 a zona vale para cachorro também)
 }
 
 /** Gateway → painéis abertos: toca sirene/campainha e mostra a foto na hora. */
@@ -544,6 +545,7 @@ export interface AlertaMsg {
   ts: number;
   foto: string | null; // URL da foto de perto
   teste?: boolean;
+  objeto?: "cachorro";
 }
 
 export type ServerMsg =

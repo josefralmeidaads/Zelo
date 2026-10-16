@@ -242,3 +242,18 @@ test("licença suspendendo avisos de objeto: pessoa não avisa, zona e alarme co
   await av.recebe(visita(3));
   assert.equal(enviados.at(-1), "Pessoa em Canal 1");
 });
+
+test("zona: cachorro (16/10) avisa com o texto dele e o painel recebe o objeto", async () => {
+  const { Avisos } = await import("../src/avisos.ts");
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const enviados: { titulo: string; corpo: string }[] = [];
+  const push = { aparelhos: 1, envia: async (p: { titulo: string; corpo: string }) => void enviados.push(p) };
+  const av = new Avisos(push as never, mkdtempSync(join(tmpdir(), "zelo-ev-")), (ch) => `Canal ${ch}`, async () => false, () => false, () => {});
+  const a = await av.zona({ type: "zona", channel: 5, zona: "invasao", visita: "5-i-1791660000000", ts: 1791660000000, objeto: "cachorro" });
+  assert.match(enviados[0].corpo, /^Cachorro na área de invasão/);
+  assert.equal(a?.objeto, "cachorro");
+  await av.zona({ type: "zona", channel: 5, zona: "campainha", visita: "5-c-1791660001000", ts: 1791660001000 });
+  assert.match(enviados[1].corpo, /^Pessoa na entrada/);
+});

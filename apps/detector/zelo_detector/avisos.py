@@ -17,8 +17,9 @@ Avisos (por grupo marcado no painel):
 - Teto só contra tempestade de falsos: MAX_AVISOS por câmera e grupo em JANELA_S (1 a cada
   10 s em média) — pedido do usuário: "passa muita coisa sem ser notificado".
 
-Zonas (invasão e campainha, desenhadas por câmera): pessoa cujos **pés** (base da caixa)
-entram no polígono dispara o alerta na entrada — na 1ª inferência com os pés dentro para quem
+Zonas (invasão e campainha, desenhadas por câmera): pessoa **ou cachorro** cuja caixa **encosta**
+no polígono (qualquer parte do corpo, pedido do dono em 16/10; `ZELO_ZONA_TOQUE=0` volta à regra
+antiga, só os **pés** = base da caixa) dispara o alerta na entrada — na 1ª inferência com os pés dentro para quem
 já vinha sendo seguido, na 2ª (NA_ZONA) para quem aparece já dentro ou toca rente à borda;
 parada dentro não repete, saiu e voltou alerta de novo depois de REARMA_S; e a zona descansa
 REARMA_S (quem some atrás de algo e volta vira trilha nova: sem o descanso, a campainha repetiria em
@@ -70,7 +71,8 @@ REARMA_S = 60.0
 # - MARGEM_ZONA: com os pés a menos disso da borda (fração do quadro), a câmera detecta no
 #   ritmo rápido por um instante: a inferência que vê o pé cruzar a linha chega em ~66 ms,
 #   não em até 200. 0 = desligado.
-# - NA_HORA_FOLGA: o alerta na 1ª inferência exige os pés dentro com essa folga da borda.
+# - NA_HORA_FOLGA: o alerta na 1ª inferência exige os pés dentro (com o toque: a caixa encolhida
+#   disso de cada lado ainda encostando) com essa folga da borda.
 #   Rente à borda (o tremor da caixa de quem está parado é ~1% do quadro) vale a regra das
 #   NA_ZONA inferências, e a 2ª vem em 66 ms: quem só passa junto da linha não dispara.
 ZONA_NA_HORA = True
@@ -198,6 +200,51 @@ def dentro(p: tuple[float, float], poligono: list[tuple[float, float]]) -> bool:
         if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1:
             ok = not ok
     return ok
+
+
+def _cruza(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float], d: tuple[float, float]) -> bool:
+    """Os segmentos ab e cd se cruzam (ou se tocam)?"""
+
+    def lado(p, q, r) -> float:
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    d1, d2, d3, d4 = lado(c, d, a), lado(c, d, b), lado(a, b, c), lado(a, b, d)
+    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)):
+        return True
+
+    def sobre(p, q, r) -> bool:  # r colinear com pq e dentro do segmento
+        return min(p[0], q[0]) <= r[0] <= max(p[0], q[0]) and min(p[1], q[1]) <= r[1] <= max(p[1], q[1])
+
+    return (
+        (d1 == 0 and sobre(c, d, a))
+        or (d2 == 0 and sobre(c, d, b))
+        or (d3 == 0 and sobre(a, b, c))
+        or (d4 == 0 and sobre(a, b, d))
+    )
+
+
+def toca(caixa: dict, poligono: list[tuple[float, float]], folga: float = 0.0) -> bool:
+    """A caixa (encolhida `folga` de cada lado; negativa = alargada) encosta no polígono?
+    Retângulo × polígono: canto da caixa dentro do polígono, vértice do polígono dentro da caixa
+    ou lados que se cruzam. A caixa é presa à imagem (o polígono encosta na borda dela: ver
+    _encosta) e a de baixo nunca passa de _PES_MAX, como os pés."""
+    x0 = max(0.0, caixa["x"] + folga)
+    y0 = max(0.0, caixa["y"] + folga)
+    x1 = min(1.0, caixa["x"] + caixa["w"] - folga)
+    y1 = min(_PES_MAX, caixa["y"] + caixa["h"] - folga)
+    if x1 < x0 or y1 < y0:
+        return False
+    cantos = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    if any(dentro(c, poligono) for c in cantos):
+        return True
+    if any(x0 <= px <= x1 and y0 <= py <= y1 for px, py in poligono):
+        return True
+    for i in range(len(poligono)):
+        a, b = poligono[i], poligono[i - 1]
+        for j in range(4):
+            if _cruza(a, b, cantos[j], cantos[j - 1]):
+                return True
+    return False
 
 
 class _Trilha:
@@ -411,8 +458,12 @@ def foto_teste(img: np.ndarray, zona: str, pontos: list[tuple[float, float]]) ->
 class AvisosCamera:
     """Tudo de avisos de uma câmera: grupos marcados e zonas desenhadas."""
 
-    def __init__(self, canal: int, zona_cedo: bool = True, foto_perto: int | None = None) -> None:
+    def __init__(
+        self, canal: int, zona_cedo: bool = True, foto_perto: int | None = None, toque: bool = True
+    ) -> None:
         self._canal = canal
+        # Zona por toque (qualquer parte da caixa encostando) ou só pelos pés: ZELO_ZONA_TOQUE.
+        self._toque = toque
         # Chaves do .env (ZELO_ZONA_CEDO, ZELO_FOTO_PERTO); os valores são os deste módulo.
         self._na_hora = ZONA_NA_HORA and zona_cedo
         self._margem = MARGEM_ZONA if zona_cedo else 0.0
@@ -449,7 +500,7 @@ class AvisosCamera:
             self.intervalo = max(0.0, float(intervalo))
         self.grupos = set(grupos)
         self.zonas = {k: [_encosta(p) for p in v] for k, v in zonas.items() if len(v) >= 3}
-        precisa = self.grupos | ({"pessoas"} if self.zonas else set())
+        precisa = self.grupos | (set(_COMO_PESSOA) if self.zonas else set())
         for g in precisa - set(self._rastreio):
             self._rastreio[g] = Rastreio(g, agora)
         for g in set(self._rastreio) - precisa:
@@ -463,7 +514,7 @@ class AvisosCamera:
         conta nada dela para o aviso comum, que continua saindo como se ela não existisse."""
         eventos: list[dict] = []
         for g, r in self._rastreio.items():
-            if adiantada and g != "pessoas":
+            if adiantada and g not in _COMO_PESSOA:
                 continue
             vistas = r.atualiza([d for d in lista if d["cls"] in GRUPOS[g]], agora, not adiantada)
             if r.criou:
@@ -471,8 +522,8 @@ class AvisosCamera:
                 if agora - self._aqueceu >= AQUECE_PUSH_S:
                     self._aqueceu = agora
                     eventos.append({"type": "aquece", "channel": self._canal})
-            if g == "pessoas" and self.zonas:
-                eventos.extend(self._zonas(vistas, agora, img))
+            if g in _COMO_PESSOA and self.zonas:
+                eventos.extend(self._zonas(vistas, agora, img, g))
             if g in self.grupos and not adiantada:
                 ev = self._novos(g, r, vistas, agora, img)
                 if ev:
@@ -488,13 +539,11 @@ class AvisosCamera:
         os pés junto da borda de uma zona."""
         if self.pendente(agora):
             return True
-        r = self._rastreio.get("pessoas")
-        if r is None or self._margem <= 0 or not self.zonas:
+        if self._margem <= 0 or not self.zonas:
             return False
-        for t in r.trilhas:
+        for t in self._trilhas_zona():
             if t.ultimo != agora:
                 continue
-            pes = _pes(t.caixa)
             for zona, poligono in self.zonas.items():
                 if (
                     zona not in t.zona_alerta
@@ -503,10 +552,29 @@ class AvisosCamera:
                     # movimentada ela descansa quase o tempo todo; com esta condição as
                     # inferências a mais caíram de +6,5% para +2,7%, medido em 12/10)
                     and agora - self._zona_ultima.get(zona, -1e9) >= REARMA_S
-                    and _perto_da_borda(pes, poligono, self._margem)
+                    and self._junto(t.caixa, poligono, self._margem)
                 ):
                     return True
         return False
+
+    def _trilhas_zona(self) -> list[_Trilha]:
+        """Trilhas que as zonas olham: pessoas e cachorros."""
+        return [t for g in _COMO_PESSOA if (r := self._rastreio.get(g)) for t in r.trilhas]
+
+    def _na_zona(self, caixa: dict, poligono: list[tuple[float, float]]) -> bool:
+        return toca(caixa, poligono) if self._toque else dentro(_pes(caixa), poligono)
+
+    def _rente(self, caixa: dict, poligono: list[tuple[float, float]], folga: float) -> bool:
+        """Na zona só de raspão (a menos de `folga` da borda): vale a confirmação."""
+        if self._toque:
+            return not toca(caixa, poligono, folga)
+        return _perto_da_borda(_pes(caixa), poligono, folga)
+
+    def _junto(self, caixa: dict, poligono: list[tuple[float, float]], m: float) -> bool:
+        """Ainda fora, mas a menos de `m` da zona (a câmera detecta no ritmo rápido)."""
+        if self._toque:
+            return not toca(caixa, poligono) and toca(caixa, poligono, -m)
+        return _perto_da_borda(_pes(caixa), poligono, m)
 
     def confirmar(self, agora: float) -> bool:
         """Alguém foi visto agora pela 1ª vez com os pés dentro de uma zona (tenha o alerta
@@ -514,28 +582,26 @@ class AvisosCamera:
         confirmação de sempre. Ficou mesmo quando o alerta já saiu na hora para o aviso comum e os veículos
         verem as mesmas inferências de antes (com ela, os avisos das gravações ficaram iguais:
         140 de pessoa e 255 de veículo dos dois lados, medido em 12/10)."""
-        r = self._rastreio.get("pessoas")
-        if r is None or not self.zonas:
+        if not self.zonas:
             return False
         return any(
             t.ultimo == agora
             and any(
                 n == 1 and t.zona_alerta.get(z, agora) == agora for z, n in t.na_zona.items()
             )
-            for t in r.trilhas
+            for t in self._trilhas_zona()
         )
 
     def pendente(self, agora: float) -> bool:
         """Alguém acabou de pôr os pés numa zona e só falta a próxima inferência para o alerta
         sair? Quem chama pode adiantar essa inferência. Só zona: o aviso comum de pessoa ou
         veículo espera a trilha andar, e adiantar a 2ª inferência o atrasava (medido)."""
-        r = self._rastreio.get("pessoas")
-        if r is None or not self.zonas:
+        if not self.zonas:
             return False
         return any(
             t.ultimo == agora
             and any(n == NA_ZONA - 1 and z not in t.zona_alerta for z, n in t.na_zona.items())
-            for t in r.trilhas
+            for t in self._trilhas_zona()
         )
 
     def _guarda_melhor(self, agora: float, img: np.ndarray) -> list[dict]:
@@ -629,12 +695,13 @@ class AvisosCamera:
             return _jpeg_perto(_recorte(img, caixas, 0.25, 0.0))
         return _jpeg(_recorte(img, caixas, 0.35, 1 / 3))
 
-    def _zonas(self, vistas: list[_Trilha], agora: float, img: np.ndarray | None) -> list[dict]:
+    def _zonas(
+        self, vistas: list[_Trilha], agora: float, img: np.ndarray | None, g: str = "pessoas"
+    ) -> list[dict]:
         eventos = []
         for t in vistas:
-            pes = _pes(t.caixa)
             for zona, poligono in self.zonas.items():
-                if not dentro(pes, poligono):
+                if not self._na_zona(t.caixa, poligono):
                     t.na_zona[zona] = 0
                     if zona in t.zona_alerta:
                         t.saiu_zona.add(zona)
@@ -646,7 +713,7 @@ class AvisosCamera:
                     1
                     if self._na_hora
                     and t.todas > t.na_zona[zona]
-                    and not _perto_da_borda(pes, poligono, NA_HORA_FOLGA)
+                    and not self._rente(t.caixa, poligono, NA_HORA_FOLGA)
                     else NA_ZONA
                 )
                 if t.na_zona[zona] < precisa or img is None:
@@ -666,7 +733,8 @@ class AvisosCamera:
                 visita = f"{self._canal}-{_LETRA[zona]}-{int(agora * 1000)}"
                 # De perto: só a pessoa, margem pequena (o contexto é a própria zona).
                 foto = _jpeg_perto(_recorte(img, [t.caixa], 0.15, 0.0))
-                eventos.append(self._evento("zona", visita, agora, zona=zona, jpeg=foto))
+                quem = {"objeto": "cachorro"} if g == "animais" else {}
+                eventos.append(self._evento("zona", visita, agora, zona=zona, jpeg=foto, **quem))
         return eventos
 
     def _saidas(self, agora: float) -> list[dict]:

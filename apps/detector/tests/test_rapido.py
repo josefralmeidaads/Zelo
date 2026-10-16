@@ -50,7 +50,7 @@ class _Modelo:
         return [] if x is None else [Detection("PESSOA", 0.8, x, 0.3, 0.1, 0.4)]
 
 
-def _roda(onde, tempos, parado_depois: float | None = None):
+def _roda(onde, tempos, parado_depois: float | None = None, toque: bool = False):
     """Passa quadros nos instantes `tempos`. Quadros de ruído (sempre há movimento), salvo
     depois de `parado_depois`, quando o quadro se repete (o portão de movimento vetaria)."""
     relogio = _Relogio()
@@ -60,6 +60,7 @@ def _roda(onde, tempos, parado_depois: float | None = None):
     cfg = dataclasses.replace(
         load_config(), rapido=True, movimento=True, histerese=True, farol=False, detect_fps=5,
         zoom={}, ignorar={}, zona_cedo=True, foto_perto=0,
+        zona_toque=toque,  # padrão destes testes: a regra dos pés (os tempos são os dela)
     )  # fmt: skip
     modelo = _Modelo(relogio, onde)
     canal = Canal(cfg, 1, modelo, ChannelState(detectar=True))
@@ -131,6 +132,17 @@ def test_confirmacao_nao_e_vetada_pelo_portao_quando_a_vez_regular_ja_vem_em_seg
     tempos = _quadros(1.0) + [round(5.0 + k / 30, 3) for k in range(30)]
     vezes, zonas = _roda(onde, tempos, parado_depois=5.0)
     assert zonas and zonas[0] <= 5.0 + 0.07, (zonas, [v for v in vezes if v >= 5.0])
+
+
+
+def test_toque_alerta_antes_dos_pes():
+    # mesma pessoa andando para a zona: com o toque (16/10) o alerta sai quando a borda do corpo
+    # passa a folga da linha, antes de os pés entrarem (os pés ficam no meio da caixa: +0,05)
+    onde = lambda t: 0.6 - 0.3 * t  # noqa: E731
+    _, pes = _roda(onde, _quadros(2.0))
+    _, toque = _roda(onde, _quadros(2.0), toque=True)
+    assert len(pes) == len(toque) == 1
+    assert toque[0] <= pes[0] - 0.1, (toque, pes)
 
 
 if __name__ == "__main__":

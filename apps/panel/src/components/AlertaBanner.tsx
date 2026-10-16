@@ -54,7 +54,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
       {visivel.foto && (
         <img
           src={visivel.foto}
-          alt={visivel.teste ? "Foto do teste" : "Pessoa na zona"}
+          alt={visivel.teste ? "Foto do teste" : visivel.objeto === "cachorro" ? "Cachorro na zona" : "Pessoa na zona"}
           className="h-28 w-auto max-w-[45%] rounded object-cover"
         />
       )}
@@ -65,6 +65,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
           {visivel.teste && <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 text-xs">teste</span>}
         </strong>
         <span>
+          {visivel.objeto === "cachorro" && "Cachorro · "}
           {nome(visivel.channel)} · {hora(visivel.ts)}
         </span>
         {semSom && (

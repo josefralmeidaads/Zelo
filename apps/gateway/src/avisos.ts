@@ -189,7 +189,8 @@ export class Avisos {
     const titulo = invasao
       ? `🚨 ${m.teste ? "TESTE DE INVASÃO" : "INVASÃO"} — ${this.nome(m.channel)}`
       : `🔔 ${m.teste ? "Teste da campainha" : "Campainha"} — ${this.nome(m.channel)}`;
-    const oQue = m.teste ? "Teste do alerta" : invasao ? "Pessoa na área de invasão" : "Pessoa na entrada";
+    const quem = m.objeto === "cachorro" ? "Cachorro" : "Pessoa";
+    const oQue = m.teste ? "Teste do alerta" : invasao ? `${quem} na área de invasão` : `${quem} na entrada`;
     const corpo = `${oQue} · ${hora(m.ts)}`;
     this.log(`[zona] ${titulo} (${corpo})`);
     if (this.push.aparelhos && (m.teste || this.zonaAvisa(m.channel))) {
@@ -212,6 +213,7 @@ export class Avisos {
       ts: m.ts,
       foto,
       ...(m.teste ? { teste: true } : {}),
+      ...(m.objeto === "cachorro" ? { objeto: "cachorro" as const } : {}),
     };
   }
 

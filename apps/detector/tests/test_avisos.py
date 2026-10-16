@@ -5,7 +5,7 @@ Rodar (dentro de apps/detector): PYTHONPATH=. .venv/Scripts/python tests/test_av
 
 import numpy as np
 
-from zelo_detector.avisos import MAX_AVISOS, AvisosCamera, dentro
+from zelo_detector.avisos import MAX_AVISOS, AvisosCamera, dentro, toca
 
 IMG = np.full((720, 1280, 3), 128, np.uint8)
 IMG[200:600, 500:700] = 30
@@ -18,11 +18,12 @@ ZONA = [(0.0, 0.6), (0.35, 0.6), (0.35, 1.0), (0.0, 1.0)]
 P_ZONA = P | {"x": 0.1}
 
 
-def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0, ligado_ha=2.0, intervalo=None, dicas=False):
+def roda(seq, grupos=("pessoas",), zonas=None, t0=1000.0, ligado_ha=2.0, intervalo=None, dicas=False, toque=True):
     """seq: [(caixas ou função do quadro, segundos)]. Devolve os eventos.
     ligado_ha: há quanto tempo a câmera está ligada (0 = a cena começa na partida).
-    dicas: inclui os eventos "aquece" (dica para o gateway abrir a conexão do push)."""
-    a, t, evs = AvisosCamera(1), t0, []
+    dicas: inclui os eventos "aquece" (dica para o gateway abrir a conexão do push).
+    toque: zona por qualquer parte da caixa (padrão desde 16/10) ou só pelos pés."""
+    a, t, evs = AvisosCamera(1, toque=toque), t0, []
     a.define(set(grupos), zonas or {}, t0 - ligado_ha, intervalo)
     for caixas, dur in seq:
         for k in range(round(dur / 0.2)):
@@ -71,9 +72,11 @@ def test_cachorro_parado_so_avisa_se_o_modelo_estiver_seguro():
 
 def test_cachorro_nao_avisa_sem_o_grupo_e_nao_vira_pessoa_nem_veiculo():
     assert fases(roda([(andando(CAO), 10)], grupos=("pessoas", "veiculos"))) == []
-    # cachorro na zona de invasão não é invasão (a zona é de pessoas)
+    # cachorro na zona de invasão: desde 16/10 é invasão (pedido do dono), com o objeto no evento
     cao_zona = CAO | {"x": 0.1, "y": 0.7}
-    assert fases(roda([([cao_zona], 10)], grupos=("animais",), zonas={"invasao": ZONA})) == ["entrou"]
+    evs = roda([([cao_zona], 10)], grupos=("animais",), zonas={"invasao": ZONA})
+    assert sorted(fases(evs)) == ["entrou", "invasao"]
+    assert [e.get("objeto") for e in evs if e["type"] == "zona"] == ["cachorro"]
 
 
 def test_pessoa_parada_nao_repete():
@@ -359,8 +362,9 @@ def test_pendente_so_quando_falta_uma_inferencia_para_o_alerta_de_zona():
 
 
 def test_zona_quem_vinha_andando_alerta_no_primeiro_quadro_com_os_pes_dentro():
+    # regra dos pés (ZELO_ZONA_TOQUE=0)
     # anda da direita para a esquerda; a zona começa em x = 0,35 (pés = x + 0,05)
-    a = AvisosCamera(1)
+    a = AvisosCamera(1, toque=False)
     a.define(set(), {"invasao": ZONA}, 998.0)
     t, alertou_em, x_alerta = 1000.0, None, None
     for k in range(20):
@@ -376,7 +380,8 @@ def test_zona_quem_vinha_andando_alerta_no_primeiro_quadro_com_os_pes_dentro():
 
 
 def test_zona_perto_da_borda_pede_ritmo_rapido_e_pes_longe_nao():
-    a = AvisosCamera(1)
+    # regra dos pés (ZELO_ZONA_TOQUE=0)
+    a = AvisosCamera(1, toque=False)
     a.define(set(), {"invasao": ZONA}, 998.0)
     a.atualiza([P], 1000.2, IMG)  # pés em (0,45; 0,70): a 0,10 da borda
     assert not a.apressa(1000.2)
@@ -388,8 +393,9 @@ def test_zona_perto_da_borda_pede_ritmo_rapido_e_pes_longe_nao():
 
 
 def test_zona_rente_a_borda_espera_a_segunda_inferencia():
+    # regra dos pés (ZELO_ZONA_TOQUE=0)
     # a zona vai até x = 0,35; pés = x + 0,05
-    a = AvisosCamera(1)
+    a = AvisosCamera(1, toque=False)
     a.define(set(), {"invasao": ZONA}, 998.0)
     a.atualiza([P], 1000.2, IMG)
     evs = a.atualiza([P | {"x": 0.295}], 1000.4, IMG)  # pés em 0,345: dentro, a 0,005 da linha
@@ -397,7 +403,7 @@ def test_zona_rente_a_borda_espera_a_segunda_inferencia():
     assert a.pendente(1000.4) and a.confirmar(1000.4)  # a 2ª inferência vem em 66 ms
     evs = a.atualiza([P | {"x": 0.31}], 1000.466, IMG)  # o tremor devolveu os pés para fora
     assert not [e for e in evs if e["type"] == "zona"]
-    b = AvisosCamera(1)
+    b = AvisosCamera(1, toque=False)
     b.define(set(), {"invasao": ZONA}, 998.0)
     b.atualiza([P], 1000.2, IMG)
     b.atualiza([P | {"x": 0.295}], 1000.4, IMG)
@@ -406,7 +412,8 @@ def test_zona_rente_a_borda_espera_a_segunda_inferencia():
 
 
 def test_primeira_vista_dentro_da_zona_pede_a_inferencia_de_confirmacao_mesmo_ja_alertada():
-    a = AvisosCamera(1)
+    # regra dos pés (ZELO_ZONA_TOQUE=0)
+    a = AvisosCamera(1, toque=False)
     a.define(set(), {"invasao": ZONA}, 998.0)
     a.atualiza([P], 1000.2, IMG)
     evs = a.atualiza([P | {"x": 0.2}], 1000.4, IMG)  # entrou fundo: alerta na hora
@@ -417,18 +424,19 @@ def test_primeira_vista_dentro_da_zona_pede_a_inferencia_de_confirmacao_mesmo_ja
 
 
 def test_zona_ate_a_borda_de_baixo_pega_quem_tem_os_pes_cortados_pela_imagem():
+    # regra dos pés (ZELO_ZONA_TOQUE=0)
     # zona desenhada "até embaixo" (o clique para em 0,985) e pessoa perto da câmera, com a
     # caixa cortada pela borda de baixo (pés em y = 1,0)
     zona = [(0.0, 0.6), (0.5, 0.6), (0.5, 0.985), (0.0, 0.985)]
     perto = {"cls": "PESSOA", "x": 0.2, "y": 0.4, "w": 0.2, "h": 0.6, "conf": 0.8}
-    a = AvisosCamera(1)
+    a = AvisosCamera(1, toque=False)
     a.define(set(), {"invasao": zona}, 998.0)
     a.atualiza([perto], 1000.2, IMG)
     evs = a.atualiza([perto], 1000.266, IMG)
     assert [e["type"] for e in evs if e["type"] == "zona"] == ["zona"]
     # o lado da zona que é a própria borda da imagem não pede ritmo rápido: fora da zona,
     # andando rente à borda de baixo, só o lado de verdade (x = 0,5) conta
-    b = AvisosCamera(1)
+    b = AvisosCamera(1, toque=False)
     b.define(set(), {"invasao": zona}, 998.0)
     b.atualiza([perto | {"x": 0.7}], 1000.2, IMG)  # pés em (0,80; 1,0): longe do lado x = 0,5
     assert not b.apressa(1000.2)
@@ -437,7 +445,8 @@ def test_zona_ate_a_borda_de_baixo_pega_quem_tem_os_pes_cortados_pela_imagem():
 
 
 def test_zona_descansando_nao_pede_ritmo_rapido():
-    a = AvisosCamera(1)
+    # regra dos pés (ZELO_ZONA_TOQUE=0)
+    a = AvisosCamera(1, toque=False)
     a.define(set(), {"invasao": ZONA}, 998.0)
     a.atualiza([P], 1000.2, IMG)
     assert [e["type"] for e in a.atualiza([P | {"x": 0.2}], 1000.4, IMG)] == ["zona"]
@@ -458,7 +467,7 @@ def test_zona_descansando_nao_pede_ritmo_rapido():
 
 
 def test_chaves_desligam_a_zona_cedo_e_a_foto_de_perto():
-    a = AvisosCamera(1, zona_cedo=False, foto_perto=0)
+    a = AvisosCamera(1, zona_cedo=False, foto_perto=0, toque=False)
     a.define({"pessoas"}, {"invasao": ZONA}, 998.0)
     a.atualiza([P], 1000.2, IMG)
     a.atualiza([P | {"x": 0.34}], 1000.4, IMG)  # junto da borda: sem pressa
@@ -495,6 +504,74 @@ def test_aviso_comum_nao_pede_pressa_e_inferencia_adiantada_nao_mexe_nos_veiculo
 def test_zona_e_aviso_juntos():
     evs = roda([([P_ZONA], 10)], grupos=("pessoas",), zonas={"invasao": ZONA})
     assert sorted(fases(evs)) == ["entrou", "invasao"]
+
+
+
+# ── zona por toque (16/10: qualquer parte do corpo encostando, pessoa ou cachorro) ──
+# Pessoa ao lado da zona (x 0,30–0,60, y 0,25–0,65): os pés (0,45; 0,65) ficam fora, mas o canto
+# de baixo à esquerda do corpo entra 0,05 na zona.
+P_ENCOSTA = {"cls": "PESSOA", "x": 0.30, "y": 0.25, "w": 0.30, "h": 0.40, "conf": 0.8}  # pés (0,45; 0,65): fora
+
+
+def test_toca_geometria():
+    assert toca(P_ZONA, ZONA) and not toca(P, ZONA)
+    assert toca(P_ENCOSTA, ZONA) and not dentro((0.45, 0.65), ZONA)
+    # caixa que engole a zona inteira (pessoa colada na câmera) também toca
+    assert toca({"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}, ZONA)
+    # zona inteira dentro da caixa, sem cantos da caixa dentro da zona
+    assert toca({"x": 0.0, "y": 0.5, "w": 0.5, "h": 0.5}, [(0.1, 0.7), (0.2, 0.7), (0.2, 0.8)])
+    # folga: de raspão (0,01 por dentro) não toca encolhida; alargada alcança quem está a 0,03
+    raspao = P | {"x": 0.34}
+    assert toca(raspao, ZONA) and not toca(raspao, ZONA, 0.015)
+    perto = P | {"x": 0.38}
+    assert not toca(perto, ZONA) and toca(perto, ZONA, -0.06)
+
+
+def test_zona_toque_alerta_com_o_corpo_e_pes_nao():
+    seq = [([P], 2), ([P_ENCOSTA], 5)]
+    assert fases(roda(seq, grupos=(), zonas={"invasao": ZONA})) == ["invasao"]
+    assert roda(seq, grupos=(), zonas={"invasao": ZONA}, toque=False) == []
+
+
+def test_zona_toque_de_raspao_confirma_na_segunda():
+    # quem vinha andando e encosta de raspão (0,01) espera a 2ª inferência (200 ms aqui; 66 no ritmo
+    # rápido); encostando de verdade, alerta na 1ª
+    raspao = P | {"x": 0.34}
+    e1 = roda([([P], 2), ([raspao], 2)], grupos=(), zonas={"invasao": ZONA})
+    e2 = roda([([P], 2), ([P_ENCOSTA], 2)], grupos=(), zonas={"invasao": ZONA})
+    assert round(e1[0]["ts"] - e2[0]["ts"]) == 200
+
+
+def test_zona_toque_cachorro_e_pessoa_cada_um_alerta_uma_vez():
+    cao = CAO | {"x": 0.1, "y": 0.7}
+    evs = roda([([P_ZONA, cao], 3)], grupos=(), zonas={"invasao": ZONA, "campainha": ZONA})
+    # a zona descansa REARMA_S depois do 1º alerta: pessoa e cachorro juntos = 1 alerta por zona
+    assert sorted(fases(evs)) == ["campainha", "invasao"]
+
+
+
+def test_zona_toque_quem_vinha_andando_alerta_quando_o_corpo_encosta():
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    t, x_alerta = 1000.0, None
+    for k in range(20):
+        t += 0.2
+        x = 0.49 - 0.03 * k
+        if any(e["type"] == "zona" for e in a.atualiza([P | {"x": x}], t, IMG)):
+            x_alerta = x
+            break
+    # x 0,34 encosta só de raspão (0,01 < folga 0,015): confirma na inferência seguinte, x 0,31.
+    # Os pés (x + 0,05) só entrariam com x <= 0,30: o toque alerta antes deles.
+    assert x_alerta is not None and abs(x_alerta - 0.31) < 1e-9
+
+
+def test_zona_toque_junto_da_borda_pede_ritmo_rapido():
+    a = AvisosCamera(1)
+    a.define(set(), {"invasao": ZONA}, 998.0)
+    a.atualiza([P], 1000.2, IMG)  # corpo começa em x 0,40: a 0,05 da zona
+    assert a.apressa(1000.2)
+    a.atualiza([P | {"x": 0.6}], 1000.4, IMG)  # a 0,25: longe
+    assert not a.apressa(1000.4)
 
 
 if __name__ == "__main__":
