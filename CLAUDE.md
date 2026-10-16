@@ -494,6 +494,23 @@ einicia-producao.ps1`**: constrói, roda o
   `ZELO_LICENCA_URL`/`_INSTALACAO` = desligada. Testar sem a produção: `scripts/bateria/licenca-ponta.mjs`,
   `scripts/e2e/licenca-painel.mjs`, `ab-licenca.mjs`; gateway sozinho com `detector-falso.mjs`
   (`ZELO_DETECTOR_CMD`) e `gateway-carga.mjs`. Rollback: commit `0cc8bb1`.
+- **Rodada de 16/10 no PC do Zelo (branch `etapa_final`; relatório `docs/relatorio-2026-10-16-otimizacao.md`):**
+  licença na máquina real: A/B dentro do ruído (+2–3 MB no gateway); `pilha9.mjs` não herda mais a licença
+  de produção (`PILHA_LICENCA_*`). **Zona por toque** validada nas gravações (+3 alertas reais, 0 falsos).
+  **Windows (aprovado):** OneDrive era a causa do Explorer a 16–22% de um núcleo (fechado, fora da
+  inicialização; Bixby, Copilot, Edge/Firefox fora do boot; estado anterior em `medicoes/2026-10-16_windows-antes`).
+  **Som do alerta no iPhone/Android** (registro `[som]` no `servico.log`): WebAudio "running e mudo"
+  (WebKit 283419) → reserva por elemento `<audio>` liberado no 1º toque; toque no push não recarrega o
+  painel (`sw.js` manda "abrir"); destrava no `touchend`/`click`; sons em fila; sem botão "tocar som". Em
+  segundo plano toca sozinho; com o app FECHADO só no 1º toque (regra do Safari; só app nativo resolveria).
+  **Caixa que anda** (`ZELO_CAIXA_ANDA`, padrão 1): o detector manda vx/vy e `bts`; o painel anda a caixa
+  até 0,4 s; **`ZELO_DETECT_RAPIDO=1,2`** (no `.env`): 10 det/s com veículo andando, trava pela inferência
+  média > 60 ms. Caixa que perde o veículo: ~38% → 7–8% (`scripts/bateria/avalia_caixa_canal.py`).
+  **Testes pesados só à noite:** de dia derrubam a produção (limite de energia do notebook; 12:35 de 16/10,
+  inferência 24–77 → 104–423 ms). **Testar com o usuário um push por vez.** Rejeitado: `ImageDecoder` no
+  painel (Edge inteiro igual, RAM +340–970 MB; medir sempre todos os processos do navegador —
+  `painel-cpu.mjs --painel`, `ZELO_PAINEL_DIR`). Linha de base da produção: `scripts/bateria/base-producao.mjs`.
+  Bateria noturna: `scripts/bateria/noite.sh`. Rollback: tag `backup/2026-10-16-antes-otimizacao`.
 - Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
   `backup/2026-10-08-*`, `backup/2026-10-10-*`.
 - Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
