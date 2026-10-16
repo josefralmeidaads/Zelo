@@ -94,6 +94,10 @@ for (let i = 1; i <= 4; i++) {
     servidas.push(`${p}=${G}/${a}.dav`, `${s}=${G}/${sub}.mkv`);
     env[`ZELO_RTSP_${i}`] = `${url(p)}|${url(s)}`;
     env[`ZELO_ARQUIVO_${i}`] = "";
+  } else if (process.env.DVR_PRINCIPAL) {
+    // DVR_PRINCIPAL=<pasta> (16/10): stream de detecção dos canais 1–4 lido de <pasta>/<gravação>.mkv
+    // (ex.: as mesmas gravações recodificadas a 30 e a 15 q/s, para medir o DVR a 15 sem tocar nele).
+    env[`ZELO_ARQUIVO_${i}`] = `${process.env.DVR_PRINCIPAL}/${a}.mkv|${G}/sub2-${a}.mkv`;
   } else env[`ZELO_ARQUIVO_${i}`] = `${G}/${a}.dav|${G}/sub2-${a}.mkv`;
 }
 for (let n = 5; n <= Math.min(7, CAMS); n++) {

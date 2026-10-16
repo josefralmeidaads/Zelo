@@ -15,6 +15,14 @@
   **Dados:** o usuário autorizou gravar os canais 1 e 2 para testar (16/10): gravações de 20 min do
   stream de detecção em `apps/detector/gravacoes/canal1-20261016-1227.mkv` e `canal2-…` (fora do git);
   reproduzir pelo `Canal` com o relógio do vídeo e medir o deslocamento caixa × carro nos quadros pintados.
+  **Achado no código (16/10, sem medir ainda):** duas causas. (1) caixa da última inferência (a cada
+  200 ms) + tempo da inferência (24–77 ms; 104–423 ms com a máquina carregada às 12:35) pintada em
+  quadros mais novos; (2) **caixa fantasma do zoom** (canal 1, fundo da rua): `_com_zoom` reaproveita
+  `_zoom_ultimas` enquanto a região do zoom não muda em relação à última inferência — objeto pequeno que
+  sai dela muda pouco e a caixa fica até o refresco (print 12:35:08: PESSOA 49%/MOTO 58% lá atrás com a
+  moto já perto). Medidor: `scripts/bateria/avalia_caixa_atrasada.py` (verdade = inferência em cada
+  quadro exibido; "hoje" × "deslocada pela velocidade", IoU, % que perdeu o enquadramento, fantasmas);
+  roda na bateria da noite (`scripts/bateria/noite.sh`, etapa `caixa`).
 - [x] **Som do painel some no iPhone (relato do usuário, 16/10 12:30):** o push tocava, mas "testar
   campainha/sirene" e o alerta de zona no painel aberto ficavam mudos até fechar e abrir o painel.
   Causa: WebKit 283419 — depois de outro áudio (o som da notificação), o contexto de áudio fica
