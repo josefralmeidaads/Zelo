@@ -31,6 +31,12 @@
   "testar"/"tocar som" sempre recriam o contexto no toque; contexto "suspeito" (página saiu da frente,
   mudou de estado, push saiu com som, relógio do áudio parado) é recriado no próximo toque e o painel
   diz ao service worker que não garante o som (push sai com o som do aparelho). Testes 28 → 32.
+- [x] **Ainda falhava "a 1ª vez" (relato 16/10 13:04):** tocar no push RECARREGAVA o painel (`sw.js` fazia
+  `navigate`): o áudio destravado se perdia e o 1º "testar" não tocava; o som que falhou saía depois junto
+  com o próximo ("2 vezes"). Corrigido: o push só traz a janela para a frente e manda "abrir" (câmera/foto);
+  um toque recria o áudio no máximo uma vez (pointerdown + click recriavam duas); "testar" esvazia a fila;
+  relógio do áudio parado depois de tocar = suspeito. Registro `[som]` no `logs/servico.log` (estado do
+  áudio em cada toque/alerta e se o relógio andou). Testes do painel 32 → 34.
 - [ ] **Usuário:** conferir no iPhone: painel aberto, mandar "testar" depois de receber um push com
   som, depois de bloquear/desbloquear a tela e depois de trocar de app — o som tem de sair sempre.
 - [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).

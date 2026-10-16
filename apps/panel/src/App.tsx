@@ -249,6 +249,25 @@ export function App() {
     setEditor(null);
     setIgnorando(false);
   };
+  // Toque num push com o painel já aberto: o service worker manda "abrir" em vez de recarregar a
+  // página (sw.js, 16/10: recarregar perdia o áudio destravado do iPhone). Mesma leitura do endereço
+  // que a abertura faz (?aba=… | ?vista=camera&cam=N&evento=…).
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const ouve = (ev: MessageEvent) => {
+      const m = ev.data as { type?: string; url?: string } | undefined;
+      if (m?.type !== "abrir" || !m.url) return;
+      const p = new URL(m.url, location.origin).searchParams;
+      const aba = (["alarme", "avisos", "ajustes"] as const).find((a) => a === p.get("aba"));
+      if (aba) setAba(aba);
+      if (p.get("vista") === "camera") abrir(Math.max(1, Number(p.get("cam")) || 1));
+      const e = p.get("evento") ?? "";
+      if (/^\d{1,2}-[pvaic]-\d{10,14}$/.test(e)) setEvento(e);
+    };
+    sw.addEventListener("message", ouve);
+    return () => sw.removeEventListener("message", ouve);
+  }, []);
   const fechaEvento = () => {
     setEvento(null);
     params.delete("evento");

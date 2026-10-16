@@ -14,6 +14,7 @@ function carrega(janelas: { visibilityState: string; responde?: boolean }[]) {
   const ouvintes: Record<string, (e: unknown) => void> = {};
   const mostradas: { titulo: string; opcoes: Record<string, unknown> }[] = [];
   const recados: unknown[] = [];
+  const acoes: string[] = []; // focus / navigate / openWindow
   const self = {
     addEventListener: (tipo: string, f: (e: unknown) => void) => (ouvintes[tipo] = f),
     registration: {
@@ -27,6 +28,9 @@ function carrega(janelas: { visibilityState: string; responde?: boolean }[]) {
         Promise.resolve(
           janelas.map((j) => ({
             visibilityState: j.visibilityState,
+            url: "http://x/",
+            focus: () => (acoes.push("focus"), Promise.resolve()),
+            navigate: (u: string) => (acoes.push(`navigate ${u}`), Promise.resolve()),
             postMessage: (m: { type?: string }, portas?: MessagePort[]) => {
               if (m?.type === "somPronto?") {
                 if (j.responde !== undefined) portas?.[0]?.postMessage(j.responde);
@@ -36,8 +40,10 @@ function carrega(janelas: { visibilityState: string; responde?: boolean }[]) {
             },
           })),
         ),
+      openWindow: (u: string) => (acoes.push(`openWindow ${u}`), Promise.resolve()),
     },
     skipWaiting: () => Promise.resolve(),
+    location: { origin: "http://x" },
   };
   vm.runInNewContext(codigo, { self, caches: {}, location: { origin: "http://x" }, URL, fetch: () => {}, MessageChannel, setTimeout, clearTimeout });
   const push = async (dados: object) => {
@@ -45,7 +51,12 @@ function carrega(janelas: { visibilityState: string; responde?: boolean }[]) {
     ouvintes.push({ data: { json: () => dados }, waitUntil: (p: Promise<unknown>) => (espera = p) });
     await espera;
   };
-  return { push, mostradas, recados };
+  const clica = async (url: string) => {
+    let espera: Promise<unknown> = Promise.resolve();
+    ouvintes.notificationclick({ notification: { close() {}, data: { url } }, waitUntil: (p: Promise<unknown>) => (espera = p) });
+    await espera;
+  };
+  return { push, clica, mostradas, recados, acoes };
 }
 
 const ALERTA = { titulo: "🚨 INVASÃO — Canal 4", corpo: "Pessoa", tag: "4-i-1792000000000", alerta: "invasao", imagem: "/eventos/x.jpg" };
@@ -90,3 +101,17 @@ test("aviso comum (pessoa, veículo) não muda com o painel aberto", async () =>
   assert.equal(sw.mostradas[0].opcoes.silent, false);
   assert.equal(sw.recados.length, 0);
 });
+
+test("tocar no push com o painel aberto: traz para a frente e manda abrir, SEM recarregar (16/10)", async () => {
+  // Recarregar (navigate) perdia o áudio destravado do iPhone: o 1º som depois do toque não saía.
+  const sw = carrega([{ visibilityState: "hidden" }]);
+  await sw.clica("/?vista=camera&cam=3&evento=3-i-1792000000000");
+  assert.deepEqual(sw.acoes, ["focus"]);
+  // o recado nasce no contexto do service worker (vm): compara pelo conteúdo
+  assert.equal(JSON.stringify(sw.recados), JSON.stringify([{ type: "abrir", url: "http://x/?vista=camera&cam=3&evento=3-i-1792000000000" }]));
+  // sem painel aberto: abre um
+  const vazio = carrega([]);
+  await vazio.clica("/?aba=alarme");
+  assert.deepEqual(vazio.acoes, ["openWindow http://x/?aba=alarme"]);
+});
+

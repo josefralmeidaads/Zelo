@@ -1069,6 +1069,7 @@ const jpegSo = new WeakMap<WebSocket, Set<number>>();
 const jaDisse = new WeakSet<WebSocket>(); // já foi ao registro em que modo este painel assiste
 // Que aparelho é cada conexão (pelo navegador), só para o registro dizer quem saiu.
 const quem = new WeakMap<WebSocket, string>();
+const diagSomConta = new WeakMap<WebSocket, { desde: number; n: number }>(); // linhas [som] por minuto
 const aparelho = (ua = ""): string =>
   /iPhone|iPad/.test(ua)
     ? "iPhone"
@@ -1381,6 +1382,17 @@ wss.on("connection", (ws, req) => {
         logHora(
           `[diag] ${quem.get(ws) ?? "painel"}: câmera ${ch} ${msg.pintouAlguma ? "parou de pintar" : "não pintou nada"} há ${(Number(msg.semPintarMs) / 1000).toFixed(1)} s; ${chegou}; fase ao vivo ${fase}, detecção ${det}, ${fluxos.get(ws)?.h264 ? "econômico" : "normal"}`,
         );
+        break;
+      }
+      case "diagSom": {
+        // Som do alerta no aparelho (panel/src/lib/som.ts): só registro, no máximo 30 linhas por
+        // minuto por painel (o painel só escreve em toque, alerta e mudança do áudio).
+        const agora = Date.now();
+        const c = diagSomConta.get(ws);
+        const conta = c && agora - c.desde < 60_000 ? c : { desde: agora, n: 0 };
+        diagSomConta.set(ws, conta);
+        if (++conta.n > 30) break;
+        logHora(`[som] ${quem.get(ws) ?? "painel"}: ${String(msg.texto).slice(0, 240)}`);
         break;
       }
       case "licencaVerificar":

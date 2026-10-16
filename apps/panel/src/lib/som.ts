@@ -34,6 +34,13 @@
  *   um toque de propósito; recriar custa poucos ms); alerta sem toque tenta suspend() + resume(); e
  *   o painel responde ao service worker que NÃO garante o som — o push sai com o som do aparelho.
  *
+ * - (16/10, tarde) No iPhone ainda falhava "a 1ª vez": tocar no push RECARREGAVA o painel (sw.js fazia
+ *   navigate) e o áudio destravado se perdia; e um mesmo toque recriava o contexto duas vezes
+ *   (pointerdown e depois o click do "testar"), fechando o que acabara de destravar. Agora o push só
+ *   traz a janela para a frente (sw.js "abrir"), um toque recria no máximo uma vez, o "testar" esvazia
+ *   a fila (o som velho não sai junto: "tocou 2 vezes") e cada passo vai ao registro do gateway como
+ *   `[som]` para achar no aparelho o que ainda falhar.
+ *
  * Com o app fechado, quem soa é a notificação do sistema (som padrão do aparelho):
  * a web não permite som personalizado em push. Com o painel visível, o service worker mostra o
  * alerta de zona sem som (`silent`), para não cortar a sirene daqui.
@@ -50,6 +57,36 @@ const ESPERA_RECRIA_MS = 600;
 let suspeito = false;
 // Última amostra do relógio do áudio com o contexto ligado: running com o relógio parado = mudo.
 let amostra: { ct: number; t: number } | null = null;
+// Último contexto criado num toque: o mesmo toque (pointerdown e o click logo depois) não recria de novo.
+let recriadoEm = 0;
+const MESMO_TOQUE_MS = 1000;
+
+// Registro no gateway (`[som]` no logs/servico.log): só em toque, alerta e mudança do áudio.
+let diz: ((texto: string) => void) | null = null;
+export function defineDiagSom(f: (texto: string) => void): void {
+  diz = f;
+}
+function conta(texto: string): void {
+  try {
+    diz?.(texto);
+  } catch {
+    /* sem conexão: segue sem registro */
+  }
+}
+function estado(): string {
+  const c = ctx;
+  if (!c) return "sem contexto";
+  return `${c.state}${suspeito ? ", suspeito" : ""}${destravado ? "" : ", travado"}`;
+}
+/** Depois de disparar: o relógio do áudio andou? (parado = o som não saiu) */
+function confere(c: AudioContext, oque: string): void {
+  const ct0 = c.currentTime;
+  setTimeout(() => {
+    const andou = Math.round((c.currentTime - ct0) * 1000);
+    if (andou < 200 && c === ctx) suspeito = true; // não saiu som: o próximo toque recria
+    conta(`${oque}: ${andou >= 200 ? "tocou" : "RELÓGIO PARADO (mudo?)"} (relógio andou ${andou} ms em 400; ${c.state}${c === ctx ? "" : ", contexto já trocado"})`);
+  }, 400);
+}
 
 /** Categoria de mídia (iPhone: toca mesmo no silencioso). Reafirmada a cada toque. Só no Safari. */
 function categoriaMidia(): void {
@@ -119,6 +156,7 @@ function dispara(c: AudioContext, tipo: Tipo, vez: number): void {
   if (tipo === "invasao") sirene(c);
   else campainha(c);
   tocando = { tipo, fim: Date.now() + DURA_MS[tipo], vez };
+  confere(c, `${tipo}${vez ? ` (de novo, ${vez}ª vez)` : ""}`);
 }
 
 /** O contexto de áudio mudou de estado (ligou, foi suspenso ou interrompido). Só evento: nada roda parado. */
@@ -138,6 +176,7 @@ function aoMudar(): void {
     return;
   }
   suspeito = true; // saiu de "running": pode voltar mudo
+  conta(`áudio → ${c.state}${document.hidden ? " (página oculta)" : ""}`);
   amostra = null;
   // Caiu no meio do som: fica pendente para tocar de novo (no máximo 2 retomadas por alerta).
   if (tocando && agora < tocando.fim && tocando.vez < 2 && !pendente) {
@@ -162,7 +201,10 @@ export function destravaSom(recria = false): void {
   let c = contexto();
   if (!c) return;
   const preso = (c.state as string) !== "running" && parado !== null && Date.now() - parado > ESPERA_RECRIA_MS;
-  if (ctx && (preso || (destravado && (recria || precisaRecriar(c))))) {
+  const agora = Date.now();
+  if (ctx && agora - recriadoEm > MESMO_TOQUE_MS && (preso || (destravado && (recria || precisaRecriar(c))))) {
+    conta(`toque: recria o áudio (${preso ? "preso" : recria ? "pedido" : "suspeito"}; estava ${estado()})`);
+    recriadoEm = agora;
     // Preso, suspeito de mudo, ou pedido: dentro do toque, um contexto novo liga.
     const velho = c;
     velho.removeEventListener("statechange", aoMudar);
@@ -175,6 +217,7 @@ export function destravaSom(recria = false): void {
   if (!destravado) {
     // iOS: o contexto só passa a tocar depois de um som iniciado dentro do toque.
     destravado = true;
+    recriadoEm = Date.now(); // o click deste mesmo toque não troca o contexto recém-destravado
     const fonte = c.createBufferSource();
     fonte.buffer = c.createBuffer(1, 1, 22050);
     fonte.connect(c.destination);
@@ -250,6 +293,11 @@ let testeLocal: { tipo: Tipo; ate: number } | null = null;
  */
 export function tocaTeste(tipo: Tipo): Promise<boolean> {
   destravaSom(true);
+  // O que ficou na fila (alerta que não conseguiu tocar) não sai junto com o teste.
+  pendente?.resolve?.(false);
+  pendente = null;
+  tocando = null;
+  conta(`testar ${tipo}: ${estado()}, ativação ${navigator.userActivation?.hasBeenActive ?? "?"}`);
   testeLocal = { tipo, ate: Date.now() + 8000 };
   return toca(tipo);
 }
@@ -273,6 +321,7 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   const c = contexto();
   if (!c) return false;
   const suspeitoAgora = precisaRecriar(c);
+  if (!testeLocal || testeLocal.tipo !== tipo || Date.now() > testeLocal.ate) conta(`alerta ${tipo}: ${estado()}`);
   if ((c.state as string) === "running" && !suspeitoAgora) {
     dispara(c, tipo, 0);
     return true;

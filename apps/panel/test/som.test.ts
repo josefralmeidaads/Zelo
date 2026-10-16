@@ -76,6 +76,14 @@ const doc = { hidden: false };
 g.document = doc;
 Object.defineProperty(globalThis, "navigator", { value: { userActivation: ativacao }, configurable: true });
 
+// Toques diferentes ficam a mais de 1 s um do outro (o mesmo toque — pointerdown e o click logo
+// depois — não recria o áudio duas vezes): o relógio do módulo anda por este deslocamento.
+let desloca = 0;
+const agoraReal = Date.now;
+Date.now = () => agoraReal() + desloca;
+const outroToque = () => {
+  desloca += 2000;
+};
 const som = await import("../src/lib/som.ts");
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SIRENE = 1; // osciladores por som
@@ -151,12 +159,14 @@ test("botão testar: toca dentro do toque e o alerta de teste que volta do servi
 
 test("chave de silencioso / notificação deixam o áudio em 'interrupted': o próximo toque troca o contexto", async () => {
   // (até 15/10: suspend + resume no mesmo contexto; no iPhone ele podia voltar "running" e mudo)
+  outroToque();
   som.destravaSom(); // o 1º toque da sessão destrava
   demoraNovos = 50;
   ctx.demora = 50;
   ctx.muda("running");
   const velho = ctx;
   ctx.muda("interrupted"); // resume() sozinho ficaria preso
+  outroToque();
   som.destravaSom(); // o próximo toque
   await espera(200);
   assert.ok(velho.fechado, "o interrompido foi fechado");
@@ -168,8 +178,10 @@ test("áudio que não volta de jeito nenhum: o toque seguinte cria um novo", asy
   const velho = ctx;
   velho.demora = -1;
   velho.muda("suspended");
+  outroToque();
   som.destravaSom(); // pede para religar: não volta
   await espera(700);
+  outroToque();
   som.destravaSom(); // toque seguinte, depois de 600 ms preso
   assert.ok(velho.fechado, "o preso foi fechado");
   assert.notEqual(ctx, velho, "um contexto novo, criado dentro do toque");
@@ -181,6 +193,7 @@ test("áudio que não volta de jeito nenhum: o toque seguinte cria um novo", asy
 
 async function ligadoLimpo(): Promise<ContextoFalso> {
   demoraNovos = 0;
+  outroToque();
   som.destravaSom(true); // contexto novo, criado "no toque"
   await espera(30);
   assert.equal(ctx.state, "running");
@@ -191,6 +204,7 @@ test("botão testar: SEMPRE toca num contexto novo (o velho pode estar running e
   const velho = await ligadoLimpo();
   const n0 = criados;
   velho.osciladores = 0;
+  outroToque();
   const ok = await som.tocaTeste("invasao");
   assert.equal(ok, true);
   assert.equal(criados, n0 + 1, "criou um contexto");
@@ -207,6 +221,7 @@ test("a página saiu da frente: o service worker ouve 'não toco' (push com som)
   doc.hidden = false;
   assert.equal(som.somPronto(), false, "voltou: não garante o som até um toque");
   const velho = ctx;
+  outroToque();
   som.destravaSom(); // um toque qualquer na página
   await espera(30);
   assert.ok(velho.fechado);
@@ -219,6 +234,7 @@ test("relógio do áudio parado com o estado running: tratado como mudo", async 
   await espera(600); // o relógio falso não anda (currentTime fica 0): running e parado
   assert.equal(som.somPronto(), false, "parado = mudo: push com som");
   const velho = ctx;
+  outroToque();
   som.destravaSom();
   assert.ok(velho.fechado, "o toque seguinte troca o contexto");
 });
@@ -232,5 +248,18 @@ test("alerta sem toque com o contexto suspeito: suspend + resume antes de tocar"
   assert.equal(ok, true);
   assert.ok(c.suspends > s0, "suspendeu e religou antes");
   assert.equal(c.osciladores, CAMPAINHA);
+});
+
+test("o mesmo toque (pointerdown e o click do 'testar') não troca o contexto duas vezes", async () => {
+  const velho = await ligadoLimpo();
+  som.saiuDaFrente();
+  outroToque();
+  som.destravaSom(); // pointerdown: suspeito, recria
+  const novo = ctx;
+  assert.ok(velho.fechado);
+  assert.notEqual(novo, velho);
+  await som.tocaTeste("campainha"); // click do mesmo toque, ~100 ms depois
+  assert.equal(ctx, novo, "o contexto recém-destravado continua");
+  assert.equal(novo.fechado, false);
 });
 

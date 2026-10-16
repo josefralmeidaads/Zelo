@@ -136,9 +136,13 @@ self.addEventListener("notificationclick", (e) => {
   const url = new URL(e.notification.data?.url || "/", self.location.origin).href;
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
+      // Painel já aberto: só o traz para a frente e manda abrir a câmera/foto do aviso (16/10). Até
+      // aqui fazia navigate(url), que RECARREGAVA o painel: o áudio destravado (iPhone), a conexão e o
+      // vídeo começavam do zero, e o 1º som depois de tocar no push não saía.
       for (const j of janelas) {
         if (new URL(j.url).origin === self.location.origin && "focus" in j) {
-          return j.navigate(url).then((x) => (x || j).focus());
+          j.postMessage({ type: "abrir", url });
+          return j.focus();
         }
       }
       return self.clients.openWindow(url);

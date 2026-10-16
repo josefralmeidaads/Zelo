@@ -667,6 +667,13 @@ export interface DiagMsg {
   pintouAlguma: boolean;
 }
 
+/** Painel → gateway (só para o registro): o que aconteceu com o som do alerta neste aparelho
+ *  (panel/src/lib/som.ts). Achar no aparelho de verdade por que um som não saiu (16/10, iPhone). */
+export interface DiagSomMsg {
+  type: "diagSom";
+  texto: string;
+}
+
 /** Seletores do vídeo normal (valem para todos os painéis): quadros e/ou resolução. */
 export interface FpsVivoMsg {
   type: "fpsVivo";
@@ -694,7 +701,8 @@ export type ClientMsg =
   | TetoDeteccaoMsg
   | FpsVivoMsg
   | LicencaVerificarMsg
-  | DiagMsg;
+  | DiagMsg
+  | DiagSomMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //
