@@ -263,3 +263,70 @@ test("o mesmo toque (pointerdown e o click do 'testar') não troca o contexto du
   assert.equal(novo.fechado, false);
 });
 
+
+// ── 16/10, 13:46: reserva pelo elemento <audio> ─────────────────────────────────────────────
+// Registro do iPhone: alerta com o painel oculto (WebAudio suspenso) → toque no push → o painel volta
+// à frente, mas o WebAudio só religa com um toque NA PÁGINA. O elemento liberado no 1º toque toca sem.
+class AudioFalso {
+  static tocados: string[] = [];
+  src = "";
+  play(): Promise<void> {
+    AudioFalso.tocados.push(this.src);
+    return Promise.resolve();
+  }
+  pause() {}
+}
+
+test("alerta com o painel oculto toca pelo elemento ao voltar à frente (toque no push)", async () => {
+  g.Audio = AudioFalso;
+  demoraNovos = 0;
+  outroToque();
+  som.destravaSom(true); // um toque qualquer da sessão: libera também o elemento
+  await espera(30);
+  assert.equal(AudioFalso.tocados.length, 1, "o silêncio de liberar");
+  // o painel sai da frente: o iPhone suspende o WebAudio
+  doc.hidden = true;
+  som.saiuDaFrente();
+  ctx.demora = -1;
+  ctx.muda("suspended");
+  assert.equal(await som.toca("invasao"), false, "oculto: não toca (o push toca o som do aparelho)");
+  // toque no push: o painel volta à frente, sem toque na página
+  doc.hidden = false;
+  som.religaSom();
+  await espera(10);
+  assert.equal(AudioFalso.tocados.length, 2, "a sirene saiu pelo elemento");
+  assert.match(AudioFalso.tocados[1], /^blob:/);
+  som.religaSom(); // voltar de novo não repete o mesmo alerta
+  await espera(10);
+  assert.equal(AudioFalso.tocados.length, 2);
+});
+
+test("WebAudio suspenso com o elemento liberado: o alerta sai na hora pelo elemento", async () => {
+  ctx.demora = -1;
+  ctx.muda("suspended");
+  const antes = AudioFalso.tocados.length;
+  const t0 = Date.now();
+  assert.equal(await som.toca("campainha"), true);
+  assert.ok(Date.now() - t0 < 100, "não espera o WebAudio");
+  assert.equal(AudioFalso.tocados.length, antes + 1);
+});
+
+test("app aberto pelo push com o painel FECHADO: o 1º toque em qualquer lugar toca o alerta", async () => {
+  // Página nova (módulo carregado do zero): o iPhone não deixa tocar antes de um toque nela; quem soou
+  // foi o push. O alerta fica guardado e o 1º toque — em "ver câmera", "fechar" ou na tela — o toca.
+  const fresco = await import("../src/lib/som.ts?pagina-nova");
+  ativacao.hasBeenActive = false;
+  demoraNovos = -1;
+  assert.equal(await fresco.toca("invasao"), false, "antes de qualquer toque: não toca");
+  ativacao.hasBeenActive = true;
+  demoraNovos = 0;
+  outroToque();
+  fresco.destravaSom(); // um toque qualquer, não o "tocar som"
+  await espera(50);
+  assert.equal(ctx.state, "running");
+  assert.equal(ctx.osciladores, SIRENE, "a sirene que ficou sem som saiu no 1º toque");
+  outroToque();
+  fresco.destravaSom(); // o toque seguinte não repete
+  await espera(50);
+  assert.equal(ctx.osciladores, SIRENE);
+});

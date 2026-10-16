@@ -41,6 +41,13 @@
  *   a fila (o som velho não sai junto: "tocou 2 vezes") e cada passo vai ao registro do gateway como
  *   `[som]` para achar no aparelho o que ainda falhar.
  *
+ * - (16/10, 13:46, registro `[som]` do iPhone) Alerta com o painel em segundo plano: o iPhone suspende
+ *   o WebAudio e só deixa religar dentro de um toque NA PÁGINA (o toque no push não conta). Reserva: um
+ *   elemento <audio>, liberado no 1º toque da sessão — no WebKit o elemento que já tocou dentro de um
+ *   toque pode tocar de novo sem toque. Sirene e campainha viram WAV gerado aqui (uma vez, ~130 KB). Com
+ *   o WebAudio fora de "running" (ou suspeito), o alerta sai pelo elemento; e o alerta que não tocou
+ *   com o painel oculto toca ao voltar para a frente (até 60 s depois: o toque no push traz o painel).
+ *
  * Com o app fechado, quem soa é a notificação do sistema (som padrão do aparelho):
  * a web não permite som personalizado em push. Com o painel visível, o service worker mostra o
  * alerta de zona sem som (`silent`), para não cortar a sirene daqui.
@@ -156,6 +163,7 @@ function dispara(c: AudioContext, tipo: Tipo, vez: number): void {
   if (tipo === "invasao") sirene(c);
   else campainha(c);
   tocando = { tipo, fim: Date.now() + DURA_MS[tipo], vez };
+  naoTocado = null;
   confere(c, `${tipo}${vez ? ` (de novo, ${vez}ª vez)` : ""}`);
 }
 
@@ -189,6 +197,118 @@ function aoMudar(): void {
 /** O app voltou para a frente: tenta religar o áudio sem esperar o próximo toque. */
 export function religaSom(): void {
   if (ctx) religa(ctx);
+  // Voltou para a frente (o toque no push): o alerta que ficou sem som toca agora, pelo elemento.
+  const n = naoTocado;
+  naoTocado = null;
+  if (n && Date.now() - n.em < NAO_TOCADO_MS) {
+    conta(`voltou à frente: toca o alerta que ficou sem som (${n.tipo}, há ${Math.round((Date.now() - n.em) / 1000)} s)`);
+    void tocaElemento(n.tipo);
+  }
+}
+
+// ── Reserva: elemento <audio> (ver o cabeçalho) ───────────────────────────────────────────────
+let elemento: HTMLAudioElement | null = null;
+let elementoLivre = false;
+let liberando = false;
+const wavs: Partial<Record<Tipo | "silencio", string>> = {};
+// Alerta que não conseguiu tocar (painel oculto ou áudio travado): toca ao voltar à frente.
+let naoTocado: { tipo: Tipo; em: number } | null = null;
+const NAO_TOCADO_MS = 60_000;
+const TAXA = 22050;
+
+/** PCM mono → WAV de 16 bits (URL de Blob, gerado uma vez por som). */
+function wav(nome: Tipo | "silencio"): string {
+  const pronto = wavs[nome];
+  if (pronto) return pronto;
+  const seg = nome === "silencio" ? 0.05 : nome === "invasao" ? 3.05 : 2.7;
+  const n = Math.round(seg * TAXA);
+  const x = new Float32Array(n);
+  if (nome === "invasao") {
+    // mesma sirene do WebAudio: dente de serra 650 ↔ 1300 Hz, 4 ciclos de 0,75 s, volume 0,25
+    let fase = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / TAXA;
+      const ciclo = (t % 0.75) / 0.75;
+      const f = 650 + 650 * (ciclo < 0.5 ? ciclo * 2 : 2 - ciclo * 2);
+      fase = (fase + f / TAXA) % 1;
+      const env = Math.min(1, t / 0.05, Math.max(0, (3 - t) / 0.1));
+      x[i] = (2 * fase - 1) * 0.25 * env;
+    }
+  } else if (nome === "campainha") {
+    // "dim-dom": 659 Hz e 523 Hz com decaimento, duas vezes (como o WebAudio)
+    const tons: [number, number, number][] = [];
+    for (const d of [0, 1.4]) tons.push([659, d, 1.0], [523, d + 0.45, 1.2]);
+    for (const [f, ini, dur] of tons) {
+      const k = Math.log(0.35 / 0.001) / dur;
+      for (let i = Math.round(ini * TAXA); i < Math.min(n, Math.round((ini + dur) * TAXA)); i++) {
+        const t = i / TAXA - ini;
+        x[i] += Math.sin(2 * Math.PI * f * t) * 0.35 * Math.min(1, t / 0.02) * Math.exp(-k * t);
+      }
+    }
+  }
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const txt = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, "RIFF");
+  v.setUint32(4, 36 + n * 2, true);
+  txt(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, TAXA, true);
+  v.setUint32(28, TAXA * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  txt(36, "data");
+  v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true);
+  const url = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  wavs[nome] = url;
+  return url;
+}
+
+/** Dentro de um toque: o elemento toca um silêncio curto e fica liberado para tocar sem toque. */
+function liberaElemento(): void {
+  if (elementoLivre || liberando || typeof Audio === "undefined") return;
+  try {
+    elemento ??= new Audio();
+    elemento.src = wav("silencio");
+    liberando = true;
+    void elemento.play().then(
+      () => {
+        elementoLivre = true;
+        liberando = false;
+        conta("elemento de áudio liberado (reserva)");
+      },
+      () => {
+        liberando = false;
+      },
+    );
+  } catch {
+    liberando = false;
+  }
+}
+
+/** Toca o alerta pelo elemento <audio> (reserva do WebAudio). false = não deu. */
+function tocaElemento(tipo: Tipo): Promise<boolean> {
+  const e = elemento;
+  if (!elementoLivre || !e || document.hidden) return Promise.resolve(false);
+  try {
+    e.src = wav(tipo);
+    return e.play().then(
+      () => {
+        naoTocado = null;
+        conta(`${tipo}: tocou pelo elemento de áudio`);
+        return true;
+      },
+      (err: { name?: string }) => {
+        conta(`${tipo}: elemento de áudio recusou (${err?.name ?? "?"})`);
+        return false;
+      },
+    );
+  } catch {
+    return Promise.resolve(false);
+  }
 }
 
 /**
@@ -213,6 +333,7 @@ export function destravaSom(recria = false): void {
     c = contexto();
     if (!c) return;
   }
+  liberaElemento();
   if ((c.state as string) !== "running") religa(c);
   if (!destravado) {
     // iOS: o contexto só passa a tocar depois de um som iniciado dentro do toque.
@@ -222,6 +343,15 @@ export function destravaSom(recria = false): void {
     fonte.buffer = c.createBuffer(1, 1, 22050);
     fonte.connect(c.destination);
     fonte.start(0);
+  }
+  // App aberto pelo push com o painel FECHADO: a página nova não pode tocar antes de um toque nela
+  // (regra do iPhone; o push já tocou o som do aparelho). O 1º toque em qualquer lugar toca o alerta
+  // que ficou sem som — não só o botão "tocar som". Os botões ("testar", "tocar som") tocam eles mesmos.
+  const n = naoTocado;
+  if (!recria && n && Date.now() - n.em < NAO_TOCADO_MS) {
+    naoTocado = null;
+    conta(`1º toque: toca o alerta que ficou sem som (${n.tipo}, há ${Math.round((Date.now() - n.em) / 1000)} s)`);
+    void toca(n.tipo);
   }
 }
 
@@ -292,6 +422,7 @@ let testeLocal: { tipo: Tipo; ate: number } | null = null;
  * do alerta voltar do servidor, que chega fora do toque.
  */
 export function tocaTeste(tipo: Tipo): Promise<boolean> {
+  naoTocado = null; // o teste toca; o alerta velho não sai junto
   destravaSom(true);
   // O que ficou na fila (alerta que não conseguiu tocar) não sai junto com o teste.
   pendente?.resolve?.(false);
@@ -326,6 +457,8 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
     dispara(c, tipo, 0);
     return true;
   }
+  // WebAudio suspenso ou suspeito de mudo: o elemento <audio> liberado toca sem esperar um toque.
+  if (elementoLivre && !document.hidden && (await tocaElemento(tipo))) return true;
   // Áudio desligado (nenhum toque ainda, ainda ligando depois do 1º toque, ou o celular o
   // suspendeu): o som fica pendente e sai assim que o contexto ligar (aoMudar). Quem já
   // tocou na página espera até 4 s; sem toque nenhum o navegador não liga sozinho, então
@@ -338,7 +471,10 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   const meu = { tipo, ate: Date.now() + paciencia, vez: 0, promessa, resolve };
   pendente = meu;
   setTimeout(() => {
-    if (pendente === meu) pendente = null;
+    if (pendente === meu) {
+      pendente = null;
+      naoTocado = { tipo, em: Date.now() }; // toca ao voltar para a frente (religaSom)
+    }
     resolve(false); // já resolvida com true se o som saiu: aí isto não faz nada
   }, paciencia);
   // Suspeito de mudo sem um toque para recriar: suspend() + resume() (o contorno mais leve citado no

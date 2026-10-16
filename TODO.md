@@ -37,6 +37,11 @@
   um toque recria o áudio no máximo uma vez (pointerdown + click recriavam duas); "testar" esvazia a fila;
   relógio do áudio parado depois de tocar = suspeito. Registro `[som]` no `logs/servico.log` (estado do
   áudio em cada toque/alerta e se o relógio andou). Testes do painel 32 → 34.
+- [x] **Registro `[som]` do iPhone (13:45–13:49):** com o app em segundo plano o iPhone suspende o WebAudio e
+  só deixa religar com um toque NA PÁGINA (o toque no push não conta); com o app fechado, a página nova
+  não pode tocar antes do 1º toque (regra do Safari). Reserva: elemento `<audio>` liberado no 1º toque da
+  sessão (sirene/campainha em WAV gerado no painel) toca sem toque ao voltar para a frente; com o app
+  fechado, o 1º toque em qualquer lugar toca o alerta que ficou sem som (até 60 s). Testes 34 → 37.
 - [ ] **Usuário:** conferir no iPhone: painel aberto, mandar "testar" depois de receber um push com
   som, depois de bloquear/desbloquear a tela e depois de trocar de app — o som tem de sair sempre.
 - [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).
