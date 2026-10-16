@@ -49,6 +49,13 @@ export interface Box {
   y: number;
   w: number;
   h: number;
+  /**
+   * Velocidade do objeto (fração do quadro por segundo) entre as duas últimas inferências; só de quem
+   * anda (16/10). O painel anda a caixa por v × (quadro − `bts`), até 0,4 s: a caixa é da última
+   * inferência (a cada 200 ms) e era pintada atrás do carro rápido.
+   */
+  vx?: number;
+  vy?: number;
 }
 
 /** Estado de conexão de um canal, para o loading por etapa no painel. */
@@ -90,6 +97,7 @@ export interface FrameMsg {
   pts?: number;
   jpeg: string; // data base64 (sem prefixo data:)
   boxes: Box[];
+  bts?: number; // epoch ms do quadro de onde saíram as caixas (para andar as caixas que têm vx/vy)
   stats: ChannelStats;
   /**
    * Quadro da "ponte" (14/10): tirado do stream de detecção, já no tamanho do ao vivo, enquanto
@@ -114,6 +122,7 @@ export interface VideoHeader {
   key: boolean;
   codec?: string; // "avc1.PPCCLL"
   boxes?: Box[]; // só quando mudam e em todo quadro-chave; ausente = as mesmas de antes
+  bts?: number; // junto de boxes: epoch ms do quadro de onde saíram (ver Box.vx)
   stats?: ChannelStats;
 }
 

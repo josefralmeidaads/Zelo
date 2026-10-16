@@ -266,6 +266,7 @@ class Boxes:
 
     lista: list[dict] = field(default_factory=list)
     infer_ms: float = 0.0
+    ts: float = 0.0  # instante do quadro de onde saiu a lista (vai ao painel como "bts")
 
 
 @dataclass
@@ -344,6 +345,37 @@ def _forma(dets, largura: int, altura: int, alt_max: int) -> list:
         for d in dets
         if not (d.cls == "PESSOA" and d.h * altura < alt_max and d.w * largura >= 0.9 * d.h * altura)
     ]
+
+
+# Velocidade das caixas (ZELO_CAIXA_ANDA): o mesmo objeto na inferência anterior é o da mesma classe com o
+# centro mais perto, até VEL_CASA (carro rápido nem sobrepõe a caixa de 200 ms antes); abaixo de VEL_MIN
+# é tremor da caixa, não movimento. Mesmas regras do medidor (scripts/bateria/avalia_caixa_canal.py).
+VEL_CASA = 0.25
+VEL_MIN = 0.05  # fração do quadro por segundo
+VEL_DT_MAX = 1.0  # s: depois de um buraco maior que isso não estima
+
+
+def _com_velocidade(agora: list[dict], antes: list[dict], dt: float) -> list[dict]:
+    if not antes or dt <= 0 or dt > VEL_DT_MAX:
+        return agora
+    out = []
+    for d in agora:
+        cx, cy = d["x"] + d["w"] / 2, d["y"] + d["h"] / 2
+        melhor: tuple[float, dict] | None = None
+        for a in antes:
+            if a["cls"] != d["cls"]:
+                continue
+            dist = ((cx - a["x"] - a["w"] / 2) ** 2 + (cy - a["y"] - a["h"] / 2) ** 2) ** 0.5
+            if dist <= VEL_CASA and (melhor is None or dist < melhor[0]):
+                melhor = (dist, a)
+        if melhor is not None:
+            a = melhor[1]
+            vx = (cx - a["x"] - a["w"] / 2) / dt
+            vy = (cy - a["y"] - a["h"] / 2) / dt
+            if (vx * vx + vy * vy) ** 0.5 >= VEL_MIN:
+                d = {**d, "vx": round(vx, 3), "vy": round(vy, 3)}
+        out.append(d)
+    return out
 
 
 def _filtra(
@@ -457,6 +489,9 @@ class Canal:
         self._pac_fps = 0.0
         self._codec_str = ""
         self._pac_boxes: list[dict] | None = None
+        # Velocidade das caixas (ZELO_CAIXA_ANDA): lista e instante da inferência anterior.
+        self._vel_ant: list[dict] = []
+        self._vel_t = 0.0
         self._seq = 0
         self._emitidos = 0
         self._fps_t0 = time.time()
@@ -685,13 +720,20 @@ class Canal:
                 lista = _filtra(dets, st.toggles, self._ignorar, self._ignorar_tip)
                 if self._farol is not None and mini is not None:
                     lista += self._clarao(mini, lista)
+                if self.cfg.caixa_anda:
+                    lista = _com_velocidade(lista, self._vel_ant, now - self._vel_t)
+                    self._vel_ant, self._vel_t = lista, now
+                st.boxes.ts = now
                 st.boxes.lista = lista
             else:
                 self._parada += 1
                 self._salto = 0
                 # Chave de Pessoas/Veículos desligada vale já, sem esperar a próxima inferência.
+                # Cena parada: as caixas ficam, mas sem velocidade (senão o painel as andaria).
                 st.boxes.lista = [
-                    d for d in st.boxes.lista if getattr(st.toggles, CLASS_GROUP[d["cls"]])
+                    {k: v for k, v in d.items() if k not in ("vx", "vy")}
+                    for d in st.boxes.lista
+                    if getattr(st.toggles, CLASS_GROUP[d["cls"]])
                 ]
             if self._avisos.ativo:
                 # img só existe quando inferiu agora (cena parada não vira foto nova).
@@ -869,6 +911,7 @@ class Canal:
         boxes = self.state.boxes.lista if detectando else _SEM_CAIXAS
         if chave or boxes is not self._pac_boxes:
             cab["boxes"] = boxes
+            cab["bts"] = int(self.state.boxes.ts * 1000)
             self._pac_boxes = boxes
         if chave:
             if not self._codec_str:
@@ -1065,6 +1108,7 @@ class Canal:
                 "seq": self._seq,
                 "ts": int(now * 1000),
                 "boxes": boxes,
+                "bts": int(self.state.boxes.ts * 1000),
                 "stats": {
                     "width": img.shape[1],
                     "height": img.shape[0],

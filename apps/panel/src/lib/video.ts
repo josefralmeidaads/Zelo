@@ -227,6 +227,7 @@ export class DecodificadorH264 {
   // caixas e relógio da câmera de cada pacote, pela marca do pedaço (seq): saem com o quadro
   readonly #caixas = new Map<number, { boxes: Box[]; pts?: number }>();
   #ultimas: Box[] = []; // o cabeçalho só traz as caixas quando mudam
+  #bts = 0; // instante do quadro de onde saíram as #ultimas (para andar as caixas: lib/caixas.ts)
   #saiu = false;
   #vigia: ReturnType<typeof setTimeout> | undefined;
   // Falhas seguidas sem nenhum quadro no meio. Uma falha solta é passageira (o navegador
@@ -239,8 +240,14 @@ export class DecodificadorH264 {
     private readonly aoFalhar: () => void,
   ) {}
 
-  pacote(h: { seq: number; key: boolean; codec?: string; boxes?: Box[]; pts?: number }, dados: Uint8Array): void {
-    if (h.boxes) this.#ultimas = h.boxes;
+  pacote(
+    h: { seq: number; key: boolean; codec?: string; boxes?: Box[]; pts?: number; ts?: number; bts?: number },
+    dados: Uint8Array,
+  ): void {
+    if (h.boxes) {
+      this.#ultimas = h.boxes;
+      this.#bts = h.bts ?? 0;
+    }
     const buraco = this.#seq >= 0 && h.seq !== this.#seq + 1;
     this.#seq = h.seq;
     if (buraco && !h.key) this.#pronto = false;
@@ -261,7 +268,8 @@ export class DecodificadorH264 {
     }
     const ts = h.seq * 1000;
     if (this.#caixas.size > 60) this.#caixas.clear();
-    this.#caixas.set(ts, { boxes: this.#ultimas, pts: h.pts });
+    const idade = this.#bts && h.ts ? h.ts - this.#bts : 0;
+    this.#caixas.set(ts, { boxes: andaCaixas(this.#ultimas, idade), pts: h.pts });
     try {
       dec.decode(new EncodedVideoChunk({ type: h.key ? "key" : "delta", timestamp: ts, data: quadro }));
     } catch {
@@ -335,4 +343,29 @@ export class DecodificadorH264 {
       this.aoFalhar();
     }
   }
+}
+
+// ── Caixa que anda ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Caixa atrasada (16/10, prints do usuário nos canais 1 e 2): a caixa é a da última inferência (a cada
+ * 200 ms, mais o tempo dela) e era pintada sobre quadros mais novos — atrás do carro rápido. O detector
+ * manda a velocidade de quem anda (Box.vx/vy, fração do quadro por segundo) e o instante do quadro
+ * inferido (bts); aqui a caixa anda até o quadro exibido. Limite de ANDA_MAX_MS: mais que isso a
+ * velocidade já não vale (o objeto pode ter parado ou virado). Medido nas gravações:
+ * scripts/bateria/avalia_caixa_canal.py.
+ */
+export const ANDA_MAX_MS = 400;
+
+/** idadeMs = instante do quadro exibido − instante do quadro de onde saíram as caixas (relógio do detector). */
+export function andaCaixas(boxes: Box[], idadeMs: number): Box[] {
+  if (!(idadeMs > 0) || !boxes.length) return boxes;
+  const t = Math.min(idadeMs, ANDA_MAX_MS) / 1000;
+  let mudou = false;
+  const out = boxes.map((b) => {
+    if (!b.vx && !b.vy) return b;
+    mudou = true;
+    return { ...b, x: b.x + (b.vx ?? 0) * t, y: b.y + (b.vy ?? 0) * t };
+  });
+  return mudou ? out : boxes;
 }

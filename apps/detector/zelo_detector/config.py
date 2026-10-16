@@ -241,6 +241,10 @@ class Config:
     # ZELO_ZONA_TOQUE (padrão 1, pedido do dono em 16/10): a zona alerta quando qualquer parte da
     # caixa da pessoa ou do cachorro encosta no polígono. 0 = só os pés (base da caixa), como antes.
     zona_toque: bool
+    # ZELO_CAIXA_ANDA (padrão 1, 16/10): cada caixa leva a velocidade do objeto (vx, vy) e o painel a
+    # anda até o quadro exibido (até 0,4 s): a caixa da última inferência era pintada atrás do carro
+    # rápido. Medido nas gravações dos canais 1 e 2 (scripts/bateria/avalia_caixa_canal.py). 0 = como antes.
+    caixa_anda: bool
     # ZELO_RTSP_SONDA_MS (padrão 200): quanto o FFmpeg "sonda" o stream antes de entregá-lo.
     # O padrão dele (até 5 s) fazia o ao vivo levar 3,1–3,7 s para abrir; com 200 ms abre em
     # 0,7–0,9 s e o 1º quadro sai em 1,2–1,35 s (medido no MHDX em 11/10).
@@ -441,6 +445,7 @@ def load_config() -> Config:
         zona_cedo=_int("ZELO_ZONA_CEDO", 1) == 1,
         foto_perto=max(0, _int("ZELO_FOTO_PERTO", 3)),
         zona_toque=_int("ZELO_ZONA_TOQUE", 1) == 1,
+        caixa_anda=_int("ZELO_CAIXA_ANDA", 1) == 1,
         rtsp_sonda_ms=max(0, _int("ZELO_RTSP_SONDA_MS", 200)),
         ignorar=_caixas_ignoradas(channels),
         zoom={ch: cs[0] for ch, cs in _caixas_ignoradas(channels, "ZELO_ZOOM").items()},

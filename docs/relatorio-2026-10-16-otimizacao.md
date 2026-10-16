@@ -137,3 +137,33 @@ Ficaram os medidores: `painel-cpu.mjs` mede a CPU e a RAM de todos os processos 
 Fontes consultadas: [Castaño, Image Loading on the Web (2026)](https://www.ludicon.com/castano/blog/2026/05/image-loading-on-the-web/),
 [Skia: ImageDecoder](https://skia.googlesource.com/skia/+/chrome/m102/modules/canvaskit/future_apis/ImageDecoder.md),
 [MDN: ImageDecoder](https://www-igm.univ-mlv.fr/~forax/MDN/developer.mozilla.org/en-US/docs/Web/API/ImageDecoder.html).
+
+## Som do alerta no iPhone e no Android (relatos do usuário, 12:30–14:53)
+
+Sintomas: o push tocava, mas no painel o "testar" e o alerta de zona ficavam mudos até fechar e abrir o
+app; abrindo pelo push, o 1º som não saía e depois saía dobrado; com campainha e invasão juntas um som
+abaixava o outro. Causas achadas pelo registro `[som]` (novo: o painel conta ao gateway o estado do áudio
+a cada toque e alerta e se o relógio do áudio andou depois de tocar):
+
+| causa | conserto | commit |
+|---|---|---|
+| WebKit 283419: depois de outro áudio (a própria notificação) o WebAudio fica "running" e mudo | contexto "suspeito" recriado no toque; "testar" sempre recria | `dc7f48d` |
+| tocar no push RECARREGAVA o painel (`sw.js` fazia `navigate`): áudio destravado perdido | o push traz a janela e manda "abrir" | `f4968ba` |
+| áudio destravado no `pointerdown`, que no toque não dá ativação ao navegador | `touchend`/`click`/`keydown` | `248a087` |
+| app em segundo plano: o iPhone só religa o WebAudio com toque na página | elemento `<audio>` liberado no 1º toque da sessão (WAV gerado no painel) toca sem toque | `97e416b`, `0f81a68` |
+| abrir pelo push com o app fechado: o alerta já tinha passado | evento de zona de até 2 min vira o alerta da tela; 1º toque em qualquer lugar toca | `2738fe5` |
+| dois caminhos tocando o mesmo som; dois sons juntos | um alerta tocando não recomeça; um elemento por som; **um depois do outro** (escolha do usuário) | `806cf9e`, `98f2ba9` |
+| botão "tocar som" | tirado (pedido do usuário) | `c165d3a` |
+
+**Teste com o usuário, um push por vez** (zonas reais pausadas 14:34–14:53 e religadas como estavam):
+
+| situação | resultado |
+|---|---|
+| app em segundo plano: campainha | tocou sozinha ao abrir o push (2 de 2) |
+| app em segundo plano: invasão | sirene sozinha ao abrir (1 de 1) |
+| campainha + invasão juntas | uma depois da outra, volume cheio (PC e celular) |
+| app FECHADO | toca no 1º toque na tela (regra do Safari: página recém-aberta não toca antes de um toque) |
+
+Testes do painel 28 → 40 (som 13 casos, service worker 6). Android: o mesmo código no Chrome (mesma regra de
+ativação; depois do 1º toque o Chrome deixa religar sem toque). Para tocar sozinho com o app fechado só um
+app nativo com som próprio na notificação (não feito).

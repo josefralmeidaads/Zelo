@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "echo 'no lint'",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --no-warnings --test test/som.test.ts test/video.test.ts test/sw.test.ts test/compasso.test.ts test/diag.test.ts"
+    "test": "node --experimental-transform-types --no-warnings --test test/som.test.ts test/video.test.ts test/sw.test.ts test/compasso.test.ts test/diag.test.ts test/caixas.test.ts"
   },
   "dependencies": {
     "@zelo/protocol": "workspace:*",

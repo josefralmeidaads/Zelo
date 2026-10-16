@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Agenda, Compasso } from "@/lib/compasso";
 import { type Camadas, desenha } from "@/lib/desenho";
 import type { ChannelView, QuadroAoVivo } from "@/lib/useZeloSocket";
-import { DecodificadorH264 } from "@/lib/video";
+import { andaCaixas, DecodificadorH264 } from "@/lib/video";
 import * as diag from "@/lib/diag";
 
 // O cartão só existe com o ao vivo pedido: "parado" (ou fase ainda não dita) é o vídeo abrindo,
@@ -192,7 +192,8 @@ export function CameraTile({
       // Muitos decodificando ao mesmo tempo = aparelho atrasado: este fica de fora (último vence).
       if (decodificando >= 4) return;
       decodificando++;
-      const boxes = q.header.boxes ?? [];
+      const h = q.header as { boxes?: Box[]; ts?: number; bts?: number };
+      const boxes = andaCaixas(h.boxes ?? [], h.bts && h.ts ? h.ts - h.bts : 0);
       createImageBitmap(new Blob([q.jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }))
         .then((bmp) => (vivo ? agenda.poe({ bmp, boxes }, em) : bmp.close()))
         .catch(() => {
