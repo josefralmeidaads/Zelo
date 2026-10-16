@@ -65,7 +65,16 @@ const env = {
   ZELO_ALARME_NUVEM: "127.0.0.1:9915",
   ZELO_AVISOS_SEMPRE: "1", // só nesta pilha de teste, com push falso
   NODE_TLS_REJECT_UNAUTHORIZED: "0",
+  // Licença: nunca a da produção (o .env traz o endereço e a instalação de verdade e o gateway tem a
+  // chave pública compilada). Desligada, salvo licença de TESTE em PILHA_LICENCA_URL/_INSTALACAO/_CHAVE.
+  ZELO_LICENCA_URL: process.env.PILHA_LICENCA_URL ?? "",
+  ZELO_LICENCA_INSTALACAO: process.env.PILHA_LICENCA_INSTALACAO ?? "",
+  ZELO_LICENCA_CHAVE: process.env.PILHA_LICENCA_CHAVE ?? "",
 };
+if (env.ZELO_LICENCA_URL && !env.ZELO_LICENCA_CHAVE) {
+  console.log("PILHA9 RECUSADA: licença de teste sem PILHA_LICENCA_CHAVE (cairia na chave da produção)");
+  process.exit(2);
+}
 // nada da produção vaza para cá: as câmeras de endereço próprio são só as de mentira
 for (let n = 1; n <= 9; n++) for (const v of ["RTSP", "CAMERA", "BUSCA", "VIVO_LARGURA", "ARQUIVO"]) env[`ZELO_${v}_${n}`] = "";
 const DVR_REAL = ["dvr-m1310-canal1", "dvr-m1310-canal2", "dvr-m1310-canal3", "dvr-dia4-canal4"];
