@@ -20,6 +20,7 @@ import {
   type LicencaMsg,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { defineEnvio } from "./diag";
 import { somPronto } from "./som";
 import { guardaRedeLenta, lembraRedeLenta, proximaRede, type RedeLenta } from "./video";
 
@@ -346,6 +347,8 @@ export function useZeloSocket() {
       });
     }
   }, []);
+
+  useEffect(() => defineEnvio(send), [send]);
 
   /** Recebe cada quadro ao vivo do canal; devolve a função para cancelar. */
   const assinarQuadros = useCallback((channel: number, cb: Ouvinte) => {

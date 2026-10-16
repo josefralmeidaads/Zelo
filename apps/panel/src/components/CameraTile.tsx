@@ -7,6 +7,7 @@ import { Agenda, Compasso } from "@/lib/compasso";
 import { type Camadas, desenha } from "@/lib/desenho";
 import type { ChannelView, QuadroAoVivo } from "@/lib/useZeloSocket";
 import { DecodificadorH264 } from "@/lib/video";
+import * as diag from "@/lib/diag";
 
 // O cartão só existe com o ao vivo pedido: "parado" (ou fase ainda não dita) é o vídeo abrindo,
 // não câmera parada — até 15/10 ele dizia "Parado" na 1ª abertura do painel no PC.
@@ -175,6 +176,7 @@ export function CameraTile({
     const pinta = ({ bmp, boxes }: Pronto) => {
       if (!vivo) return bmp.close();
       if (canvasRef.current) desenha(canvasRef.current, bmp, boxes, camadasRef.current);
+      diag.pintou(channel);
       ultimo.current?.bmp.close();
       ultimo.current = { bmp, boxes };
       if (primeiro) {
@@ -217,7 +219,9 @@ export function CameraTile({
         .finally(() => quadro.close());
     };
 
+    diag.abre(channel);
     const cancela = assinar(channel, (q) => {
+      diag.chegou(channel);
       if (q.header.type === "video") {
         h264 ??= new DecodificadorH264(pintaVideo, () => semH264.current?.());
         h264.pacote(q.header, q.jpeg);
@@ -226,6 +230,7 @@ export function CameraTile({
     return () => {
       vivo = false;
       cancela();
+      diag.fecha(channel);
       agenda.fecha();
       h264?.fecha();
       ultimo.current?.bmp.close();

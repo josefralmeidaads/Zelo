@@ -657,6 +657,16 @@ export interface TetoDeteccaoMsg {
   modo: TetoModo;
 }
 
+/** Painel → gateway (só para o registro): câmera aberta ao vivo sem pintar imagem há um tempo
+ *  (panel/src/lib/diag.ts). `chegouHaMs` null = nenhum quadro chegou a este painel. */
+export interface DiagMsg {
+  type: "diag";
+  channel: number;
+  semPintarMs: number;
+  chegouHaMs: number | null;
+  pintouAlguma: boolean;
+}
+
 /** Seletores do vídeo normal (valem para todos os painéis): quadros e/ou resolução. */
 export interface FpsVivoMsg {
   type: "fpsVivo";
@@ -683,7 +693,8 @@ export type ClientMsg =
   | BuscarCameraMsg
   | TetoDeteccaoMsg
   | FpsVivoMsg
-  | LicencaVerificarMsg;
+  | LicencaVerificarMsg
+  | DiagMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────
 //

@@ -1368,6 +1368,19 @@ wss.on("connection", (ws, req) => {
         atualizaAssistir();
         break;
       }
+      case "diag": {
+        // Painel com câmera ao vivo sem pintar (panel/src/lib/diag.ts): só registro, para achar a
+        // causa do "parado na 1ª abertura" na máquina real.
+        const ch = Number(msg.channel);
+        if (!Number.isInteger(ch) || ch < 1 || ch > config.channels) break;
+        const fase = fases.get(`${ch}/video`)?.fase ?? "?";
+        const det = fases.get(`${ch}/deteccao`)?.fase ?? "-";
+        const chegou = msg.chegouHaMs === null ? "nenhum quadro chegou" : `último quadro chegou há ${(Number(msg.chegouHaMs) / 1000).toFixed(1)} s`;
+        logHora(
+          `[diag] ${quem.get(ws) ?? "painel"}: câmera ${ch} ${msg.pintouAlguma ? "parou de pintar" : "não pintou nada"} há ${(Number(msg.semPintarMs) / 1000).toFixed(1)} s; ${chegou}; fase ao vivo ${fase}, detecção ${det}, ${fluxos.get(ws)?.h264 ? "econômico" : "normal"}`,
+        );
+        break;
+      }
       case "licencaVerificar":
         // "Já paguei": consulta agora (limitada a 1 a cada 10 s) e responde a quem pediu
         if (licenca) void licenca.verificar().then(() => envia(ws, JSON.stringify(msgLicenca(ws)), false));
