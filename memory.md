@@ -95,8 +95,15 @@ No Windows, o `e2e/licenca-painel.mjs` precisa de `CHROMIUM=<caminho do msedge.e
   (`754bc9c`), cliente `c_uo3EySQ6` e instalação `i_jVKt-gti` (etapas padrão), 1ª licença até
   16/11/2026 publicada com `publicar --git` e conferida pelo endereço real (Pages: ~40 s).
 - [ ] Dono: backup da chave num **pendrive** (`zl chaves exportar --para F:\...`; o `E:` daqui é disco interno).
-- [ ] No PC do Zelo: `git pull origin etapa_final`, colar as 2 linhas da instalação no `.env`,
-  `powershell -File scripts\reinicia-producao.ps1`, conferir `/saude` (`licenca.estado = ativa`).
+- [x] 16/10, 08:39, no PC do Zelo (iluminar): `git pull` (`0cc8bb1` → `61f3c09`, chave pública presente),
+  2 linhas da instalação no fim do `.env` (cópia anterior em `.env.backup-2026-10-16`),
+  `reinicia-producao.ps1` com fumaça OK. Registro: `licença l_pDQwNYXQdDIX aceita: mensal, até
+  2026-11-17T02:59:59Z` (16/11/2026 23:59 de Brasília), `sem_licenca -> ativa` 31 s depois de subir.
+  `/saude`: `licenca.estado = ativa`, nada suspenso; 16/16 conexões `streaming`, 0 com problema; locais
+  Escritório e Chácara online; gateway 65 MB. Conferência do script: 8 câmeras com quadros (normal
+  12,0–15,0 q/s, econômico 12,0–15,1), detector 7,91 s de CPU em 8 s logo após subir (330 MB), teto
+  `auto` com 6 detectando; vigia do alarme lendo a central. Zonas como antes (5 desenhadas, todas
+  desligadas no estado salvo de 15/10). Ajustes → Licença no painel do PC e do celular: não conferido.
 - [ ] Dono: cláusula no contrato (etapas, tolerância, contato).
 - [x] Testados no Windows (16/10): DPAPI, `publicar --git` no GitHub de verdade, `licenca-ponta.mjs` 22/22.
 - [ ] Não testado: painel da licença no iPhone.
