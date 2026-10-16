@@ -6,7 +6,8 @@
 // Uso: node scripts/bateria/gateway-carga.mjs [--s 30] [--aquece 5] [--cams 8] [--fps 15] [--porta 4810]
 //        [--env '{"ZELO_LICENCA_URL":"..."}'] [--rotulo nome]
 // Saída: uma linha JSON (CARGA {...}) com as medidas; erros e o registro do gateway vão ao stderr.
-import { spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,11 +70,24 @@ if (saudeMs === null) {
   sai(1);
 }
 
+// Linux lê /proc; no Windows (16/10) o PowerShell dá a CPU e o tasklist, mais leve, a RAM de cada segundo.
+const WIN = process.platform === "win32";
 const cpuDe = (pid) => {
+  if (WIN) {
+    const ps = `(Get-Process -Id ${pid}).TotalProcessorTime.TotalSeconds`;
+    return Number(execFileSync("powershell", ["-NoProfile", "-Command", ps], { encoding: "utf8" }).trim().replace(",", "."));
+  }
   const c = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1].split(" ");
   return (Number(c[11]) + Number(c[12])) / 100; // utime + stime, s (CLK_TCK = 100)
 };
-const rssDe = (pid) => Number(/VmRSS:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))[1]) / 1024;
+const rssDe = async (pid) => {
+  if (WIN) {
+    // assíncrono: o síncrono travava o laço deste medidor (que faz o papel do painel) a cada segundo
+    const { stdout: csv } = await promisify(execFile)("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8" });
+    return Number(csv.split('","')[4].replace(/\D/g, "")) / 1024; // "123.456 K" (separador do idioma)
+  }
+  return Number(/VmRSS:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))[1]) / 1024;
+};
 
 const ws = new WebSocket(`ws://127.0.0.1:${PORTA}/ws`);
 ws.binaryType = "arraybuffer";
@@ -104,20 +118,25 @@ ws.send(JSON.stringify({ type: "assistir", channels: chans, confirma: true }));
 const conf = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "recebi", n })), 100);
 
 await dorme(AQUECE * 1000);
-medindo = true;
+// A leitura de CPU no Windows bloqueia este processo ~1 s: fica FORA da janela dos quadros (a da
+// CPU é a dela, pelos instantes das leituras).
 const cpu0 = cpuDe(gw.pid);
+const tc0 = performance.now();
+await dorme(300); // quadros represados durante a leitura saem antes de contar
+medindo = true;
 const tm0 = performance.now();
 let rssMax = 0;
 const rss = [];
 for (let i = 0; i < S; i++) {
   await dorme(1000);
-  const r = rssDe(gw.pid);
+  const r = await rssDe(gw.pid);
   rss.push(r);
   rssMax = Math.max(rssMax, r);
 }
-const cpu1 = cpuDe(gw.pid);
 const dur = (performance.now() - tm0) / 1000;
 medindo = false;
+const cpu1 = cpuDe(gw.pid);
+const durCpu = (performance.now() - tc0) / 1000;
 clearInterval(conf);
 ws.close();
 
@@ -133,7 +152,7 @@ const out = {
   fps_alvo: FPS,
   partida_saude_ms: Math.round(saudeMs),
   partida_1o_quadro_ms: primeiroQuadroMs === null ? null : Math.round(primeiroQuadroMs),
-  cpu_pct_nucleo: +(((cpu1 - cpu0) / dur) * 100).toFixed(2),
+  cpu_pct_nucleo: +(((cpu1 - cpu0) / durCpu) * 100).toFixed(2),
   rss_mb_mediana: +q(rss, 0.5).toFixed(1),
   rss_mb_max: +rssMax.toFixed(1),
   fps_por_camera: fpsCam,
