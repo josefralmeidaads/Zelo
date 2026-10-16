@@ -218,7 +218,7 @@ export function religaSom(): void {
   naoTocado = null;
   if (n && Date.now() - n.em < NAO_TOCADO_MS) {
     conta(`voltou à frente: toca o alerta que ficou sem som (${n.tipo}, há ${Math.round((Date.now() - n.em) / 1000)} s)`);
-    void tocaElemento(n.tipo);
+    void toca(n.tipo); // a mesma porta de todos: fila e sem tocar dobrado
   }
 }
 
@@ -317,14 +317,15 @@ function tocaElemento(tipo: Tipo): Promise<boolean> {
   if (!elementoLivre || !e || document.hidden) return Promise.resolve(false);
   try {
     e.src = wav(tipo);
+    tocandoEl[tipo] = Date.now() + DURA_MS[tipo]; // reservado já: o 2º pedido vê que está tocando
     return e.play().then(
       () => {
         naoTocado = null;
-        tocandoEl[tipo] = Date.now() + DURA_MS[tipo];
         conta(`${tipo}: tocou pelo elemento de áudio`);
         return true;
       },
       (err: { name?: string }) => {
+        tocandoEl[tipo] = 0;
         conta(`${tipo}: elemento de áudio recusou (${err?.name ?? "?"})`);
         return false;
       },
@@ -464,6 +465,12 @@ export function jaTocouTeste(tipo: Tipo): boolean {
   return true;
 }
 
+/** Até quando o OUTRO som (não `tipo`) está tocando, pelo WebAudio ou pelo elemento (0 = livre). */
+function ocupadoAte(tipo: Tipo): number {
+  const outro: Tipo = tipo === "invasao" ? "campainha" : "invasao";
+  return Math.max(tocando && tocando.tipo === outro ? tocando.fim : 0, tocandoEl[outro] ?? 0);
+}
+
 /** Toca o som do alerta. false = áudio bloqueado (falta um toque na página). */
 export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   try {
@@ -475,6 +482,14 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   // O mesmo som já está saindo (o banner e o destravamento do mesmo toque pediram juntos: no iPhone,
   // em 16/10 14:03, a sirene saiu 2 vezes): não começa de novo.
   if ((tocando && tocando.tipo === tipo && Date.now() < tocando.fim) || (tocandoEl[tipo] ?? 0) > Date.now()) return true;
+  // Um depois do outro (escolha do usuário, 16/10): com os dois juntos, o iPhone e o PC abaixavam o
+  // volume de um para dar espaço ao outro. O som que chega com o OUTRO tocando espera ele acabar.
+  const ocupado = ocupadoAte(tipo);
+  if (ocupado > Date.now()) {
+    conta(`${tipo}: espera o outro som acabar (${Math.round((ocupado - Date.now()) / 100) / 10} s)`);
+    await new Promise((r) => setTimeout(r, ocupado - Date.now() + 150));
+    return toca(tipo);
+  }
   const c = contexto();
   if (!c) return false;
   const suspeitoAgora = precisaRecriar(c);

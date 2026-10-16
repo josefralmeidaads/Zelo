@@ -302,6 +302,7 @@ test("alerta com o painel oculto toca pelo elemento ao voltar à frente (toque n
 });
 
 test("WebAudio suspenso com o elemento liberado: o alerta sai na hora pelo elemento", async () => {
+  desloca += 4000; // a sirene do teste anterior já acabou (senão esta espera na fila: um depois do outro)
   ctx.demora = -1;
   ctx.muda("suspended");
   const antes = AudioFalso.tocados.length;
@@ -356,3 +357,21 @@ test("WebAudio 'running' com o relógio parado depois de tocar: toca de novo pel
   assert.ok(AudioFalso.tocados.length > antes, "o elemento tocou a campainha");
   assert.match(AudioFalso.tocados.at(-1) ?? "", /^blob:/);
 });
+
+test("campainha e invasão juntas: um depois do outro, nunca os dois ao mesmo tempo (16/10)", async () => {
+  desloca += 4000;
+  demoraNovos = 0;
+  outroToque();
+  som.destravaSom(true);
+  await espera(30);
+  const ordem: string[] = [];
+  const t0 = Date.now();
+  const a = som.toca("campainha").then(() => ordem.push(`campainha ${Date.now() - t0}`));
+  const b = som.toca("invasao").then(() => ordem.push(`invasao ${Date.now() - t0}`));
+  await Promise.all([a, b]);
+  assert.equal(ordem.length, 2);
+  assert.match(ordem[0], /^campainha/);
+  const espera_ms = Number(ordem[1].split(" ")[1]);
+  assert.ok(espera_ms >= 2700, `a sirene esperou a campainha acabar (${espera_ms} ms)`);
+});
+
