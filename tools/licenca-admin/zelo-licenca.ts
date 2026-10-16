@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   type ArquivoLicenca,
   type DadosLicenca,
@@ -238,10 +238,13 @@ async function chaves(): Promise<void> {
   }
   if (sub === "exportar") {
     // backup portátil (só a senha protege): para guardar fora deste PC
-    const k = await chavePrivada();
-    const senha = await pedeSenha("Senha para o backup (pode ser a mesma): ");
+    // destino conferido antes das senhas: errar a pasta não obriga a digitá-las de novo
     const destino = resolve(exige("para"));
     if ((destino + "/").startsWith(REPO + "/") || (destino + "\\").startsWith(REPO + "\\")) falha("o backup não pode ir para dentro do repositório");
+    if (!existsSync(dirname(destino))) falha(`a pasta ${dirname(destino)} não existe (o pendrive está ligado? crie a pasta antes)`);
+    if (existsSync(destino)) falha(`${destino} já existe: escolha outro nome para não apagar um backup`);
+    const k = await chavePrivada();
+    const senha = await pedeSenha("Senha para o backup (pode ser a mesma): ");
     writeFileSync(destino, k.export({ type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: senha }) as string, { mode: 0o600 });
     historico("backup da chave exportado");
     console.log(`Backup gravado em ${destino}. Guarde fora deste computador.`);

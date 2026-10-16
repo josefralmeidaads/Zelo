@@ -76,9 +76,12 @@ mkdirSync(join(DADOS, ".zelo-eventos"), { recursive: true });
 for (const f of [FOTO_P, FOTO_I]) writeFileSync(join(DADOS, ".zelo-eventos", `${f}.jpg`), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
 const foto = async (id, deFora) =>
   (await fetch(`http://127.0.0.1:${PORTA_GW}/eventos/${id}.jpg`, deFora ? { headers: { "x-forwarded-for": "100.64.0.9" } } : {})).status;
+const ZONA_ARQ = join(DADOS, "zona-falsa.txt");
+writeFileSync(ZONA_ARQ, "");
 const gw = spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
   env: {
     ...process.env,
+    FALSO_ZONA_ARQ: ZONA_ARQ,
     ZELO_PORT: String(PORTA_GW),
     ZELO_DADOS: DADOS,
     DVR_CHANNELS: "8",
@@ -194,19 +197,8 @@ await dorme(1000);
 confere(local.quadros - l3 > 100, "painel local continua com vídeo durante a revogação");
 
 // 3b. invasão com o vídeo de fora suspenso: a câmera do alerta volta ao celular (10 min)
-const falso = execFileSync("ps", ["-eo", "pid,args"], { encoding: "utf8" })
-  .split("\n")
-  .filter((l) => l.includes("detector-falso.mjs"))
-  .map((l) => Number(l.trim().split(/\s+/)[0]))
-  .find((pid) => {
-    try {
-      return readFileSync(`/proc/${pid}/status`, "utf8").includes(`PPid:\t${gw.pid}`);
-    } catch {
-      return false;
-    }
-  });
 fora.porCam.clear();
-process.kill(falso, "SIGUSR1");
+writeFileSync(ZONA_ARQ, String(Date.now())); // o detector falso vigia o arquivo (funciona no Windows)
 await dorme(1500);
 confere(fora.porCam.size === 1 && fora.porCam.has(3), `alerta de invasão na câmera 3: o celular vê só ela (${[...fora.porCam].join(",") || "nenhuma"})`);
 
