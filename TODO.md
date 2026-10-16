@@ -2,7 +2,15 @@
 
 ## Otimização no PC do Zelo (16/10/2026) — relatório em docs/relatorio-2026-10-16-otimizacao.md
 
-- [ ] **Caixa se perde em veículo um pouco mais rápido (pedido do usuário, 16/10 12:23, prints do iPhone):**
+- [x] **Caixa atrasada: corrigida e em produção (16/10, `7898f32`).** O detector manda a velocidade de quem
+  anda (vx/vy) e o instante da inferência (bts); o painel anda a caixa até o quadro exibido (até 0,4 s).
+  Medido com o `Canal` de verdade nas gravações de 16/10 (`scripts/bateria/avalia_caixa_canal.py`, 10 min
+  por canal, verdade = inferência em cada quadro exibido): "perdeu o enquadramento" (IoU < 0,5) canal 1
+  45% → 13% e canal 2 35% → 15% com 40 ms de atraso; 66% → 23% e 58% → 26% com 120 ms. Fantasmas: a olho
+  são gente minúscula ao fundo que pisca na verdade, motos estacionadas na borda de baixo e atraso de
+  objeto rápido — não é o zoom guardando caixa; zoom não mexido. `ZELO_CAIXA_ANDA=0` volta ao antes.
+  Falta o usuário olhar no celular um carro passando.
+- [ ] ~~Caixa se perde~~ (histórico) **Caixa se perde em veículo um pouco mais rápido (pedido do usuário, 16/10 12:23, prints do iPhone):**
   com pessoa ou carro devagar a caixa acompanha; com carro passando um pouco mais rápido ela fica para
   trás (canal 2: caixa à direita do carro, onde ele estava; legenda `5 det/s`, `inf 24–77 ms`).
   Hipótese: a caixa é a da última inferência (a cada 200 ms, numa thread à parte desde 15/10) mais o
