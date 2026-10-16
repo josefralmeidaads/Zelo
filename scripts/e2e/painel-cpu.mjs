@@ -1,0 +1,132 @@
+// Custo do PAINEL no navegador com as 8 câmeras ao vivo (Chromium, métricas do DevTools), sem tocar
+// na produção: gateway de teste (porta 4815) + detector falso realista (JPEG de verdade, 15 q/s).
+// Mede, depois do aquecimento: tempo de CPU da página por segundo (tarefas, script, layout, estilo),
+// memória JS e quadros pintados por segundo (pela mudança do canvas). Para A/B de mudanças no painel:
+// rodar com o build A e o build B, intercalado.
+// Uso: node scripts/e2e/painel-cpu.mjs [--s 20] [--aquece 5] [--rodadas 3] [--celular] [--rotulo X] [--perfil]
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+
+const RAIZ = join(import.meta.dirname, "..", "..");
+const arg = (n, d) => {
+  const i = process.argv.indexOf(`--${n}`);
+  return i > 0 ? process.argv[i + 1] : d;
+};
+const S = Number(arg("s", 20));
+const AQUECE = Number(arg("aquece", 5));
+const RODADAS = Number(arg("rodadas", 3));
+const CELULAR = process.argv.includes("--celular");
+const ROTULO = arg("rotulo", "");
+const PERFIL = process.argv.includes("--perfil");
+const PORTA = Number(arg("porta", 4815));
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const JPG = mkdtempSync(join(tmpdir(), "zelo-jpg-"));
+execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x240:rate=15", "-frames:v", "30", "-q:v", "5", join(JPG, "q%03d.jpg")]);
+const gw = spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
+  env: {
+    ...process.env,
+    ZELO_PORT: String(PORTA),
+    ZELO_DADOS: mkdtempSync(join(tmpdir(), "zelo-gw-")),
+    DVR_CHANNELS: "8",
+    DVR_HOST: "falso",
+    ZELO_VIDEO_FONTE: "hibrido",
+    ALARME_MAC: "",
+    ZELO_LICENCA_URL: "",
+    ZELO_DETECTOR_CMD: JSON.stringify(["node", join(RAIZ, "scripts/bateria/detector-falso.mjs")]),
+    FALSO_REAL: "1",
+    FALSO_JPEG_DIR: JPG,
+  },
+  stdio: "ignore",
+});
+for (let i = 0; i < 100; i++) {
+  try {
+    if ((await fetch(`http://127.0.0.1:${PORTA}/saude`)).ok) break;
+  } catch {
+    await dorme(50);
+  }
+}
+const nav = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
+  args: ["--no-proxy-server"],
+});
+const metrica = (m, nome) => m.metrics.find((x) => x.name === nome)?.value ?? 0;
+try {
+  for (let r = 1; r <= RODADAS; r++) {
+    const ctx = await nav.newContext(
+      CELULAR ? { viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 3 } : { viewport: { width: 1280, height: 800 } },
+    );
+    const pag = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(pag);
+    await cdp.send("Performance.enable");
+    await pag.goto(`http://127.0.0.1:${PORTA}/?vista=todas`);
+    await dorme(AQUECE * 1000);
+    // 1) CPU da página sem nada nosso rodando nela
+    const m0 = await cdp.send("Performance.getMetrics");
+    if (PERFIL) await cdp.send("Profiler.enable").then(() => cdp.send("Profiler.start"));
+    const t0 = Date.now();
+    await dorme(S * 1000);
+    const m1 = await cdp.send("Performance.getMetrics");
+    const dur = (Date.now() - t0) / 1000;
+    if (PERFIL) {
+      const { profile } = await cdp.send("Profiler.stop");
+      const proprio = new Map();
+      const porId = new Map(profile.nodes.map((n) => [n.id, n]));
+      const passo = new Map();
+      profile.samples.forEach((id, i) => passo.set(id, (passo.get(id) ?? 0) + (profile.timeDeltas[i] ?? 0)));
+      for (const [id, us] of passo) {
+        const f = porId.get(id).callFrame;
+        const nome = `${f.functionName || "(anônima)"} ${f.url.split("/").pop()}:${f.lineNumber}`;
+        proprio.set(nome, (proprio.get(nome) ?? 0) + us);
+      }
+      const top = [...proprio].sort((a, b) => b[1] - a[1]).slice(0, 15);
+      for (const [n, us] of top) console.log(`PERFIL ${(us / 1000 / dur).toFixed(1)} ms/s  ${n}`);
+    }
+    // 2) quadros que chegam à tela: mudança do conteúdo de cada canvas, amostrada a cada 50 ms (5 s)
+    await pag.evaluate(() => {
+      const w = window;
+      w.__pintados = 0;
+      const ant = new Map();
+      w.__conta = setInterval(() => {
+        document.querySelectorAll("canvas").forEach((c, i) => {
+          const t = document.createElement("canvas");
+          t.width = t.height = 4;
+          const g = t.getContext("2d");
+          g.drawImage(c, 0, 0, 4, 4);
+          const d = g.getImageData(0, 0, 4, 4).data.join();
+          if (ant.has(i) && ant.get(i) !== d) w.__pintados++;
+          ant.set(i, d);
+        });
+      }, 50);
+    });
+    await dorme(5000);
+    const pintados = await pag.evaluate(() => {
+      clearInterval(window.__conta);
+      return window.__pintados;
+    });
+    const d = (nome) => (metrica(m1, nome) - metrica(m0, nome)) / dur;
+    const out = {
+      rotulo: ROTULO,
+      rodada: r,
+      celular: CELULAR,
+      s: +dur.toFixed(1),
+      tarefas_ms_por_s: +(d("TaskDuration") * 1000).toFixed(1),
+      script_ms_por_s: +(d("ScriptDuration") * 1000).toFixed(1),
+      layout_ms_por_s: +(d("LayoutDuration") * 1000).toFixed(2),
+      estilo_ms_por_s: +(d("RecalcStyleDuration") * 1000).toFixed(2),
+      layouts_por_s: +d("LayoutCount").toFixed(2),
+      estilos_por_s: +d("RecalcStyleCount").toFixed(2),
+      heap_js_mb: +(metrica(m1, "JSHeapUsedSize") / 1048576).toFixed(1),
+      nos_dom: metrica(m1, "Nodes"),
+      quadros_vistos_por_s: +(pintados / 5).toFixed(1),
+    };
+    console.log(`PAINEL ${JSON.stringify(out)}`);
+    await ctx.close();
+  }
+} finally {
+  await nav.close();
+  gw.kill();
+}

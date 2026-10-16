@@ -3,21 +3,87 @@
 Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Claude Code**. Branch
 `etapa_final`. Leia também `CLAUDE.md` (regras e histórico do projeto).
 
-## Como retomar (cole no Claude Code da outra máquina)
+## Como retomar (cole no Claude Code)
 
-> Estou continuando a sessão da licença mensal do Zelo. Leia `memory.md`, `CLAUDE.md`,
-> `docs/licenciamento.md`, `docs/relatorio-2026-10-15-licenca.md` e `docs/roteiro-desempenho-local.md`.
-> Branch `etapa_final` (faça `git pull origin etapa_final`). A licença está pronta e testada, mas
-> desligada. Próximo passo: [escolha: (a) ligar a licença na produção seguindo
-> `tools/licenca-admin/README.md`; (b) as otimizações do roteiro, começando pela Fase 11 na máquina real].
-> Siga a regra nº 1 do CLAUDE.md (medir antes e depois, A/B intercalado). Não mude a regra da licença
-> (etapas e o que nunca é suspenso) sem me perguntar.
+**Situação em 16/10, 12h:** a licença está **ligada e ativa** no PC do Zelo desde 16/10 08:39
+(instalação `i_jVKt-gti`, licença `l_pDQwNYXQdDIX`, **válida até 16/11/2026 23:59 de Brasília**).
+A rodada de otimização começou numa sessão **na nuvem** (sem câmeras): ver "Rodada de 16/10" abaixo.
 
-Para as **otimizações** (depois da licença ligada): cole o prompt de `docs/prompt-otimizacao.md` no
-Claude Code do PC do Zelo. Passo a passo da licença: `docs/passo-a-passo-licenca.md`.
+No **PC do Zelo** (com as câmeras), para seguir as otimizações:
 
-Antes de tudo, na máquina nova: `git pull origin etapa_final`, `pnpm install`, `pnpm build`; para o
+> Leia `memory.md` (seção "Rodada de 16/10") e `CLAUDE.md`. `git pull origin etapa_final`,
+> `pnpm install`, `pnpm build`, reinicie só com `powershell -File scripts\reinicia-producao.ps1` e
+> confira `/saude` e os quadros das 8 câmeras. Depois: (1) confira na produção o que a rodada de 16/10
+> mudou — zonas por toque (pessoa e cachorro), som do alerta no celular, diagnóstico `[diag]` no
+> `logs/servico.log` quando o PC abrir o ao vivo parado; (2) siga `docs/prompt-otimizacao.md` da Fase 0
+> em diante, com a lista "Próximos passos" da rodada de 16/10. Regra nº 1 do CLAUDE.md (medir antes e
+> depois, A/B intercalado); peça aprovação antes de mexer no Windows; não mude a regra da licença.
+
+Numa sessão **na nuvem** só dá para mexer no código e testar com o detector falso (sem câmeras).
+
+Passo a passo da licença (ligar e renovar): `docs/passo-a-passo-licenca.md`. **Renovar todo mês** (no
+PC do dono, cmd): `doskey zl=C:\Zelo\tools\licenca-admin\zelo-licenca.cmd $*` →
+`zl vencimentos` → `zl pagamento --instalacao i_jVKt-gti --ref "pix ..."` →
+`zl renovar --instalacao i_jVKt-gti` → `zl publicar --git`. O Zelo reconhece sozinho (até 24 h; ~1 min
+se já estiver perto do vencimento) ou na hora com "Já paguei: verificar agora" (Ajustes → Licença).
+
+Na máquina nova, antes de tudo: `git pull origin etapa_final`, `pnpm install`, `pnpm build`; para o
 detector, `cd apps/detector && uv sync`.
+
+## Rodada de 16/10 (otimização; sessão na nuvem, sem câmeras)
+
+Pedido do usuário: otimizar tudo (PC e celular), zonas por toque, som no celular, "parado" na 1ª
+abertura do PC, mostrar antes × depois, validade da licença e como renovar.
+
+**Feito e enviado (com testes):**
+1. **Zona por toque** (`b5f6bca`): qualquer parte da caixa da **pessoa ou do cachorro** encostando no
+   polígono alerta (era só o ponto dos pés). `avisos.toca()` (retângulo × polígono); raspão (< 0,015)
+   confirma na 2ª inferência; perto da borda continua acelerando a detecção. Cachorro: só nas câmeras
+   com a detecção de cachorros ligada; push "Cachorro na área de invasão", faixa do painel com
+   "Cachorro". `ZELO_ZONA_TOQUE=0` volta aos pés. Medido na câmera simulada (`test_rapido`): alerta
+   em 0,933 s × 1,067 s pelos pés (−134 ms), 13 × 15 inferências. Testes: detector 15/15 arquivos
+   (novos: geometria, corpo × pés, raspão, cachorro, tempo), gateway 81/81.
+   **Falta medir na produção:** alertas a mais/falsos nas gravações (`avalia`/`zelo_detector.avaliar`,
+   código anterior `31c5998` × atual) e conferir a olho; zonas desenhadas em paredes/portas podem
+   alertar mais (era o pedido). Texto do editor de zona já diz "qualquer parte".
+2. **Som do alerta no celular** (`25ed512`): o service worker mandava o push de zona MUDO sempre que
+   achava o painel "visível" — e a página do celular só toca se o áudio foi liberado por um toque (e o
+   iPhone pode dar "visível" com o app em segundo plano) → **nenhum som**. Agora o SW pergunta à
+   página ("somPronto?", prazo 250 ms) e só cala o sistema se ela confirmar que toca; senão o push sai
+   com o som e a vibração do aparelho. `som.somPronto()`, `public/sw.js` (`algumaToca`), teste
+   `apps/panel/test/sw.test.ts`. **Falta conferir no iPhone/Android de verdade** (alerta de teste com o
+   painel aberto sem tocar na tela, com a tela bloqueada e com o app em segundo plano). Se ainda não
+   tocar com o app fechado: é o ajuste de notificações do aparelho (Ajustes → Notificações → Zelo → Sons;
+   Foco/Não perturbe) — a web não escolhe o som do push.
+3. **"Parado" na 1ª abertura do PC** (`e9664c7`): **não reproduzido** em 9 aberturas simuladas no
+   Chromium (`scripts/e2e/abertura-pc.mjs`: 8 câmeras, imagem em 0,16–0,45 s, "Abrindo…" some em
+   ≤ 0,78 s, nenhuma congelada; com e sem compasso). Para achar a causa na máquina real: **diagnóstico
+   no painel** (`apps/panel/src/lib/diag.ts`): câmera aberta ao vivo > 2 s sem pintar → linha
+   `[diag] Edge (nesta máquina): câmera N não pintou nada / parou de pintar há X s; último quadro
+   chegou há Y s (ou nenhum quadro chegou); fase ao vivo …, detecção …` no `logs/servico.log`.
+   **Próximo:** reproduzir no PC, ler essas linhas e corrigir a causa (chegou e não pintou = painel;
+   nada chegou = detector/rede).
+4. **Medidores novos:** `scripts/e2e/abertura-pc.mjs` (1ª abertura câmera a câmera; `FALSO_MUDO=8`
+   testa o diagnóstico), `scripts/e2e/painel-cpu.mjs` (CPU/memória do painel com 8 ao vivo, `--celular`,
+   `--perfil` mostra as funções mais caras), `detector-falso.mjs` com `FALSO_REAL=1` (JPEG de verdade,
+   ponte, pts, quadros aos pares).
+
+**Medido no painel (Chromium na nuvem, 8 câmeras × 15 q/s, detector falso):** PC 165–190 ms de CPU
+da página por segundo (script 92–114), celular 154–206; 118–120 quadros/s na tela; heap 2–5 MB.
+Perfil: **`Blob` 40 ms/s** (montar o Blob de cada JPEG) e `createImageBitmap` 27 ms/s são os maiores
+custos de script.
+
+**Próximos passos (em ordem):**
+- [ ] Painel: decodificar o JPEG com `ImageDecoder` (WebCodecs) quando existir, sem `new Blob` por
+  quadro (40 ms/s no perfil); `Blob` só como reserva (Safari). A/B com `painel-cpu.mjs` (PC e
+  `--celular`), mesma quantidade de quadros na tela.
+- [ ] Caixas atrasadas no ao vivo ("overlay se perdendo"): as caixas são as da última inferência (5/s,
+  e desde 15/10 numa thread à parte) pintadas em quadros mais novos; medir o atraso caixa × quadro na
+  produção antes de mudar (ideia: mandar o instante da inferência e só deslocar a caixa pela velocidade
+  da trilha, com limite).
+- [ ] No PC: Fase 0 (licença ligada × desligada com as câmeras), linha de base real e as fases de
+  `docs/prompt-otimizacao.md`; relatório antes × depois em `docs/relatorio-AAAA-MM-DD-otimizacao.md`.
+- [ ] Conferir no celular: som (item 2) e zona por toque com pessoa e cachorro (item 1).
 
 ## O que esta sessão fez
 
