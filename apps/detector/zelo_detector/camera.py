@@ -353,6 +353,9 @@ def _forma(dets, largura: int, altura: int, alt_max: int) -> list:
 VEL_CASA = 0.25
 VEL_MIN = 0.05  # fração do quadro por segundo
 VEL_DT_MAX = 1.0  # s: depois de um buraco maior que isso não estima
+# Acima disso é casamento errado (outro objeto), não velocidade: o carro mais rápido atravessa o quadro
+# em ~0,5 s. Visto na produção em 16/10: 4,5 quadros/s — a caixa pularia longe.
+VEL_MAX = 2.0
 # Detecção mais rápida com veículo andando (ZELO_DETECT_RAPIDO): quem conta como "andando", quanto tempo
 # fica rápida depois do último e a trava pela inferência média da câmera (máquina apertada = volta).
 RAPIDO_V = 0.1  # fração do quadro por segundo
@@ -384,7 +387,7 @@ def _com_velocidade(agora: list[dict], antes: list[dict], dt: float) -> list[dic
             a = melhor[1]
             vx = (cx - a["x"] - a["w"] / 2) / dt
             vy = (cy - a["y"] - a["h"] / 2) / dt
-            if (vx * vx + vy * vy) ** 0.5 >= VEL_MIN:
+            if VEL_MIN <= (vx * vx + vy * vy) ** 0.5 <= VEL_MAX:
                 d = {**d, "vx": round(vx, 3), "vy": round(vy, 3)}
         out.append(d)
     return out

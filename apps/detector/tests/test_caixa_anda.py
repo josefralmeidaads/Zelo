@@ -30,8 +30,15 @@ def test_outra_classe_longe_ou_buraco_nao_casam():
     assert "vx" not in d
 
 
+def test_velocidade_impossivel_e_casamento_errado():
+    antes = [caixa("CARRO", 0.10, 0.40)]
+    (d,) = _com_velocidade([caixa("CARRO", 0.30, 0.40)], antes, 0.066)  # 3 quadros/s: outro carro
+    assert "vx" not in d
+
+
 if __name__ == "__main__":
     test_carro_rapido_ganha_velocidade()
     test_parado_e_tremor_sem_velocidade()
     test_outra_classe_longe_ou_buraco_nao_casam()
+    test_velocidade_impossivel_e_casamento_errado()
     print("ok")
