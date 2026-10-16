@@ -90,9 +90,16 @@ No Windows, o `e2e/licenca-painel.mjs` precisa de `CHROMIUM=<caminho do msedge.e
 
 ## Pendências
 
-- [ ] Dono: criar a chave e o repositório do Pages, gravar a chave pública, reiniciar (ligar a licença).
+- [x] 16/10, no PC do dono (DESKTOP-I14MVFG): chave criada (senha + DPAPI), repositório público
+  `josefralmeidaads/zelo-licencas` com Pages em `C:\zelo-licencas`, chave pública gravada no gateway
+  (`754bc9c`), cliente `c_uo3EySQ6` e instalação `i_jVKt-gti` (etapas padrão), 1ª licença até
+  16/11/2026 publicada com `publicar --git` e conferida pelo endereço real (Pages: ~40 s).
+- [ ] Dono: backup da chave num **pendrive** (`zl chaves exportar --para F:\...`; o `E:` daqui é disco interno).
+- [ ] No PC do Zelo: `git pull origin etapa_final`, colar as 2 linhas da instalação no `.env`,
+  `powershell -File scripts\reinicia-producao.ps1`, conferir `/saude` (`licenca.estado = ativa`).
 - [ ] Dono: cláusula no contrato (etapas, tolerância, contato).
-- [ ] Não testado: DPAPI no Windows, `publicar --git` contra o GitHub de verdade, painel no iPhone.
+- [x] Testados no Windows (16/10): DPAPI, `publicar --git` no GitHub de verdade, `licenca-ponta.mjs` 22/22.
+- [ ] Não testado: painel da licença no iPhone.
 - [ ] Fases 2–9 de otimização e a Fase 11 com as câmeras reais: `docs/roteiro-desempenho-local.md`.
 - [ ] Não explicado: +0,2 ponto de CPU no estado pendente além do custo das consultas (hipótese: o
   cliente HTTP do Node mantendo conexão e timers). Só ocorre nos dias de renovação pendente.
