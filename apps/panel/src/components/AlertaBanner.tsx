@@ -1,5 +1,5 @@
 import type { AlertaMsg } from "@zelo/protocol";
-import { Bell, Siren, Volume2 } from "lucide-react";
+import { Bell, Siren } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { destravaSom, jaTocouTeste, somLiberado, toca } from "@/lib/som";
 
@@ -31,7 +31,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
     if (!alerta || ultima.current === alerta.visita) return;
     ultima.current = alerta.visita;
     setVisivel(alerta);
-    // Áudio ainda ligando: o botão "tocar som" aparece já e some quando o som sair.
+    // semSom: o som ainda não saiu (áudio travado ou ligando); vale até ele sair.
     if (alerta.teste && jaTocouTeste(alerta.zona)) {
       setSemSom(false); // o botão "testar" deste painel já tocou o som, dentro do toque
     } else {
@@ -46,9 +46,9 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
   }, [alerta]);
 
   // Alerta sem som (iPhone: app aberto pelo push, ou áudio suspenso em segundo plano): o 1º toque em
-  // QUALQUER lugar faz o que o botão "tocar som" faz — o caminho que o iPhone aceita (registro [som] de
-  // 16/10: só o botão tocava). touchend/click, não pointerdown: no toque, só eles dão ativação ao
-  // navegador. Botões de som ([data-som]: "testar", "tocar som") tocam eles mesmos.
+  // QUALQUER lugar toca o alerta — o caminho que o iPhone sempre aceita (registro [som] de 16/10).
+  // touchend/click, não pointerdown: no toque, só eles dão ativação ao navegador. Os botões "testar"
+  // ([data-som]) tocam eles mesmos.
   useEffect(() => {
     if (!semSom || !visivel) return;
     const zona = visivel.zona;
@@ -60,8 +60,21 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
       void toca(zona).then((ok) => setSemSom(!ok));
     };
     for (const t of ["touchend", "click"]) window.addEventListener(t, toque, { capture: true, passive: true });
+    // Sem botão "tocar som" (pedido do usuário, 16/10): o painel voltou à frente pelo toque no push e
+    // tenta tocar sozinho (WebAudio, se o iPhone deixar religar; senão o elemento <audio> liberado).
+    const volta = () => {
+      if (document.hidden || feito) return;
+      void toca(zona).then((ok) => {
+        if (ok) {
+          feito = true;
+          setSemSom(false);
+        }
+      });
+    };
+    document.addEventListener("visibilitychange", volta);
     return () => {
       for (const t of ["touchend", "click"]) window.removeEventListener(t, toque, { capture: true });
+      document.removeEventListener("visibilitychange", volta);
     };
   }, [semSom, visivel]);
 
@@ -91,19 +104,6 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
           {visivel.objeto === "cachorro" && "Cachorro · "}
           {nome(visivel.channel)} · {hora(visivel.ts)}
         </span>
-        {semSom && (
-          <button
-            type="button"
-            data-som
-            onClick={() => {
-              destravaSom(true); // contexto novo: o velho pode estar "running" e mudo (lib/som.ts)
-              void toca(visivel.zona).then((ok) => setSemSom(!ok));
-            }}
-            className="flex min-h-11 items-center gap-1.5 self-start rounded-lg bg-white/20 px-3 text-sm"
-          >
-            <Volume2 className="h-4 w-4" aria-hidden /> tocar som
-          </button>
-        )}
         <div className="mt-auto flex gap-2">
           <button
             type="button"
