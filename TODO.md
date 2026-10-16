@@ -42,6 +42,12 @@
   não pode tocar antes do 1º toque (regra do Safari). Reserva: elemento `<audio>` liberado no 1º toque da
   sessão (sirene/campainha em WAV gerado no painel) toca sem toque ao voltar para a frente; com o app
   fechado, o 1º toque em qualquer lugar toca o alerta que ficou sem som (até 60 s). Testes 34 → 37.
+- [x] **Teste com o usuário, um push por vez (16/10, 14:36–14:53, zonas reais pausadas e religadas):**
+  app em segundo plano → campainha, sirene e as duas juntas tocam SOZINHAS ao abrir o push (pelo elemento
+  `<audio>`; o WebAudio voltava "running" e mudo); juntas tocam uma depois da outra (antes uma abaixava o
+  volume da outra). App FECHADO → o som sai no 1º toque na tela (regra do iPhone: página recém-aberta não
+  toca antes de um toque; quem soa sozinho é a notificação). Sem botão "tocar som" (pedido do usuário).
+  Para tocar sozinho com o app fechado só um app nativo com som próprio na notificação (não feito).
 - [ ] **Usuário:** conferir no iPhone: painel aberto, mandar "testar" depois de receber um push com
   som, depois de bloquear/desbloquear a tela e depois de trocar de app — o som tem de sair sempre.
 - [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).
