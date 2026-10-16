@@ -1,4 +1,4 @@
-import type { DetectGroup, ModoModelo, Ponto, TipoZona } from "@zelo/protocol";
+import type { AlertaMsg, DetectGroup, ModoModelo, Ponto, TipoZona } from "@zelo/protocol";
 import {
   ArrowLeft,
   Bell,
@@ -53,6 +53,22 @@ const camInicial = Math.max(1, Number(params.get("cam")) || 1);
 const abaInicial: Aba = (["alarme", "avisos", "ajustes"] as const).find((a) => a === params.get("aba")) ?? "cameras";
 // Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<tipo>-<epoch ms> mostra a foto dele.
 const eventoInicial = /^\d{1,2}-[pvaic]-\d{10,14}$/.test(params.get("evento") ?? "") ? params.get("evento") : null;
+// Aberto por um push de ZONA (app fechado ou em segundo plano): o alerta já passou e não chega de novo
+// pelo WebSocket. Até ALERTA_ABERTO_MS depois do evento ele vira o alerta da tela (banner + som; com o
+// app recém-aberto o iPhone exige um toque, e o 1º toque em qualquer lugar toca — AlertaBanner).
+const ALERTA_ABERTO_MS = 120_000;
+function alertaDoEvento(e: string | null): AlertaMsg | null {
+  const m = e ? /^(\d{1,2})-([ic])-(\d{10,14})$/.exec(e) : null;
+  if (!m || Date.now() - Number(m[3]) > ALERTA_ABERTO_MS) return null;
+  return {
+    type: "alerta",
+    channel: Number(m[1]),
+    zona: m[2] === "i" ? "invasao" : "campainha",
+    visita: e as string,
+    ts: Number(m[3]),
+    foto: `/eventos/${e}.jpg`,
+  };
+}
 const NOME_EVENTO: Record<string, string> = { p: "Pessoa", v: "Veículo", a: "Cachorro", i: "Invasão", c: "Campainha" };
 // o que o botão do cartão do aviso desfaz: "Não é pessoa / veículo / cachorro"
 const NAO_E: Record<string, string> = { p: "pessoa", v: "veículo", a: "cachorro" };
@@ -120,6 +136,7 @@ export function App() {
   const [vista, setVista] = useState<Vista>(vistaInicial);
   const [camSel, setCamSel] = useState(camInicial);
   const [evento, setEvento] = useState(eventoInicial);
+  const [alertaAberto, setAlertaAberto] = useState<AlertaMsg | null>(() => alertaDoEvento(eventoInicial));
   const [grade, setGrade] = useState(gradeSalva);
   // Desenho de zona em andamento (na tela de uma câmera).
   const [editor, setEditor] = useState<{ ch: number; tipo: TipoZona; pontos: Ponto[] } | null>(null);
@@ -264,7 +281,11 @@ export function App() {
       if (aba) setAba(aba);
       if (p.get("vista") === "camera") abrir(Math.max(1, Number(p.get("cam")) || 1));
       const e = p.get("evento") ?? "";
-      if (/^\d{1,2}-[pvaic]-\d{10,14}$/.test(e)) setEvento(e);
+      if (/^\d{1,2}-[pvaic]-\d{10,14}$/.test(e)) {
+        setEvento(e);
+        const a = alertaDoEvento(e);
+        if (a) setAlertaAberto(a);
+      }
     };
     sw.addEventListener("message", ouve);
     return () => sw.removeEventListener("message", ouve);
@@ -376,7 +397,11 @@ export function App() {
     // Áreas seguras (PWA em tela cheia): entalhe na horizontal; em cima e embaixo, o
     // cabeçalho e a barra de seções cuidam das suas.
     <div className="flex min-h-dvh flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <AlertaBanner alerta={state.alerta} nome={nome} onVer={abrir} />
+      <AlertaBanner
+        alerta={alertaAberto && (!state.alerta || alertaAberto.ts > state.alerta.ts) ? alertaAberto : state.alerta}
+        nome={nome}
+        onVer={abrir}
+      />
       {state.licenca && (state.licenca.estado !== "ativa" || state.licenca.renovadaEm) && state.licenca.estado !== "desligada" && (
         <Suspense fallback={null}>
           <LicencaFaixa licenca={state.licenca} onAbrir={() => setAba("ajustes")} />

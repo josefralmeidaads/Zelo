@@ -1,6 +1,6 @@
 import type { AlertaMsg } from "@zelo/protocol";
 import { Bell, Siren, Volume2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { destravaSom, jaTocouTeste, somLiberado, toca } from "@/lib/som";
 
 interface Props {
@@ -24,9 +24,12 @@ const hora = (ms: number) =>
 export function AlertaBanner({ alerta, nome, onVer }: Props) {
   const [visivel, setVisivel] = useState<AlertaMsg | null>(null);
   const [semSom, setSemSom] = useState(false);
+  // A mesma visita pode chegar duas vezes (aberta pelo push e depois pelo WebSocket): toca uma vez só.
+  const ultima = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!alerta) return;
+    if (!alerta || ultima.current === alerta.visita) return;
+    ultima.current = alerta.visita;
     setVisivel(alerta);
     // Áudio ainda ligando: o botão "tocar som" aparece já e some quando o som sair.
     if (alerta.teste && jaTocouTeste(alerta.zona)) {
