@@ -1,0 +1,117 @@
+# Relatório 16/10/2026 — otimização no PC do Zelo (em andamento)
+
+Branch `etapa_final`. Pedido: `docs/prompt-otimizacao.md` (Fases 0, A, 1–4) rodado no PC das câmeras.
+Ponto de volta: tag `backup/2026-10-16-antes-otimizacao` (= `61f3c09`, o código que estava na produção às
+08:39). Windows: estado anterior em `medicoes/2026-10-16_windows-antes/` (fora do git).
+
+## 0. Código da sessão na nuvem → produção (zona por toque, som do push, diagnóstico)
+
+O pull trouxe `b5f6bca` (zona por toque), `25ed512` (push de zona só mudo se o painel tocar),
+`e9664c7` (diagnóstico `[diag]`). Antes de subir, **zona por toque × pelos pés** com o `Canal` do runtime
+sobre as gravações (relógio do vídeo, zonas e "ignorar" da produção + uma zona de teste por câmera;
+código `31c5998` × HEAD, cada um num processo; ~136 min de vídeo dos canais 3, 4, 5 e 6):
+
+| | pelos pés (antes) | por toque (agora) |
+|---|---|---|
+| alertas nas zonas da produção | 20 | 23 (+3) |
+| dos casados, mais cedo | — | 3 saem 2,2–3,7 s antes; 12 iguais; 2 depois (≤ 0,4 s) |
+| alertas nas zonas de teste | 15 | 21 |
+| avisos comuns ("entrou") | 95 | 97 |
+| inferências (6 gravações com zona) | 5.924 | 5.902 (−0,4%) |
+| falsos alarmes novos (fotos a olho) | — | **0**: as 8 fotos só do novo são pessoas de verdade |
+
+Testes: painel 28/28, gateway 81/81, detector 15/15. Produção reiniciada com `reinicia-producao.ps1`
+(fumaça leve OK; produção: 8 câmeras 11,9–15,1 q/s, detector 8,2 s de CPU em 8 s).
+
+**Achado e corrigido:** `pilha9.mjs` (e a fumaça, que a usa) herdava do `.env` o endereço e a instalação
+da licença de produção; com a chave pública compilada, a pilha consultava a licença real. Agora a pilha
+fica com a licença desligada, salvo licença de teste em `PILHA_LICENCA_URL/_INSTALACAO/_CHAVE` (recusa
+endereço sem chave de teste).
+
+## Fase 0 — licença na máquina real
+
+`/saude` da produção: `licenca.estado = "ativa"`, nada suspenso (licença `l_pDQwNYXQdDIX`, até
+16/11/2026 23:59). Ajustes → Licença no painel do PC e do celular: **NÃO CONFERIDO** (falta você olhar).
+
+**A/B intercalado na pilha 4801** (`scripts/bateria/ab-licenca-pilha.mjs`; licença de TESTE, chave criada
+numa pasta temporária, "GitHub Pages" de mentira; `CENARIO=real8`, vídeo das 8 câmeras, detecção só na
+Garagem porque a pilha inteira não cabe ao lado da produção com ~600 MB livres; 4 rodadas por lado,
+ordem alternada, 45 s de medida após 20 s de aquecimento):
+
+| | desligada | ligada | diferença |
+|---|---|---|---|
+| partida até "no ar" (s) | 4,8 [4,7–5,9] | 4,8 [4,7–6,1] | 0 |
+| CPU gateway (% de 1 núcleo) | 7,9 [7,8–8,7] | 8,9 [7,6–9,5] | +1,0 (pares: −0,5, +1,2, +0,8, +1,0) |
+| RAM gateway (MB) | 56 [55–60] | 59 [57–62] | +3 |
+| CPU detector | 60,7 [52–65] | 59,6 [57–67] | −1,1 |
+| q/s por câmera | 15 ×5, 12 ×3 | idem | 0 |
+| travadas (chegada / pintura) | 2 / 2 | 2 / 2 | 0 |
+
+Como a CPU do gateway ficou ambígua, A/B do **gateway sozinho** (`ab-licenca.mjs`, detector falso, 8 câmeras,
+6 rodadas por lado; o medidor `gateway-carga.mjs` lia `/proc` e foi adaptado ao Windows):
+CPU 4,07 [3,22–4,83] × 3,71 [3,44–4,62] (−0,36, ruído); RAM mediana 62,7 × 64,4 MB (**+1,7 MB**, faixas
+quase separadas); q/s e atraso iguais. No caminho de cada quadro não há nada da licença (só `permite()` ao
+pedir vídeo). **Conclusão: dentro do ruído, salvo ~2–3 MB de RAM do gateway (limite 70 MB; produção 59 MB).**
+
+## Fase A — linha de base real (produção, 16/10 10:33–10:48)
+
+`scripts/bateria/base-producao.mjs`: 3 rodadas intercaladas × (parado, 8 ao vivo normal, 8 ao vivo
+econômico), 60 s cada, medidor = um painel a mais nesta máquina. Dados: `medicoes/2026-10-16_1033_base/`.
+Condição: um Chrome nesta máquina assistia às 8 câmeras o tempo todo, então "parado" = uso real sem o medidor.
+
+| | parado | normal | econômico |
+|---|---|---|---|
+| CPU detector (% de 1 núcleo) | 116 [115–141] | 134 [111–153] | 135 [133–164] |
+| RAM detector (WS / privada, MB) | 141 / 690 | 151 / 701 | 156 / 707 |
+| CPU / RAM gateway | 5,1% / 38 MB | 7,8% / 34 MB | 10,1% / 39 MB |
+| GPU do detector | 11% | 17% | 9% |
+| RAM livre da máquina | 724 MB | 648 MB | 640 MB |
+
+Por câmera (medianas de 3 × 60 s; travadas = intervalo > 200 ms, somadas nas 3 rodadas; atraso = dentro
+desta máquina, do detector ao medidor):
+
+| câm. | q/s normal | travadas normal (chegada/pintura) | pior buraco | kbps normal | q/s econ. | travadas econ. | kbps econ. |
+|---|---|---|---|---|---|---|---|
+| 1 | 15,0 | 0 / 0 | 199 ms | 2.188 | 15,0 | 2 / 0 | 180 |
+| 2 | 15,0 | 0 / 0 | 189 ms | 2.403 | 15,0 | 1 / 0 | 175 |
+| 3 | 15,0 | 0 / 0 | 194 ms | 2.629 | 15,0 | 0 / 0 | 176 |
+| 4 | 15,0 | 1 / 0 | 202 ms | 3.348 | 15,0 | 1 / 0 | 176 |
+| 5 Chácara | 15,0 | 4 / 4 | 301 ms | 2.200 | 15,0 | 3 / 1 | 250 |
+| 6 Garagem | 12,5 | **33 / 15** | 468 ms | 3.865 | 12,5 | **27 / 11** | 179 |
+| 7 Recanto | 12,0 | 8 / 7 | 828 ms | 1.792 | 12,0 | 6 / 1 | 61 |
+| 8 Casa da Roça | 12,5 | 1 / 0 | 252 ms | 3.859 | 12,5 | 6 / 5 | 225 |
+
+Atraso detector → painel nesta máquina: p50 3–5 ms (normal), 0–1 ms (econômico).
+**Garagem:** traço quadro a quadro (60 s): o relógio da câmera anda certinho (83 ms, nenhum quadro
+perdido) e 8 quadros chegam 200–232 ms depois do anterior — atraso no caminho até a câmera (escritório,
+Tailscale), não no Zelo. Mesmo padrão de 15/10.
+
+**Quedas** (`scripts/quedas.mjs`, 60 min, 10:33–11:33): 0 em 7 câmeras; Chácara 4 quedas, 7,8 s fora, a
+maior de 2,8 s.
+
+Não medido ainda nesta rodada: inferência por câmera e fila (`ZELO_PERFIL`), push detecção → aceito
+(`lat.py`), celular (rede4g/medir4g), iPhone de verdade.
+
+## Fase 1 — esta máquina (Windows), com sua aprovação
+
+Antes (60 s, % de 1 núcleo): Explorer 15,9% (21,9% depois de reiniciado; média de 16% em 44 h ligado,
+sem pasta aberta), BixbySystray 4,9%, OneDrive 4,4% + 81 MB, Copilot 76 MB parado, Intel Graphics
+Software 2,4%. Já bons: plano "Melhor desempenho" na tomada, driver Iris Xe 32.0.101.7092, tarefa "Zelo"
+em prioridade normal (4).
+
+| mudança | como desfazer |
+|---|---|
+| Explorer reiniciado (diagnóstico: não era acúmulo) | nada a desfazer |
+| Bixby fora da inicialização (`StartBixbySysTray` State 2 → 1) e fechado | Configurações → Apps → Inicialização → Bixby, ou importar `hkcu-uwp-startup.reg` |
+| Copilot fechado (não tinha item de inicialização; abre pela tecla/atalho) | abrir o Copilot |
+| OneDrive fechado, fora da inicialização (`StartupApproved\Run\OneDrive` = 03) e tarefa "OneDrive Startup Task" desabilitada | abrir o OneDrive; Inicialização → OneDrive; `Enable-ScheduledTask "OneDrive Startup Task-S-1-5-21-…"` |
+| Edge (`MicrosoftEdgeAutoLaunch_…`) e Firefox (`Mozilla-Firefox-…`) fora da inicialização | Configurações → Apps → Inicialização, ou importar `hkcu-startupapproved.reg` |
+
+Depois (60 s): **Explorer 0,3%**, Bixby e Copilot fora, OneDrive 1,2% (sobra o serviço
+`OneDrive.Sync.Service`, não mexido). **≈ 24% de um núcleo e ~150 MB livres** fora do Zelo.
+**Causa do Explorer:** o OneDrive — a Área de Trabalho está dentro do OneDrive e o `monitor-rede` grava
+nela a cada ciclo; o ícone de sincronização roda dentro do Explorer. Atenção: com o OneDrive fechado, a
+Área de Trabalho deixa de ir para a nuvem.
+
+O maior consumidor fora do Zelo continua o app do Claude (1,5–1,7 GB, 1,5–2 núcleos enquanto trabalha):
+fechar quando não estiver em uso.
