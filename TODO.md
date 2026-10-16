@@ -1,5 +1,21 @@
 # TODO
 
+## Otimização no PC do Zelo (16/10/2026) — relatório em docs/relatorio-2026-10-16-otimizacao.md
+
+- [ ] **Caixa se perde em veículo um pouco mais rápido (pedido do usuário, 16/10 12:23, prints do iPhone):**
+  com pessoa ou carro devagar a caixa acompanha; com carro passando um pouco mais rápido ela fica para
+  trás (canal 2: caixa à direita do carro, onde ele estava; legenda `5 det/s`, `inf 24–77 ms`).
+  Hipótese: a caixa é a da última inferência (a cada 200 ms, numa thread à parte desde 15/10) mais o
+  tempo da inferência, pintada sobre quadros mais novos — a ~30 km/h o carro anda 20–30% do quadro
+  nesse intervalo. Investigar com medida antes de mudar: (1) atraso caixa × quadro na produção (instante
+  do quadro inferido × do quadro pintado, por câmera); (2) quanto o compasso do painel soma; (3) opções,
+  cada uma em A/B: mandar o pts do quadro inferido junto das caixas e deslocar a caixa pela velocidade
+  da trilha (com limite e só para quem anda), subir det/s só enquanto há veículo andando (custo de GPU),
+  ou esconder/esmaecer a caixa velha de objeto rápido. Precisão dos avisos e zonas não pode mudar.
+- [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).
+- [ ] Usuário: OneDrive fechado e fora da inicialização (era a causa do Explorer a 16–22% de um núcleo);
+  a Área de Trabalho deixou de ir para a nuvem. Se precisar, abrir o OneDrive à mão.
+
 ## Licença mensal (15/10/2026, noite) — relatório em docs/relatorio-2026-10-15-licenca.md
 
 - [x] Licença assinada (Ed25519) com verificação local, estados, tolerância, cache, relógio e consulta 24 h/60 s.
