@@ -207,7 +207,9 @@ export function religaSom(): void {
 }
 
 // ── Reserva: elemento <audio> (ver o cabeçalho) ───────────────────────────────────────────────
-let elemento: HTMLAudioElement | null = null;
+// Um elemento por som: com um só, a campainha cortava a sirene que estava tocando (AbortError, PC, 16/10).
+const elementos: Partial<Record<Tipo, HTMLAudioElement>> = {};
+const tocandoEl: Partial<Record<Tipo, number>> = {}; // até quando cada elemento está tocando
 let elementoLivre = false;
 let liberando = false;
 const wavs: Partial<Record<Tipo | "silencio", string>> = {};
@@ -271,10 +273,14 @@ function wav(nome: Tipo | "silencio"): string {
 function liberaElemento(): void {
   if (elementoLivre || liberando || typeof Audio === "undefined") return;
   try {
-    elemento ??= new Audio();
-    elemento.src = wav("silencio");
+    const els = (["invasao", "campainha"] as const).map((t) => (elementos[t] ??= new Audio()));
     liberando = true;
-    void elemento.play().then(
+    void Promise.all(
+      els.map((e) => {
+        e.src = wav("silencio");
+        return e.play();
+      }),
+    ).then(
       () => {
         elementoLivre = true;
         liberando = false;
@@ -291,13 +297,14 @@ function liberaElemento(): void {
 
 /** Toca o alerta pelo elemento <audio> (reserva do WebAudio). false = não deu. */
 function tocaElemento(tipo: Tipo): Promise<boolean> {
-  const e = elemento;
+  const e = elementos[tipo];
   if (!elementoLivre || !e || document.hidden) return Promise.resolve(false);
   try {
     e.src = wav(tipo);
     return e.play().then(
       () => {
         naoTocado = null;
+        tocandoEl[tipo] = Date.now() + DURA_MS[tipo];
         conta(`${tipo}: tocou pelo elemento de áudio`);
         return true;
       },
@@ -449,6 +456,9 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   } catch {
     /* sem vibração neste aparelho */
   }
+  // O mesmo som já está saindo (o banner e o destravamento do mesmo toque pediram juntos: no iPhone,
+  // em 16/10 14:03, a sirene saiu 2 vezes): não começa de novo.
+  if ((tocando && tocando.tipo === tipo && Date.now() < tocando.fim) || (tocandoEl[tipo] ?? 0) > Date.now()) return true;
   const c = contexto();
   if (!c) return false;
   const suspeitoAgora = precisaRecriar(c);

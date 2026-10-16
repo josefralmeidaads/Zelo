@@ -283,7 +283,7 @@ test("alerta com o painel oculto toca pelo elemento ao voltar à frente (toque n
   outroToque();
   som.destravaSom(true); // um toque qualquer da sessão: libera também o elemento
   await espera(30);
-  assert.equal(AudioFalso.tocados.length, 1, "o silêncio de liberar");
+  assert.equal(AudioFalso.tocados.length, 2, "o silêncio de liberar (um elemento por som)");
   // o painel sai da frente: o iPhone suspende o WebAudio
   doc.hidden = true;
   som.saiuDaFrente();
@@ -294,11 +294,11 @@ test("alerta com o painel oculto toca pelo elemento ao voltar à frente (toque n
   doc.hidden = false;
   som.religaSom();
   await espera(10);
-  assert.equal(AudioFalso.tocados.length, 2, "a sirene saiu pelo elemento");
-  assert.match(AudioFalso.tocados[1], /^blob:/);
+  assert.equal(AudioFalso.tocados.length, 3, "a sirene saiu pelo elemento");
+  assert.match(AudioFalso.tocados[2], /^blob:/);
   som.religaSom(); // voltar de novo não repete o mesmo alerta
   await espera(10);
-  assert.equal(AudioFalso.tocados.length, 2);
+  assert.equal(AudioFalso.tocados.length, 3);
 });
 
 test("WebAudio suspenso com o elemento liberado: o alerta sai na hora pelo elemento", async () => {
@@ -330,3 +330,16 @@ test("app aberto pelo push com o painel FECHADO: o 1º toque em qualquer lugar t
   await espera(50);
   assert.equal(ctx.osciladores, SIRENE);
 });
+
+test("o mesmo alerta pedido duas vezes no mesmo toque (banner + destravamento) toca uma vez só", async () => {
+  demoraNovos = 0;
+  outroToque();
+  som.destravaSom(true);
+  await espera(30);
+  ctx.osciladores = 0;
+  const a = await som.toca("invasao");
+  const b = await som.toca("invasao"); // o 2º pedido, com a sirene ainda tocando
+  assert.deepEqual([a, b], [true, true]);
+  assert.equal(ctx.osciladores, SIRENE, "uma sirene só (14:03 no iPhone: saía 2 vezes)");
+});
+
