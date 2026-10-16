@@ -17,7 +17,7 @@ import { AlertaBanner } from "@/components/AlertaBanner";
 import { CameraTile } from "@/components/CameraTile";
 import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
-import { destravaSom, religaSom } from "@/lib/som";
+import { destravaSom, religaSom, saiuDaFrente } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
 import {
   emDadosMoveis,
@@ -184,7 +184,10 @@ export function App() {
     let espera: ReturnType<typeof setTimeout> | undefined;
     const onVis = () => {
       clearTimeout(espera);
-      if (document.hidden) return setVisivel(false);
+      if (document.hidden) {
+        saiuDaFrente(); // no iPhone o áudio pode voltar "running" e mudo (lib/som.ts)
+        return setVisivel(false);
+      }
       religaSom(); // o celular suspende o áudio de quem sai da frente
       espera = setTimeout(() => {
         if (document.hidden) return;

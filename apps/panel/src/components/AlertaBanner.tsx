@@ -72,7 +72,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
           <button
             type="button"
             onClick={() => {
-              destravaSom();
+              destravaSom(true); // contexto novo: o velho pode estar "running" e mudo (lib/som.ts)
               void toca(visivel.zona).then((ok) => setSemSom(!ok));
             }}
             className="flex min-h-11 items-center gap-1.5 self-start rounded-lg bg-white/20 px-3 text-sm"

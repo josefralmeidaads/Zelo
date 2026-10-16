@@ -15,6 +15,16 @@
   **Dados:** o usuário autorizou gravar os canais 1 e 2 para testar (16/10): gravações de 20 min do
   stream de detecção em `apps/detector/gravacoes/canal1-20261016-1227.mkv` e `canal2-…` (fora do git);
   reproduzir pelo `Canal` com o relógio do vídeo e medir o deslocamento caixa × carro nos quadros pintados.
+- [x] **Som do painel some no iPhone (relato do usuário, 16/10 12:30):** o push tocava, mas "testar
+  campainha/sirene" e o alerta de zona no painel aberto ficavam mudos até fechar e abrir o painel.
+  Causa: WebKit 283419 — depois de outro áudio (o som da notificação), o contexto de áudio fica
+  "running" e mudo; o painel só recriava o contexto quando ele saía de "running", e respondia ao
+  service worker que tocava (push mudo + painel mudo = nenhum som). Corrigido em `lib/som.ts`:
+  "testar"/"tocar som" sempre recriam o contexto no toque; contexto "suspeito" (página saiu da frente,
+  mudou de estado, push saiu com som, relógio do áudio parado) é recriado no próximo toque e o painel
+  diz ao service worker que não garante o som (push sai com o som do aparelho). Testes 28 → 32.
+- [ ] **Usuário:** conferir no iPhone: painel aberto, mandar "testar" depois de receber um push com
+  som, depois de bloquear/desbloquear a tela e depois de trocar de app — o som tem de sair sempre.
 - [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).
 - [ ] Usuário: OneDrive fechado e fora da inicialização (era a causa do Explorer a 16–22% de um núcleo);
   a Área de Trabalho deixou de ir para a nuvem. Se precisar, abrir o OneDrive à mão.

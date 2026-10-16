@@ -24,6 +24,16 @@
  * - (15/10) O botão "testar" toca o som na hora, dentro do próprio toque (`tocaTeste`): antes
  *   esperava o alerta voltar do servidor, fora do toque, e com o áudio preso não tocava nada.
  *
+ * - (16/10) "Running" e mudo: depois que outro áudio toca (o som de uma notificação, inclusive a do
+ *   próprio Zelo), o iPhone pode deixar o contexto em "running" sem sair som nenhum até recarregar
+ *   a página (WebKit 283419; recriar o contexto ao voltar o foco é o conserto citado em 276016; em
+ *   276687 o currentTime para de andar). O painel caía nisso e só voltava fechando e abrindo.
+ *   Agora o contexto vira "suspeito" quando a página sai da frente, quando ele muda de estado, quando
+ *   o push saiu com som com o painel aberto, ou quando o relógio dele andou bem menos que o real.
+ *   Suspeito: o próximo toque em qualquer lugar o recria; "testar" e "tocar som" recriam SEMPRE (é
+ *   um toque de propósito; recriar custa poucos ms); alerta sem toque tenta suspend() + resume(); e
+ *   o painel responde ao service worker que NÃO garante o som — o push sai com o som do aparelho.
+ *
  * Com o app fechado, quem soa é a notificação do sistema (som padrão do aparelho):
  * a web não permite som personalizado em push. Com o painel visível, o service worker mostra o
  * alerta de zona sem som (`silent`), para não cortar a sirene daqui.
@@ -35,6 +45,11 @@ let destravado = false;
 // depois de ESPERA_RECRIA_MS assim, ele é trocado por um novo.
 let parado: number | null = null;
 const ESPERA_RECRIA_MS = 600;
+// O contexto pode estar "running" e mudo (WebKit 283419): ver o cabeçalho. Só um contexto novo, criado
+// dentro de um toque, tira essa dúvida.
+let suspeito = false;
+// Última amostra do relógio do áudio com o contexto ligado: running com o relógio parado = mudo.
+let amostra: { ct: number; t: number } | null = null;
 
 /** Categoria de mídia (iPhone: toca mesmo no silencioso). Reafirmada a cada toque. Só no Safari. */
 function categoriaMidia(): void {
@@ -55,8 +70,32 @@ function contexto(): AudioContext | null {
     ctx.addEventListener("statechange", aoMudar);
     destravado = false;
     parado = null;
+    suspeito = false;
+    amostra = null;
   }
   return ctx;
+}
+
+/** Running com o relógio parado (WebKit 276687): andou menos da metade do tempo real desde a última
+ *  amostra. Também guarda a amostra de agora. */
+function relogioParado(c: AudioContext): boolean {
+  if ((c.state as string) !== "running") return false;
+  const agora = performance.now();
+  const a = amostra;
+  amostra = { ct: c.currentTime, t: agora };
+  if (!a) return false;
+  const passou = (agora - a.t) / 1000;
+  return passou > 0.5 && c.currentTime - a.ct < passou / 2;
+}
+
+function precisaRecriar(c: AudioContext): boolean {
+  if (relogioParado(c)) suspeito = true;
+  return suspeito;
+}
+
+/** A página saiu da frente: no iPhone o áudio pode voltar mudo. */
+export function saiuDaFrente(): void {
+  suspeito = true;
 }
 
 /** Religa o contexto. "interrupted" (só no WebKit) não volta com resume(): suspend() antes. */
@@ -89,6 +128,7 @@ function aoMudar(): void {
   const agora = Date.now();
   if ((c.state as string) === "running") {
     parado = null;
+    amostra = { ct: c.currentTime, t: performance.now() };
     const p = pendente;
     pendente = null;
     if (p && agora < p.ate) {
@@ -97,6 +137,8 @@ function aoMudar(): void {
     } else p?.resolve?.(false);
     return;
   }
+  suspeito = true; // saiu de "running": pode voltar mudo
+  amostra = null;
   // Caiu no meio do som: fica pendente para tocar de novo (no máximo 2 retomadas por alerta).
   if (tocando && agora < tocando.fim && tocando.vez < 2 && !pendente) {
     pendente = { tipo: tocando.tipo, ate: agora + 8000, vez: tocando.vez + 1 };
@@ -112,14 +154,16 @@ export function religaSom(): void {
 
 /**
  * Chamar dentro de um toque/clique: religa o áudio para os alertas seguintes. Barato (uma
- * comparação quando já está ligado), então fica em todos os toques da página.
+ * comparação quando já está ligado), então fica em todos os toques da página. `recria`: troca o
+ * contexto mesmo ligado (botões "testar" e "tocar som": o usuário quer ouvir agora).
  */
-export function destravaSom(): void {
+export function destravaSom(recria = false): void {
   categoriaMidia();
   let c = contexto();
   if (!c) return;
-  if (ctx && (c.state as string) !== "running" && parado !== null && Date.now() - parado > ESPERA_RECRIA_MS) {
-    // Preso: já pedimos para religar e não voltou. Dentro do toque, um contexto novo liga.
+  const preso = (c.state as string) !== "running" && parado !== null && Date.now() - parado > ESPERA_RECRIA_MS;
+  if (ctx && (preso || (destravado && (recria || precisaRecriar(c))))) {
+    // Preso, suspeito de mudo, ou pedido: dentro do toque, um contexto novo liga.
     const velho = c;
     velho.removeEventListener("statechange", aoMudar);
     void velho.close().catch(() => {});
@@ -143,7 +187,13 @@ export const somLiberado = () => ctx?.state === "running";
 /** O painel consegue tocar a sirene agora? (visível, áudio liberado por um toque e ligado). O
  *  service worker pergunta antes de mandar o push de zona mudo: sem "sim", o push sai com o som
  *  do aparelho (16/10: no celular o push saía mudo e a página não tocava — nenhum som). */
-export const somPronto = () => !document.hidden && destravado && ctx?.state === "running";
+export function somPronto(): boolean {
+  const c = ctx;
+  const ok = !document.hidden && destravado && c !== null && (c.state as string) === "running" && !precisaRecriar(c);
+  // "Não": o push vai sair com o som do aparelho, que no iPhone pode emudecer este contexto.
+  if (!ok) suspeito = true;
+  return ok;
+}
 
 function tom(c: AudioContext, freq: number, ini: number, dur: number, vol: number, tipo: OscillatorType) {
   const o = c.createOscillator();
@@ -199,7 +249,7 @@ let testeLocal: { tipo: Tipo; ate: number } | null = null;
  * do alerta voltar do servidor, que chega fora do toque.
  */
 export function tocaTeste(tipo: Tipo): Promise<boolean> {
-  destravaSom();
+  destravaSom(true);
   testeLocal = { tipo, ate: Date.now() + 8000 };
   return toca(tipo);
 }
@@ -222,7 +272,8 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   }
   const c = contexto();
   if (!c) return false;
-  if ((c.state as string) === "running") {
+  const suspeitoAgora = precisaRecriar(c);
+  if ((c.state as string) === "running" && !suspeitoAgora) {
     dispara(c, tipo, 0);
     return true;
   }
@@ -241,6 +292,9 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
     if (pendente === meu) pendente = null;
     resolve(false); // já resolvida com true se o som saiu: aí isto não faz nada
   }, paciencia);
-  religa(c);
+  // Suspeito de mudo sem um toque para recriar: suspend() + resume() (o contorno mais leve citado no
+  // WebKit 283419); o som sai quando ele voltar a "running" (aoMudar).
+  if ((c.state as string) === "running") void c.suspend().catch(() => religa(c));
+  else religa(c);
   return promessa;
 }

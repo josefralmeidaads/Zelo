@@ -58,16 +58,22 @@ class ContextoFalso extends EventTarget {
 
 const g = globalThis as unknown as Record<string, unknown>;
 let ctx!: ContextoFalso;
+let criados = 0;
+// ms até o resume() de um contexto NOVO ligar (criado dentro de um toque, ele liga)
+let demoraNovos = -1;
 const ativacao = { hasBeenActive: true };
 g.window = {
   AudioContext: class extends ContextoFalso {
     constructor() {
       super();
+      this.demora = demoraNovos;
+      criados++;
       ctx = this;
     }
   },
 };
-g.document = { hidden: false };
+const doc = { hidden: false };
+g.document = doc;
 Object.defineProperty(globalThis, "navigator", { value: { userActivation: ativacao }, configurable: true });
 
 const som = await import("../src/lib/som.ts");
@@ -143,14 +149,18 @@ test("botão testar: toca dentro do toque e o alerta de teste que volta do servi
   assert.equal(som.jaTocouTeste("campainha"), false, "só uma vez");
 });
 
-test("chave de silencioso / notificação deixam o áudio em 'interrupted': suspend + resume religa", async () => {
+test("chave de silencioso / notificação deixam o áudio em 'interrupted': o próximo toque troca o contexto", async () => {
+  // (até 15/10: suspend + resume no mesmo contexto; no iPhone ele podia voltar "running" e mudo)
+  som.destravaSom(); // o 1º toque da sessão destrava
+  demoraNovos = 50;
   ctx.demora = 50;
   ctx.muda("running");
-  const s0 = ctx.suspends;
+  const velho = ctx;
   ctx.muda("interrupted"); // resume() sozinho ficaria preso
   som.destravaSom(); // o próximo toque
   await espera(200);
-  assert.ok(ctx.suspends > s0, "suspendeu antes de religar");
+  assert.ok(velho.fechado, "o interrompido foi fechado");
+  assert.notEqual(ctx, velho);
   assert.equal(ctx.state, "running");
 });
 
@@ -164,3 +174,63 @@ test("áudio que não volta de jeito nenhum: o toque seguinte cria um novo", asy
   assert.ok(velho.fechado, "o preso foi fechado");
   assert.notEqual(ctx, velho, "um contexto novo, criado dentro do toque");
 });
+
+// ── 16/10: "running" e mudo (WebKit 283419) ─────────────────────────────────────────────
+// O iPhone deixa o contexto "running" sem som depois de outro áudio (a notificação). O painel
+// só voltava fechando e abrindo.
+
+async function ligadoLimpo(): Promise<ContextoFalso> {
+  demoraNovos = 0;
+  som.destravaSom(true); // contexto novo, criado "no toque"
+  await espera(30);
+  assert.equal(ctx.state, "running");
+  return ctx;
+}
+
+test("botão testar: SEMPRE toca num contexto novo (o velho pode estar running e mudo)", async () => {
+  const velho = await ligadoLimpo();
+  const n0 = criados;
+  velho.osciladores = 0;
+  const ok = await som.tocaTeste("invasao");
+  assert.equal(ok, true);
+  assert.equal(criados, n0 + 1, "criou um contexto");
+  assert.ok(velho.fechado, "fechou o velho");
+  assert.equal(velho.osciladores, 0, "nada foi para o contexto velho");
+  assert.equal(ctx.osciladores, SIRENE, "a sirene saiu no novo");
+});
+
+test("a página saiu da frente: o service worker ouve 'não toco' (push com som) e o 1º toque recria", async () => {
+  await ligadoLimpo();
+  assert.equal(som.somPronto(), true, "ligado e limpo: o painel toca");
+  doc.hidden = true;
+  som.saiuDaFrente();
+  doc.hidden = false;
+  assert.equal(som.somPronto(), false, "voltou: não garante o som até um toque");
+  const velho = ctx;
+  som.destravaSom(); // um toque qualquer na página
+  await espera(30);
+  assert.ok(velho.fechado);
+  assert.equal(som.somPronto(), true, "contexto novo: volta a tocar ele mesmo");
+});
+
+test("relógio do áudio parado com o estado running: tratado como mudo", async () => {
+  await ligadoLimpo();
+  assert.equal(som.somPronto(), true); // amostra do relógio
+  await espera(600); // o relógio falso não anda (currentTime fica 0): running e parado
+  assert.equal(som.somPronto(), false, "parado = mudo: push com som");
+  const velho = ctx;
+  som.destravaSom();
+  assert.ok(velho.fechado, "o toque seguinte troca o contexto");
+});
+
+test("alerta sem toque com o contexto suspeito: suspend + resume antes de tocar", async () => {
+  const c = await ligadoLimpo();
+  som.saiuDaFrente();
+  c.osciladores = 0;
+  const s0 = c.suspends;
+  const ok = await som.toca("campainha");
+  assert.equal(ok, true);
+  assert.ok(c.suspends > s0, "suspendeu e religou antes");
+  assert.equal(c.osciladores, CAMPAINHA);
+});
+
