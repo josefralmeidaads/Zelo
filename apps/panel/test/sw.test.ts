@@ -8,7 +8,9 @@ import vm from "node:vm";
 
 const codigo = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 
-function carrega(janelas: { visibilityState: string }[]) {
+// responde: o que o painel diz quando o service worker pergunta se ele toca a sirene
+// (undefined = não responde: página suspensa no iPhone).
+function carrega(janelas: { visibilityState: string; responde?: boolean }[]) {
   const ouvintes: Record<string, (e: unknown) => void> = {};
   const mostradas: { titulo: string; opcoes: Record<string, unknown> }[] = [];
   const recados: unknown[] = [];
@@ -21,11 +23,23 @@ function carrega(janelas: { visibilityState: string }[]) {
       },
     },
     clients: {
-      matchAll: () => Promise.resolve(janelas.map((j) => ({ ...j, postMessage: (m: unknown) => recados.push(m) }))),
+      matchAll: () =>
+        Promise.resolve(
+          janelas.map((j) => ({
+            visibilityState: j.visibilityState,
+            postMessage: (m: { type?: string }, portas?: MessagePort[]) => {
+              if (m?.type === "somPronto?") {
+                if (j.responde !== undefined) portas?.[0]?.postMessage(j.responde);
+                return;
+              }
+              recados.push(m);
+            },
+          })),
+        ),
     },
     skipWaiting: () => Promise.resolve(),
   };
-  vm.runInNewContext(codigo, { self, caches: {}, location: { origin: "http://x" }, URL, fetch: () => {} });
+  vm.runInNewContext(codigo, { self, caches: {}, location: { origin: "http://x" }, URL, fetch: () => {}, MessageChannel, setTimeout, clearTimeout });
   const push = async (dados: object) => {
     let espera: Promise<unknown> = Promise.resolve();
     ouvintes.push({ data: { json: () => dados }, waitUntil: (p: Promise<unknown>) => (espera = p) });
@@ -37,7 +51,7 @@ function carrega(janelas: { visibilityState: string }[]) {
 const ALERTA = { titulo: "🚨 INVASÃO — Canal 4", corpo: "Pessoa", tag: "4-i-1792000000000", alerta: "invasao", imagem: "/eventos/x.jpg" };
 
 test("painel visível neste aparelho: alerta de zona sem som do sistema (o painel toca a sirene)", async () => {
-  const sw = carrega([{ visibilityState: "visible" }]);
+  const sw = carrega([{ visibilityState: "visible", responde: true }]);
   await sw.push(ALERTA);
   assert.equal(sw.mostradas.length, 1, "a notificação continua aparecendo (o iPhone exige)");
   assert.equal(sw.mostradas[0].opcoes.silent, true);
@@ -52,6 +66,22 @@ test("painel fechado ou em segundo plano: alerta com o som e a vibração do apa
     assert.ok(Array.isArray(sw.mostradas[0].opcoes.vibrate));
     assert.equal(sw.mostradas[0].opcoes.requireInteraction, true, "invasão fica até tocar");
   }
+});
+
+test("painel visível mas sem poder tocar (áudio travado ou página suspensa): push COM som (16/10)", async () => {
+  for (const janela of [{ visibilityState: "visible", responde: false }, { visibilityState: "visible" }]) {
+    const sw = carrega([janela]);
+    const t = performance.now();
+    await sw.push(ALERTA);
+    assert.equal(sw.mostradas[0].opcoes.silent, false, JSON.stringify(janela));
+    assert.ok(Array.isArray(sw.mostradas[0].opcoes.vibrate));
+    assert.equal(sw.recados.length, 1, "o painel recebe o alerta mesmo assim");
+    assert.ok(performance.now() - t < 400, "a pergunta tem prazo curto");
+  }
+  // dois painéis (PC e celular no mesmo aparelho não; mas duas abas): basta um tocar
+  const sw = carrega([{ visibilityState: "visible", responde: false }, { visibilityState: "visible", responde: true }]);
+  await sw.push(ALERTA);
+  assert.equal(sw.mostradas[0].opcoes.silent, true);
 });
 
 test("aviso comum (pessoa, veículo) não muda com o painel aberto", async () => {

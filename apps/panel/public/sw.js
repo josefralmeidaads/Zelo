@@ -50,6 +50,34 @@ self.addEventListener("fetch", (e) => {
 });
 
 // ── Avisos (Web Push) ────────────────────────────────────────────────────────
+// Painel visível só cala o som do sistema se CONFIRMAR que toca a sirene ele mesmo (áudio liberado
+// por um toque e ligado). Pergunta com prazo: página suspensa (iPhone com o app em segundo plano,
+// mesmo "visible" para o service worker) ou áudio travado = push com o som do aparelho (16/10:
+// no celular o push saía mudo e a página não tocava — nenhum som).
+const PERGUNTA_MS = 250;
+function tocaAi(janela) {
+  return new Promise((ok) => {
+    const canal = new MessageChannel();
+    const fim = (sim) => {
+      clearTimeout(t);
+      canal.port1.close(); // porta aberta segura o service worker acordado
+      ok(sim);
+    };
+    const t = setTimeout(() => fim(false), PERGUNTA_MS);
+    canal.port1.onmessage = (ev) => fim(ev.data === true);
+    try {
+      janela.postMessage({ type: "somPronto?" }, [canal.port2]);
+    } catch {
+      fim(false);
+    }
+  });
+}
+async function algumaToca(janelas) {
+  const visiveis = janelas.filter((j) => j.visibilityState === "visible");
+  if (!visiveis.length) return false;
+  return (await Promise.all(visiveis.map(tocaAi))).some(Boolean);
+}
+
 // O gateway manda {titulo, corpo, tag, imagem, url, silencioso}. Mesma tag = mesma visita:
 // a saída troca a notificação em silêncio ("ficou 3 min") em vez de criar outra.
 self.addEventListener("push", (e) => {
@@ -65,19 +93,19 @@ self.addEventListener("push", (e) => {
   const vibra = d.alerta === "invasao" ? [600, 200, 600, 200, 600, 200, 600] : d.alerta === "campainha" ? [200, 120, 400] : undefined;
   const partes = String(d.tag || "").split("-");
   e.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
-      // Painel aberto e visível neste aparelho: quem toca é ele (sirene ou campainha). O alerta de
-      // zona chega sem som do sistema, que no iPhone interrompia o áudio da página e só o
-      // "plim" padrão era ouvido (15/10). Sem painel visível, som normal do aparelho.
-      const aberto = janelas.some((j) => j.visibilityState === "visible");
-      const silencioso = Boolean(d.silencioso) || (Boolean(d.alerta) && aberto);
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (janelas) => {
+      // Painel aberto, visível e com o áudio pronto neste aparelho: quem toca é ele (sirene ou
+      // campainha). O alerta de zona chega sem som do sistema, que no iPhone interrompia o áudio
+      // da página e só o "plim" padrão era ouvido (15/10). Senão, som normal do aparelho.
+      const toca = d.alerta && !d.silencioso ? await algumaToca(janelas) : false;
+      const silencioso = Boolean(d.silencioso) || (Boolean(d.alerta) && toca);
       const mostra = self.registration.showNotification(d.titulo || "Zelo", {
         body: d.corpo || "",
         tag: d.tag,
         renotify: Boolean(d.tag) && !silencioso,
         silent: silencioso,
         requireInteraction: d.alerta === "invasao",
-        vibrate: aberto ? undefined : vibra,
+        vibrate: toca ? undefined : vibra,
         image: d.imagem, // Android mostra; iPhone ignora (a foto abre ao tocar)
         icon: "/icons/icon-192.png",
         data: { url: d.url || "/" },

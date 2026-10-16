@@ -20,6 +20,7 @@ import {
   type LicencaMsg,
 } from "@zelo/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { somPronto } from "./som";
 import { guardaRedeLenta, lembraRedeLenta, proximaRede, type RedeLenta } from "./video";
 
 export interface ChannelView {
@@ -293,6 +294,11 @@ export function useZeloSocket() {
     // Alerta de zona que chega como push com o painel aberto: o service worker repassa
         // (cobre o WebSocket reconectando). Só um ouvinte; nada roda parado.
     const doSw = (ev: MessageEvent) => {
+      // Pergunta do service worker antes de um push de zona: "você toca a sirene?"
+      if ((ev.data as { type?: string } | undefined)?.type === "somPronto?") {
+        ev.ports[0]?.postMessage(somPronto());
+        return;
+      }
       const m = ev.data as AlertaMsg | undefined;
       if (m?.type === "alerta" && m.visita) {
         setState((s) => (s.alerta?.visita === m.visita ? s : { ...s, alerta: m }));

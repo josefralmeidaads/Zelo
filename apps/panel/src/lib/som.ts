@@ -140,6 +140,11 @@ export function destravaSom(): void {
 
 export const somLiberado = () => ctx?.state === "running";
 
+/** O painel consegue tocar a sirene agora? (visível, áudio liberado por um toque e ligado). O
+ *  service worker pergunta antes de mandar o push de zona mudo: sem "sim", o push sai com o som
+ *  do aparelho (16/10: no celular o push saía mudo e a página não tocava — nenhum som). */
+export const somPronto = () => !document.hidden && destravado && ctx?.state === "running";
+
 function tom(c: AudioContext, freq: number, ini: number, dur: number, vol: number, tipo: OscillatorType) {
   const o = c.createOscillator();
   const g = c.createGain();

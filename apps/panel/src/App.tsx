@@ -614,8 +614,8 @@ export function App() {
                         Toque na imagem para marcar os cantos (mín. 3) · toque perto de uma reta para criar um canto
                         nela · <strong className="text-foreground">arraste</strong> um ponto para ajustar ·{" "}
                         <strong className="text-foreground">toque</strong> num ponto para tirá-lo. (
-                        {editor.pontos.length} ponto{editor.pontos.length === 1 ? "" : "s"}) Vale quando os{" "}
-                        <strong className="text-foreground">pés</strong> da pessoa entram na área.
+                        {editor.pontos.length} ponto{editor.pontos.length === 1 ? "" : "s"}) Vale quando{" "}
+                        <strong className="text-foreground">qualquer parte</strong> da pessoa (ou do cachorro) encosta na área.
                         {!detectar.has(camSel) && (
                           <span className="text-[color:var(--color-warn)]">
                             {" "}
