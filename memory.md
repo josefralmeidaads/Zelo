@@ -6,6 +6,68 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 **`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
 `backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
 
+## COMECE AQUI (17/10/2026, manhã)
+
+**Branch de trabalho: `feat/inferencia-caixa`.** Ela tem tudo: `etapa_final` + auditoria + ritmo rápido + os
+DADOS desta máquina (gravações, modelos, fotos, medições, registros) + as senhas cifradas. A `etapa_final` é a
+que a produção roda, mas NÃO tem os dados.
+
+### Rodar o prompt novo (outra conta do Claude, no PC do Zelo)
+
+1. Abra o Claude Code na pasta `C:\Users\ilumi\Documents\Zelo`.
+2. Cole esta mensagem:
+
+```text
+Leia o memory.md e o CLAUDE.md. Depois rode: git fetch origin e git checkout feat/inferencia-caixa.
+Em seguida execute o prompt de docs/prompt-zelo-completo.md inteiro (o bloco entre as cercas ```text),
+com FOCO = tudo, seguindo todas as regras dele. Lembre a regra do dono no memory.md: antes de qualquer
+teste pesado, me mostre a lista com a duração estimada e me pergunte quais rodar, em que ordem e em que
+horário. Comece pela Fase 0 e me mostre a tabela COMO ESTÁ antes de mudar qualquer coisa.
+```
+
+O que esperar: varredura e tabela "como está" (sem mexer em nada) → testes leves → pergunta sobre os testes
+pesados (quais, ordem, horário) → otimizações medidas → "como estava × como ficou".
+
+### Usar em OUTRO computador (sem esta máquina)
+
+1. Instalar: Node 22 (https://nodejs.org/pt-br/download), Git para Windows (https://git-scm.com/download/win;
+   traz o Git LFS e o gpg), pnpm (`npm install -g pnpm`), Python 3.12 + uv
+   (https://docs.astral.sh/uv/getting-started/installation/).
+2. Baixar tudo, com os arquivos grandes:
+   ```bash
+   git clone https://github.com/josefralmeidaads/Zelo.git
+   cd Zelo
+   git checkout feat/inferencia-caixa
+   git lfs install
+   git lfs pull
+   ```
+3. Senhas: `segredos/LEIA-ME.md` (gpg -d com a senha do dono; extrair o `.env` e o `.zelo-push.json` para a
+   raiz). Sem o `.env` o Zelo não acha as câmeras nem o alarme.
+4. Montar: `pnpm install`, `node scripts/build-se-mudou.mjs`, `cd apps/detector && uv sync`. Câmeras e rede
+   (Tailscale, DVR) seguem `BRIEFING.md`; licença, `docs/guia-licenca-completo.md`.
+5. A skill de terceiros, se quiser:
+   `git clone https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git .claude/skills/ui-ux-pro-max-skill`.
+
+## Dados desta máquina salvos no repositório (17/10/2026, o dono não terá mais acesso a ela)
+
+- **Senhas cifradas:** `segredos/zelo-segredos.tar.gpg` (gpg AES-256, senha do dono): `.env` e backups,
+  chaves do push, backup do DVR, certificados de teste. Como abrir: `segredos/LEIA-ME.md`. Nunca abertos no git.
+- **Git LFS** (`.gitattributes`): gravações (`apps/detector/gravacoes/`), modelos (`apps/detector/models/`,
+  `*.pt`), calibração INT8 (`apps/detector/calib/`), fotos e eventos (`.zelo-fotos/`, `.zelo-eventos/`).
+  Depois de clonar: `git lfs install` e `git lfs pull`.
+- **Git normal:** medições (`medicoes/`), registros (`logs/`), resultados das baterias
+  (`scripts/bateria/saida/`), estado do painel (`.zelo-estado.json`), backup diário (`.zelo-backup/`), licença
+  da instalação (`.zelo-licenca/`: cache, estado e auditoria; a licença em si é pública).
+- **Fora do repositório** (recriável): `.edge-profile/` (perfil do Edge com cookies; o atalho recria),
+  `node_modules`, `.venv`, `dist`, caches. A skill de terceiros `ui-ux-pro-max-skill` se baixa de novo:
+  `git clone https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git .claude/skills/ui-ux-pro-max-skill`
+  (versão usada: `1a2c459`).
+- Varredura antes do commit: nenhum valor de senha do `.env` nem a chave do push em nenhum arquivo aberto
+  (a senha do alarme tem 4 dígitos: os "achados" eram números de medidas).
+- **Licenças:** o repositório `josefralmeidaads/zelo-licencas` é **PÚBLICO** (GitHub Pages grátis exige; só ids
+  pseudônimos, datas, plano e contato). A **chave privada nunca esteve nesta máquina**: fica no PC do dono e no
+  backup do pendrive.
+
 ## REGRA DO DONO: a bateria pesada é ele quem agenda (17/10/2026)
 
 Antes de rodar qualquer teste PESADO (pilha cheia, recodificação, 3 navegadores sem tela, 2 h de carga,
