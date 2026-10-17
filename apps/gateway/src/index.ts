@@ -1201,7 +1201,9 @@ wss.on("connection", (ws, req) => {
         salvaEstado();
         detector.send({ type: "detectar", channels: estado.detectar });
         broadcast(msgEstado());
-        console.log(`[painel] detecção -> câmeras ${estado.detectar.join(",") || "nenhuma"}`);
+        // logHora, não console.log: sem a hora não dá para saber QUANDO a lista mudou (17/10,
+        // o canal 4 passou a detectar e só o conteúdo do arquivo denunciava, sem o horário).
+        logHora(`[painel] detecção -> câmeras ${estado.detectar.join(",") || "nenhuma"}`);
         break;
       }
       case "alarme":

@@ -91,9 +91,12 @@ Passo 5 "Conferindo as cameras"
 Start-Sleep 12
 try {
   $s = Invoke-RestMethod "http://127.0.0.1:$porta/saude" -TimeoutSec 15
-  $deteccao = @($s.cameras.PSObject.Properties | Where-Object { $_.Name -match '/deteccao$' })
-  $ligadas = @($deteccao | Where-Object { $_.Value.fase -eq 'streaming' }).Count
-  Bem "$ligadas de $($deteccao.Count) cameras detectando"
+  $comVideo = @($s.cameras.PSObject.Properties | Where-Object { $_.Value.fase -eq 'streaming' } |
+      ForEach-Object { ($_.Name -split '/')[0] } | Sort-Object -Unique).Count
+  $total = @($s.cameras.PSObject.Properties | ForEach-Object { ($_.Name -split '/')[0] } | Sort-Object -Unique).Count
+  Bem "$comVideo de $total cameras com imagem"
+  # quantas detectam e o teto quem diz (o stream aberto nao quer dizer que esteja inferindo)
+  Bem "$($s.teto.ativas) cameras detectando (teto $($s.teto.modo))"
   if ($s.licenca.estado -eq 'ativa') { Bem "licenca ativa" } else { Nota "licenca: $($s.licenca.estado)" }
   if ($s.detector_falou_ha_s -lt 15) { Bem "deteccao funcionando" } else { Mal "a deteccao nao deu sinal" }
 } catch { Nota "nao consegui ler os detalhes, mas o Zelo esta no ar" }
