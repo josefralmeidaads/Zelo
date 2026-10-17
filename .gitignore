@@ -48,3 +48,6 @@ scripts/bateria/saida/
 # registros da produção (scripts/reinicia-producao.ps1)
 logs/
 .zelo-backup/
+
+# licença desta instalação: cache, estado e auditoria do gateway (licenca.ts); é da máquina, não do código
+.zelo-licenca/
