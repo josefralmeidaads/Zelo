@@ -6,6 +6,14 @@ rem 11/10: o build de partida deixou de usar o turbo.exe (o Smart App Control do
 rem passou a bloquea-lo e o atalho parava aqui): scripts\build-se-mudou.mjs so usa o node.
 title ZELO_SECURY_LEVE
 cd /d "%~dp0.."
+rem 17/10: com a tarefa "Zelo" do Windows no ar, clicar neste atalho subia um SEGUNDO gateway e ele
+rem morria com a porta ocupada (erro cru na tela do cliente). Confere antes e avisa em portugues.
+node scripts\porta-livre.mjs
+if errorlevel 1 (
+  echo.
+  pause
+  exit /b 1
+)
 node scripts\build-se-mudou.mjs
 if errorlevel 1 (
   echo.
