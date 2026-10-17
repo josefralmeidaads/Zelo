@@ -92,6 +92,13 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 
 ## Estado vigente (17/10/2026)
 
+- **Atalhos (Área de Trabalho):** `ZELO SECURY (PAINEL PC)`, `(PAINEL CELULAR)` e `(REINICIAR)`,
+  os três com o ícone do Zelo. O de reiniciar chama `scripts/zelo-reiniciar.ps1` (5 passos em
+  português, 21 s; pula build e fumaça quando nada mudou). Recriar: `scripts/make-shortcuts.ps1`.
+- **Partida:** tarefa "Zelo" **ao logar** (sem gatilho de boot, decisão do dono); `servico.cmd`
+  espera o Tailscale conectar antes de subir (`scripts/espera-rede.mjs`, até 45 s, nunca bloqueia).
+- **Som:** sirene e campainha **nunca** saem juntas — uma espera a outra, pela hora de criação.
+
 - **Entrega ao cliente:** três atalhos na Área de Trabalho com o ícone do Zelo (`scripts/zelo.ico`,
   gerado por `scripts/gera-icones.py`): PAINEL_LEVE, **INICIAR-REINICIAR** (chama
   `reinicia-producao.ps1`) e TERMINAL (que recusa subir um 2º gateway com a porta ocupada). O painel

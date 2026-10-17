@@ -1,5 +1,21 @@
 # TODO
 
+## Otimização final (17/10/2026, tarde) — relatório em docs/relatorio-2026-10-17-otimizacao-final.md
+
+- [x] **Sirene nunca sai por cima da campainha** (defeito real; teste validado dos dois lados).
+- [x] **Partida ao logar esperando o Tailscale** (`scripts/espera-rede.mjs`; sem gatilho de boot).
+- [x] **3 atalhos** com o ícone do Zelo e botão de reiniciar em português (21 s).
+- [x] **Bateria completa sem pular teste**: som, dvr15, lote, caixa, celular, e2e, 2 h de carga,
+  fumaça. Sem vazamento de RAM; quedas voltando em 444–538 ms.
+- [ ] **DONO: o canal 4 está detectando desde 16:02** (mudança sua pelo painel). O CLAUDE.md diz que
+  não detecta. É 720p do DVR, o maior custo do detector — tirar pelo painel se não foi de propósito.
+- [ ] **DONO: DVR a 15 q/s = −17 pontos de um núcleo** (A/B intercalado de hoje). Maior ganho
+  disponível; depende de mexer no DVR.
+- [ ] **DONO: lote 2 na Garagem** = CPU por par 11,9 → 6,2 ms, saídas idênticas, **+110 MB de RAM**
+  (em 16/10 eram +306 MB). Cabe com 1,0–1,3 GB livres; não cabe com o app do Claude aberto.
+- [ ] O estresse de zonas (3 navegadores) satura a máquina e derruba 4–6 verificações do e2e no
+  celular emulado. Não é defeito em uso, mas impede fechar 185/185 sob carga.
+
 ## Entrega ao cliente (17/10/2026) — relatório em docs/relatorio-2026-10-17-entrega-cliente.md
 
 - [x] **Ícone do Zelo no painel e nos atalhos.** `favicon.ico` (16/32/48/64) + PNG de 32 desenhados

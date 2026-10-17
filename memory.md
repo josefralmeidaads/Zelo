@@ -6,6 +6,30 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 **`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
 `backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
 
+## RODADA FINAL DE OTIMIZAÇÃO (17/10/2026, tarde) — branch `feat/otimizacao-final`
+
+Relatório: `docs/relatorio-2026-10-17-otimizacao-final.md`.
+Volta: tag **`backup/2026-10-17-antes-otimizacao-final`**.
+
+- **Defeito real corrigido: a sirene saía POR CIMA da campainha.** Com a página oculta o alerta fica
+  pendente; ao voltar à frente o outro som sai pelo elemento `<audio>` e, quando o WebAudio religava,
+  `aoMudar` disparava o pendente pelo elemento dele — que toca por fora do WebAudio. Agora o pendente
+  volta por `toca()`, que espera a vez. Teste validado dos dois lados (sem a guarda ele FALHA).
+- **Partida ao logar (como o dono pediu, sem gatilho de boot)**, agora esperando o Tailscale:
+  `scripts/espera-rede.mjs` (até 45 s, nunca impede a partida; 3 caminhos validados).
+- **3 atalhos** com o ícone do Zelo: PAINEL PC, PAINEL CELULAR (janela de celular) e REINICIAR.
+  O botão de reiniciar leva **21 s**, fala português e confere câmeras e licença.
+- **Bateria completa, nada pulado** (14:37–17:29): som A·B·B·A, dvr15, lote, caixa, celular, e2e,
+  2 h de carga e fumaça. **Sem vazamento de RAM** (642 → 665 MB em 2 h); quedas de 4/7/12 s com as
+  8 conexões voltando em 444–538 ms.
+- **Ganhos grandes que dependem do dono:** DVR a 15 q/s = **−17 pontos de um núcleo**; lote 2 na
+  Garagem = CPU por par 11,9 → 6,2 ms com saídas idênticas, mas **+110 MB de RAM** (era +306).
+- **ATENÇÃO:** o dono pôs o **canal 4 para detectar** às 16:02 pelo painel (o CLAUDE.md diz que não
+  detecta). É 720p do DVR, o maior custo do detector — explica a CPU mais alta no fim do dia.
+- **Não acreditar em comparação de CPU entre horários diferentes nesta máquina:** mudou quem detecta
+  e quantos streams estão abertos. O que vale comparar é o q/s por câmera (igual) e as travadas
+  (23 → 10 no normal).
+
 ## RODADA DE ENTREGA AO CLIENTE (17/10/2026, manhã) — branch `feat/entrega-cliente`
 
 Relatório: `docs/relatorio-2026-10-17-entrega-cliente.md`. Volta: tag `backup/2026-10-17-antes-entrega`.
