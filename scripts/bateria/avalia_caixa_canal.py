@@ -11,7 +11,10 @@ Métricas, por latência:
 - fantasmas: caixa mostrada sem objeto da mesma classe por perto (IoU < 0,1), dentro e fora do zoom;
 - variante "desloca": a caixa andada pela velocidade do objeto até o quadro exibido (limite 0,4 s).
 Uso (de apps/detector): .venv/Scripts/python.exe -I ../../scripts/bateria/avalia_caixa_canal.py
-        <gravação.mkv> [--min 10] [--inicio 0] [--lat 40,120,300]
+        <gravação.mkv> [--min 10] [--inicio 0] [--lat 40,120,300] [--verdade cache.pkl]
+--verdade (17/10): guarda a verdade (que não depende do código nem do .env do Canal) na 1ª rodada e a
+reaproveita nas seguintes — comparar variantes custa só o Canal. O cache vale para a mesma gravação,
+--min e --inicio (conferido).
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pickle
 import statistics as st
 import sys
 import time as tempo_real
@@ -96,6 +100,7 @@ def main() -> int:
     ap.add_argument("--inicio", type=float, default=0.0)
     ap.add_argument("--lat", default="40,120,300")
     ap.add_argument("--saida", default="")
+    ap.add_argument("--verdade", default="")
     a = ap.parse_args()
     psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
     lats = [int(x) / 1000 for x in a.lat.split(",")]
@@ -143,6 +148,13 @@ def main() -> int:
     publicadas: list[tuple[float, list[dict]]] = []  # (instante, lista) a cada troca da lista
     ultima = None
     exibidos: list[tuple[float, list[dict]]] = []  # (instante, verdade)
+    chave_v = (Path(a.video).name, a.min, a.inicio)
+    cache = None
+    if a.verdade and Path(a.verdade).exists():
+        cache = pickle.loads(Path(a.verdade).read_bytes())
+        if cache.get("chave") != chave_v:
+            raise SystemExit(f"cache da verdade é de outra gravação/trecho: {cache.get('chave')}")
+        exibidos = cache["exibidos"]
     w0 = tempo_real.time()
     for f in c.decode(s):
         t = float(f.time or 0)
@@ -160,7 +172,7 @@ def main() -> int:
         if lista != ultima:
             publicadas.append((r, lista))
             ultima = lista
-        if r >= prox:
+        if r >= prox and cache is None:
             prox += 1 / EXIBE
             img = _bgr(f)
             dets = canal.model.infer(img)
@@ -168,6 +180,8 @@ def main() -> int:
                 dets = zoom.junta(dets, canal.model.infer_extra(zoom.recorte(img)))
             exibidos.append((r, _filtra(dets, canal.state.toggles, canal._ignorar, canal._ignorar_tip)))
     c.close()
+    if a.verdade and cache is None:
+        Path(a.verdade).write_bytes(pickle.dumps({"chave": chave_v, "exibidos": exibidos}))
     print(f"{nome}: canal {ch}, {len(exibidos)} quadros exibidos, {len(publicadas)} listas publicadas, "
           f"{inferencias[0]} inferências do canal, "
           f"{(tempo_real.time() - w0) / 60:.1f} min de máquina; zoom {'sim' if zoom else 'não'}", flush=True)
@@ -230,7 +244,8 @@ def main() -> int:
     if a.saida:
         with open(a.saida, "a", encoding="utf-8") as fh:
             fh.write(json.dumps({"video": nome, "min": a.min, "inicio": a.inicio, "inferencias": inferencias[0],
-                                 "rapido": os.environ.get("ZELO_DETECT_RAPIDO", ""), **res}, ensure_ascii=False) + "\n")
+                                 "rapido": os.environ.get("ZELO_DETECT_RAPIDO", ""),
+                                 "variante": os.environ.get("VARIANTE", ""), **res}, ensure_ascii=False) + "\n")
     return 0
 
 
