@@ -194,6 +194,14 @@ function aoMudar(): void {
     const p = pendente;
     pendente = null;
     if (p && agora < p.ate) {
+      // NUNCA os dois ao mesmo tempo (pedido do dono, 17/10). Aqui o som pendente disparava direto
+      // ao religar o áudio, sem olhar se o OUTRO ainda estava saindo — e o elemento <audio> toca
+      // independente do estado do WebAudio, então dava para ouvir a sirene por cima da campainha.
+      // Com o outro ocupado, volta pela porta de sempre (toca), que espera a vez.
+      if (ocupadoAte(p.tipo) > agora) {
+        void toca(p.tipo).then((ok) => p.resolve?.(ok));
+        return;
+      }
       // Voltou de "suspenso" (o iPhone na volta do segundo plano) com o contexto suspeito: o elemento
       // <audio> liberado é o caminho que toca de verdade; o WebAudio pode estar "running" e mudo.
       if (suspeito && elementoLivre && !document.hidden) {

@@ -398,3 +398,42 @@ test("a ordem de criação do alerta manda na fila, e o som sozinho sai sem espe
   assert.ok(Number(ordem[0].split(" ")[1]) < 400, `o 1º som sai sem janela de espera (${ordem[0]})`);
   assert.ok(Number(ordem[1].split(" ")[1]) >= 2700, `a sirene esperou a campainha acabar (${ordem[1]})`);
 });
+
+test("os dois sons NUNCA saem juntos, nem quando o audio religa com o outro tocando (17/10)", async () => {
+  // Pedido do dono: um sempre espera o outro terminar. A brecha: com a pagina OCULTA o alerta fica
+  // pendente (o elemento <audio> nao vale oculto); ao voltar a frente o outro som sai pelo elemento
+  // e, quando o WebAudio religa, o pendente disparava POR CIMA — pelo seu proprio elemento <audio>,
+  // que toca por fora do WebAudio. Sem a guarda em aoMudar, este teste falha.
+  g.Audio = AudioFalso;
+  desloca += 12_000;
+  demoraNovos = 0;
+  outroToque();
+  som.destravaSom(true);
+  await espera(30);
+
+  // 1) pagina oculta e audio suspenso: a invasao fica PENDENTE (o elemento nao vale oculto)
+  doc.hidden = true;
+  som.saiuDaFrente();
+  ctx.demora = -1;
+  ctx.muda("suspended");
+  const invasao = som.toca("invasao");
+  await espera(60);
+
+  // 2) volta a frente e a campainha sai pelo elemento <audio>, tocando ~2,7 s
+  doc.hidden = false;
+  const antes = AudioFalso.tocados.length;
+  void som.toca("campainha");
+  await espera(150);
+  assert.ok(AudioFalso.tocados.length > antes, "a campainha saiu pelo elemento");
+
+  // 3) o WebAudio religa no meio da campainha: a sirene nao pode entrar por cima, nem pelo
+  //    WebAudio nem por um SEGUNDO elemento <audio>
+  const durante = AudioFalso.tocados.length;
+  ctx.osciladores = 0;
+  ctx.demora = 0;
+  ctx.muda("running");
+  await espera(400);
+  assert.equal(ctx.osciladores, 0, "a sirene entrou por cima da campainha (WebAudio)");
+  assert.equal(AudioFalso.tocados.length, durante, "a sirene entrou por cima da campainha (elemento)");
+  await invasao;
+});
