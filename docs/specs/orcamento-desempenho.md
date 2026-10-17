@@ -197,3 +197,11 @@ pausas que sobram são quadros atrasados 250–800 ms no caminho câmera → int
 Medido e pendente de decisão do dono: **DVR a 15 q/s** (detector −23 pontos de um núcleo com as câmeras
 fechadas, −28 com 8 ao vivo; zona rápida 66 → 133 ms). Testes pesados só à noite: de dia derrubam a
 produção (limite de energia do notebook).
+
+## Medido em 17/10 (ritmo rápido; detalhes em `docs/relatorio-2026-10-17-inferencia-caixa.md`)
+
+- **10/s nos canais 1 e 2 custam +6,6 pontos de um núcleo** (pilha, trânsito de dia): não é crítico. Fica.
+- Rejeitados para a caixa (cada um corta inferência e a caixa perde mais o veículo): 8/s e 7/s; acelerar só
+  a partir de 0,2 quadro/s; ritmo proporcional à velocidade; zoom do canal 1 no ritmo normal
+  (`ZELO_ZOOM_HZ=5`: −15%, perdida 10,8 → 12,2%; avisos e zonas iguais); velocidade suavizada da caixa
+  (`ZELO_VEL_SUAVE`: piora sempre). Linha quase reta: ~1,5 ponto de caixa perdida a cada −15% de inferências.

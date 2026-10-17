@@ -1,5 +1,13 @@
 # TODO
 
+## Inferência do ritmo rápido × caixa (17/10/2026) — relatório em docs/relatorio-2026-10-17-inferencia-caixa.md
+
+- [x] Medido: os 10/s nos canais 1 e 2 custam +6,6 pontos de um núcleo (não é crítico); todo corte de
+  inferência medido faz a caixa perder mais o veículo. Produção sem mudança; ajustes no `.env.example`.
+- [ ] Medir a produção com trânsito de dia: `node scripts/bateria/ritmo-producao.mjs 300 1,2` (inferências/s,
+  tempo no ritmo rápido, idade da caixa, velocidade de quem anda) — só assiste.
+- [ ] GPU do ritmo rápido no A/B (`ab-ritmo.sh` mede só CPU e RAM).
+
 ## Otimização no PC do Zelo (16/10/2026) — relatório em docs/relatorio-2026-10-16-otimizacao.md
 
 - [x] **Caixa atrasada: corrigida e em produção (16/10, `7898f32`).** O detector manda a velocidade de quem
