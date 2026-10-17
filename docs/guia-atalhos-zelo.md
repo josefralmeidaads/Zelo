@@ -143,6 +143,7 @@ apps\detector\.venv\Scripts\python.exe -I scripts\gera-icones.py
 
 | o quê | link |
 |---|---|
+| **Tudo num arquivo só (.zip, MD + PDF)** | https://github.com/josefralmeidaads/Zelo/raw/feat/otimizacao-final/docs/zelo-guias-2026-10-17.zip |
 | Este guia (MD) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-atalhos-zelo.md |
 | Este guia (PDF) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-atalhos-zelo.pdf |
 | Guia da licença (MD) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-licenca-completo.md |

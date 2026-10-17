@@ -16,6 +16,12 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 Os dois guias trazem a tabela "links para baixar" apontando para a branch `feat/otimizacao-final`
 (repositório PRIVADO: abrir logado no GitHub). Se a branch mudar, **atualizar os links nos dois**.
 
+**Pacote com tudo:** `docs/zelo-guias-2026-10-17.zip` (921 KB, 15 arquivos, cada documento em MD e
+PDF), em 3 pastas — `1-para-o-cliente`, `2-para-o-dono`, `3-relatorios` — mais um `LEIA-ME.md`.
+Refazer depois de mexer em qualquer guia: gerar os PDFs com `scripts/md-pdf.mjs`, montar as 3
+pastas e `Compress-Archive`. Os guias apontam para o zip, então **o zip precisa ser refeito depois
+de regerar os PDFs**, nessa ordem.
+
 **Resumo dos ícones (todos com o escudo verde, `scripts/zelo.ico`):**
 - `ZELO SECURY (PAINEL PC)` — o do dia a dia, abre as câmeras;
 - `ZELO SECURY (PAINEL CELULAR)` — mesma tela em janela de celular, para conferir no PC;

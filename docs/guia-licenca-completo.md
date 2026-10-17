@@ -49,6 +49,7 @@ A política completa está em `docs/licenciamento.md`.
 
 | o quê | link |
 |---|---|
+| **Tudo num arquivo só (.zip, MD + PDF)** | https://github.com/josefralmeidaads/Zelo/raw/feat/otimizacao-final/docs/zelo-guias-2026-10-17.zip |
 | **Este guia da licença (PDF)** | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-licenca-completo.pdf |
 | Este guia da licença (MD) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-licenca-completo.md |
 | **Guia dos ícones da Área de Trabalho (PDF)** | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-atalhos-zelo.pdf |
