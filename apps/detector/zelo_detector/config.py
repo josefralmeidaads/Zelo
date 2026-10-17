@@ -331,6 +331,28 @@ class Config:
         return max(1, min(15, _int("ZELO_DETECT_RAPIDO_FPS", 10)))
 
     @property
+    def rapido_v(self) -> float:
+        """Velocidade (fração do quadro/s) a partir da qual um veículo acelera a detecção."""
+        return max(0.0, _float("ZELO_RAPIDO_V", 0.1))
+
+    @property
+    def rapido_segura_s(self) -> float:
+        """Quanto tempo o ritmo rápido fica depois do último veículo andando."""
+        return max(0.0, min(5.0, _float("ZELO_RAPIDO_SEGURA_S", 1.0)))
+
+    @property
+    def rapido_inf_max_ms(self) -> float:
+        """Trava do ritmo rápido: com a inferência média da câmera acima disso, volta ao normal (máquina
+        apertada). Medidores nas gravações a sobem para o resultado não depender da carga do momento."""
+        return max(1.0, _float("ZELO_RAPIDO_INF_MAX_MS", 60.0))
+
+    @property
+    def rapido_v_cheio(self) -> float:
+        """Ritmo proporcional à velocidade (17/10): de ZELO_RAPIDO_V (ritmo normal) até esta velocidade
+        (ritmo rápido cheio), em linha reta; 0 = desligado (qualquer veículo andando leva ao cheio)."""
+        return max(0.0, _float("ZELO_RAPIDO_V_CHEIO", 0.0))
+
+    @property
     def duas_lentes(self) -> frozenset[int]:
         """Câmeras de duas lentes empilhadas (a imagem é uma em cima da outra): cada metade
         vira uma inferência (camera.Canal._infere). ZELO_DUAS_LENTES="6"."""

@@ -363,10 +363,15 @@ RAPIDO_SEGURA_S = 1.0
 RAPIDO_INF_MAX_MS = 60.0
 
 
-def _veiculo_andando(lista: list[dict]) -> bool:
-    return any(
-        d["cls"] in ("CARRO", "MOTO") and (d.get("vx", 0) ** 2 + d.get("vy", 0) ** 2) ** 0.5 >= RAPIDO_V
-        for d in lista
+def _veiculo_andando(lista: list[dict], v_min: float = RAPIDO_V) -> bool:
+    return _vel_veiculo(lista) >= v_min
+
+
+def _vel_veiculo(lista: list[dict]) -> float:
+    """Velocidade (fração do quadro/s) do veículo mais rápido da lista; 0 sem veículo andando."""
+    return max(
+        ((d.get("vx", 0) ** 2 + d.get("vy", 0) ** 2) ** 0.5 for d in lista if d["cls"] in ("CARRO", "MOTO")),
+        default=0.0,
     )
 
 
@@ -464,6 +469,12 @@ class Canal:
         # ZELO_DETECT_RAPIDO: esta câmera detecta mais rápido enquanto há veículo andando
         self._rapido_hz = cfg.detect_rapido_fps if channel in cfg.detect_rapido else 0
         self._rapido_ate = 0.0
+        self._rapido_alvo = 0.0  # ritmo rápido em vigor (o proporcional guarda o maior por um tempo)
+        self._rapido_alto_ate = 0.0
+        self._rapido_v = cfg.rapido_v
+        self._rapido_segura = cfg.rapido_segura_s
+        self._rapido_v_cheio = cfg.rapido_v_cheio
+        self._rapido_inf_max = cfg.rapido_inf_max_ms
         self._det_hz = float(max(cfg.detect_fps, 1))
         self._inf_media = 0.0
         self._portao = Portao() if cfg.movimento else None
@@ -955,13 +966,26 @@ class Canal:
         emit_quadro(cab, dados)
 
     def _ritmo_rapido(self, lista: list[dict], now: float, infer_ms: float) -> None:
-        """ZELO_DETECT_RAPIDO: 10/s enquanto há veículo andando (e 1 s depois), se a inferência média
-        desta câmera não passar de RAPIDO_INF_MAX_MS; senão o ritmo de sempre."""
+        """ZELO_DETECT_RAPIDO: ritmo rápido enquanto há veículo andando (e ZELO_RAPIDO_SEGURA_S depois),
+        se a inferência média desta câmera não passar de RAPIDO_INF_MAX_MS; senão o ritmo de sempre.
+        Com ZELO_RAPIDO_V_CHEIO o ritmo cresce com a velocidade do veículo mais rápido (devagar = quase o
+        normal; rápido = o cheio): a caixa que anda já cobre o veículo devagar."""
         self._inf_media = infer_ms if not self._inf_media else 0.8 * self._inf_media + 0.2 * infer_ms
-        if _veiculo_andando(lista):
-            self._rapido_ate = now + RAPIDO_SEGURA_S
-        rapido = now < self._rapido_ate and self._inf_media <= RAPIDO_INF_MAX_MS
-        hz = float(self._rapido_hz if rapido else max(self.cfg.detect_fps, 1))
+        base = float(max(self.cfg.detect_fps, 1))
+        v = _vel_veiculo(lista)
+        if v >= self._rapido_v:
+            if self._rapido_v_cheio > self._rapido_v:
+                f = min(1.0, (v - self._rapido_v) / (self._rapido_v_cheio - self._rapido_v))
+                alvo = round(base + (self._rapido_hz - base) * f)
+            else:
+                alvo = float(self._rapido_hz)
+            # o ritmo mais alto vale por ZELO_RAPIDO_SEGURA_S; depois cede ao do veículo de agora
+            if alvo >= self._rapido_alvo or now >= self._rapido_alto_ate:
+                self._rapido_alvo = alvo
+                self._rapido_alto_ate = now + self._rapido_segura
+            self._rapido_ate = now + self._rapido_segura
+        rapido = now < self._rapido_ate and self._inf_media <= self._rapido_inf_max
+        hz = float(max(self._rapido_alvo, base) if rapido else base)
         if hz != self._det_hz:
             self._det_hz = hz
             self._det_cad.define_hz(hz)
