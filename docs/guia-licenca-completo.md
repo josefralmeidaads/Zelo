@@ -45,6 +45,19 @@ A política completa está em `docs/licenciamento.md`.
 | Ajuda do GitHub Pages | se algo no passo A5 não bater | https://docs.github.com/pt/pages/getting-started-with-github-pages/creating-a-github-pages-site |
 | Código do Zelo | repositório | https://github.com/josefralmeidaads/Zelo |
 
+### Baixar os guias
+
+| o quê | link |
+|---|---|
+| **Este guia da licença (PDF)** | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-licenca-completo.pdf |
+| Este guia da licença (MD) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-licenca-completo.md |
+| **Guia dos ícones da Área de Trabalho (PDF)** | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-atalhos-zelo.pdf |
+| Guia dos ícones da Área de Trabalho (MD) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/guia-atalhos-zelo.md |
+| Instalação do zero | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/BRIEFING.md |
+
+> O repositório é **privado**: abra os links já logado no GitHub. Os mesmos arquivos estão na pasta
+> `docs\` do computador do Zelo.
+
 No computador do cliente o Zelo já está instalado (ver `BRIEFING.md`). Para a licença, lá só é preciso o
 que o Zelo já usa.
 

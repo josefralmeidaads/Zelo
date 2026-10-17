@@ -6,6 +6,23 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 **`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
 `backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
 
+## GUIAS PARA O CLIENTE E PARA O DONO (17/10/2026)
+
+| para | arquivo | gerar o PDF de novo |
+|---|---|---|
+| **cliente: os 3 ícones da Área de Trabalho e em que ordem clicar** | `docs/guia-atalhos-zelo.md` + `.pdf` | `node scripts/md-pdf.mjs docs/guia-atalhos-zelo.md` |
+| **dono: licença nova (partes A–C) e renovação mensal (parte D)** | `docs/guia-licenca-completo.md` + `.pdf` | `node scripts/md-pdf.mjs docs/guia-licenca-completo.md` |
+
+Os dois guias trazem a tabela "links para baixar" apontando para a branch `feat/otimizacao-final`
+(repositório PRIVADO: abrir logado no GitHub). Se a branch mudar, **atualizar os links nos dois**.
+
+**Resumo dos ícones (todos com o escudo verde, `scripts/zelo.ico`):**
+- `ZELO SECURY (PAINEL PC)` — o do dia a dia, abre as câmeras;
+- `ZELO SECURY (PAINEL CELULAR)` — mesma tela em janela de celular, para conferir no PC;
+- `ZELO SECURY (REINICIAR)` — só quando algo está errado; 5 passos em português, ~20 s.
+- **Não existe ícone para LIGAR:** o Zelo sobe sozinho ao entrar no Windows. Recriar os três:
+  `powershell -ExecutionPolicy Bypass -File scripts\make-shortcuts.ps1`.
+
 ## RODADA FINAL DE OTIMIZAÇÃO (17/10/2026, tarde) — branch `feat/otimizacao-final`
 
 Relatório: `docs/relatorio-2026-10-17-otimizacao-final.md`.
