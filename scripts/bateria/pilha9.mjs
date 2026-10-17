@@ -99,6 +99,13 @@ for (let i = 1; i <= 4; i++) {
     // (ex.: as mesmas gravações recodificadas a 30 e a 15 q/s, para medir o DVR a 15 sem tocar nele).
     env[`ZELO_ARQUIVO_${i}`] = `${process.env.DVR_PRINCIPAL}/${a}.mkv|${G}/sub2-${a}.mkv`;
   } else env[`ZELO_ARQUIVO_${i}`] = `${G}/${a}.dav|${G}/sub2-${a}.mkv`;
+  // PILHA_ARQUIVO_<n>=<gravação> (17/10): o canal lê esta gravação nos dois papéis (ex.: as de 16/10 dos
+  // canais 1 e 2 para medir o custo do ritmo rápido com o trânsito de verdade)
+  if (process.env[`PILHA_ARQUIVO_${i}`]) {
+    const f = process.env[`PILHA_ARQUIVO_${i}`];
+    env[`ZELO_ARQUIVO_${i}`] = `${f}|${f}`;
+    env[`ZELO_RTSP_${i}`] = "";
+  }
 }
 for (let n = 5; n <= Math.min(7, CAMS); n++) {
   const porta = 8600 + n * 10;

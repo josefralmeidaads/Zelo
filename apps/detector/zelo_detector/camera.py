@@ -375,7 +375,10 @@ def _vel_veiculo(lista: list[dict]) -> float:
     )
 
 
-def _com_velocidade(agora: list[dict], antes: list[dict], dt: float) -> list[dict]:
+def _com_velocidade(agora: list[dict], antes: list[dict], dt: float, suave: float = 0.0) -> list[dict]:
+    """vx/vy de cada caixa pela do mesmo objeto na inferência anterior. `suave` (ZELO_VEL_SUAVE, 17/10):
+    peso da velocidade anterior do mesmo objeto — o tremor da caixa entre duas inferências não vira
+    velocidade inteira."""
     if not antes or dt <= 0 or dt > VEL_DT_MAX:
         return agora
     out = []
@@ -392,6 +395,9 @@ def _com_velocidade(agora: list[dict], antes: list[dict], dt: float) -> list[dic
             a = melhor[1]
             vx = (cx - a["x"] - a["w"] / 2) / dt
             vy = (cy - a["y"] - a["h"] / 2) / dt
+            if suave > 0 and ("vx" in a or "vy" in a):
+                vx = (1 - suave) * vx + suave * a.get("vx", 0.0)
+                vy = (1 - suave) * vy + suave * a.get("vy", 0.0)
             if VEL_MIN <= (vx * vx + vy * vy) ** 0.5 <= VEL_MAX:
                 d = {**d, "vx": round(vx, 3), "vy": round(vy, 3)}
         out.append(d)
@@ -501,6 +507,11 @@ class Canal:
         regiao = cfg.zoom.get(channel)
         self._zoom = Zoom(regiao) if regiao else None
         self._zoom_ultimas: list[Detection] = []
+        # O zoom (gente miúda ao fundo) não acompanha o ritmo rápido dos veículos (17/10): no máximo
+        # ZELO_ZOOM_HZ por segundo; 0 = a cada inferência, como antes.
+        self._zoom_intervalo = 1.0 / cfg.zoom_hz if cfg.zoom_hz > 0 else 0.0
+        self._zoom_t = -1e9
+        self._vel_suave = cfg.vel_suave  # lida uma vez: a velocidade sai a cada inferência
         self._zoom_fracas: list[Detection] = []
         self._emit_cad = _Cadencia(cfg.display_fps, folga=cfg.vivo_folga)
         # Último quadro exibido ao vivo (imagem, caixas, instante): vira a foto
@@ -752,7 +763,7 @@ class Canal:
                 if self._farol is not None and mini is not None:
                     lista += self._clarao(mini, lista)
                 if self.cfg.caixa_anda:
-                    lista = _com_velocidade(lista, self._vel_ant, now - self._vel_t)
+                    lista = _com_velocidade(lista, self._vel_ant, now - self._vel_t, self._vel_suave)
                     self._vel_ant, self._vel_t = lista, now
                 st.boxes.ts = now
                 st.boxes.lista = lista
@@ -1041,7 +1052,11 @@ class Canal:
             # em IR o zoom só onde foi medido bom (ZELO_ZOOM_IR)
             self._zoom_ultimas = self._zoom_fracas = []
             return dets
-        if self._zoom.precisa(mini, now) or forca:
+        # folga de 1/4 do intervalo: os quadros chegam de 33 em 33 ms e a 5/s o intervalo entre detecções
+        # varia 167–233 ms (nenhuma deixa de levar o zoom); a 10/s fica uma sim, uma não
+        no_ritmo = now - self._zoom_t >= 0.75 * self._zoom_intervalo
+        if forca or (no_ritmo and self._zoom.precisa(mini, now)):
+            self._zoom_t = now
             # Sem movimento na região, as caixas do último zoom continuam valendo (menos na
             # inferência de confirmação, que tem de olhar de novo).
             # _zoom_ultimas fica em coordenadas do RECORTE: quem leva ao quadro inteiro é o

@@ -36,9 +36,21 @@ def test_velocidade_impossivel_e_casamento_errado():
     assert "vx" not in d
 
 
+def test_velocidade_suavizada():
+    antes = [{**caixa("CARRO", 0.50, 0.40), "vx": -0.3, "vy": 0.0}]
+    agora = [caixa("CARRO", 0.40, 0.40)]  # agora: -0,5/s; antes: -0,3/s
+    (d,) = _com_velocidade(agora, antes, 0.2, suave=0.5)
+    assert abs(d["vx"] - (-0.4)) < 1e-6
+    (d,) = _com_velocidade(agora, antes, 0.2)  # sem suavizar: como em 16/10
+    assert abs(d["vx"] - (-0.5)) < 1e-6
+    (d,) = _com_velocidade(agora, [caixa("CARRO", 0.50, 0.40)], 0.2, suave=0.5)  # sem velocidade antes
+    assert abs(d["vx"] - (-0.5)) < 1e-6
+
+
 if __name__ == "__main__":
     test_carro_rapido_ganha_velocidade()
     test_parado_e_tremor_sem_velocidade()
     test_outra_classe_longe_ou_buraco_nao_casam()
     test_velocidade_impossivel_e_casamento_errado()
+    test_velocidade_suavizada()
     print("ok")

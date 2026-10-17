@@ -341,6 +341,19 @@ class Config:
         return max(0.0, min(5.0, _float("ZELO_RAPIDO_SEGURA_S", 1.0)))
 
     @property
+    def zoom_hz(self) -> float:
+        """Teto de inferências do zoom por segundo (17/10; 0 = a cada inferência, o padrão). Com 5 o zoom do
+        fundo da rua não acompanha o ritmo rápido: canal 1 −15% de inferências, mas a caixa perde o
+        veículo ao fundo 10,8 → 12,2% (o zoom também acha veículo): fica desligado."""
+        return max(0.0, _float("ZELO_ZOOM_HZ", 0.0))
+
+    @property
+    def vel_suave(self) -> float:
+        """Peso da velocidade anterior do mesmo objeto na velocidade da caixa (0 = só as duas últimas
+        inferências, como em 16/10)."""
+        return max(0.0, min(0.9, _float("ZELO_VEL_SUAVE", 0.0)))
+
+    @property
     def rapido_inf_max_ms(self) -> float:
         """Trava do ritmo rápido: com a inferência média da câmera acima disso, volta ao normal (máquina
         apertada). Medidores nas gravações a sobem para o resultado não depender da carga do momento."""
