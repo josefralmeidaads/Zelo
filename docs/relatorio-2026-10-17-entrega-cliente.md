@@ -69,7 +69,7 @@ Painel 42/42, gateway 81/81, tipos limpos nos dois, 17 arquivos de teste do dete
 
 1. **Todas as zonas estavam desligadas desde 07:18 de hoje** (6 toques no painel). Zona desligada
    nem chega ao detector: o Zelo ficou 1h50 sem poder alertar nada. Religadas a pedido do dono às
-   09:35. Os avisos de pessoa/veículo seguem desligados em 3, 4, 5, 6 e 8 — escolha do dono.
+   10:26:44 (3h08 sem poder alertar). Os avisos de pessoa/veículo seguem desligados em 3, 4, 5, 6 e 8 — escolha do dono.
 2. **RAM apertada.** O detector usa 692–722 MB privados e a RAM livre chega a 565 MB no econômico;
    o Auto precisa de mais de 550 MB para ficar no 26s. O WorkingSet do detector (135 MB) é muito
    menor que a RAM privada: o Windows está paginando o processo. Com o app do Claude fechado sobra
@@ -161,9 +161,113 @@ Saída em `scripts/bateria/saida/noite/e2e.log`.
 | `licenca-painel.mjs` | TUDO OK — "verificar agora" mostra "Licença renovada", mesma data na seção e na mensagem, celular volta a receber vídeo sem recarregar (231 quadros em 2 s) |
 | `abertura-pc.mjs --vezes 5` | TUDO OK — 5 aberturas, **nenhuma câmera congelada**; 1ª imagem 351–442 ms (até 1.335 ms nas Xiongmai na 1ª vez), maior parada 149–320 ms |
 
-## 5. O que mudou nesta rodada
+## 5. Frente C — celular em rede móvel
 
-(preenchido ao fim de cada frente)
+`HORA_INICIO=0 bash scripts/bateria/noite.sh celular`, 11:21–11:46, pilha 4801 com 8 câmeras e 6
+detectando, `medir4g.mjs` entrando como **aparelho de fora** (`x-forwarded-for`), 5 perfis de rede,
+2 rodadas de cada modo, intercaladas (auto-1 · econ-1 · auto-2 · econ-2), 60 s por perfil.
+
+| rede | modo | q/s por câmera | pior câmera | s abaixo de 11 q/s | atraso p50/p95 | Mbps | alerta p50 |
+|---|---|---|---|---|---|---|---|
+| 4G rápido e estreito 5 Mbps | auto | 13,9 | 12,0 | 2,5 / 472 | 18,5 / 29,5 ms | 1,67 | 52 ms |
+| | econômico | 13,9 | 12,0 | 1,5 / 472 | 17,5 / 28,5 ms | 1,63 | 49,5 ms |
+| 4G bom e nervoso 20–70 Mbps | auto | 13,9 | 12,1 | 6,5 / 472 | 67 / 203,5 ms | 1,81 | 115 ms |
+| | econômico | 13,9 | 11,9 | 12 / 472 | 67 / 209 ms | 1,60 | 112,5 ms |
+| 4G bom 8 Mbps | auto | 13,9 | 11,9 | 1,5 / 472 | 48,5 / 58 ms | 1,84 | 79 ms |
+| | econômico | 13,9 | 12,0 | 0,5 / 472 | 47,5 / 57 ms | 1,63 | 72 ms |
+| 4G médio e nervoso 2–8 Mbps | auto | 13,2 | 11,4 | 89,5 / 472 | 149,5 / 613,5 ms | 1,69 | 226,5 ms |
+| | econômico | 13,5 | 11,7 | 59 / 476 | 93,5 / 473 ms | 1,58 | 123,5 ms |
+| 4G médio 3 Mbps | auto | 13,4 | 11,4 | 92 / 472 | 104 / 554 ms | 1,57 | 131 ms |
+| | econômico | 13,7 | 11,9 | 64,5 / 476 | 85,5 / 505 ms | 1,61 | 343 ms |
+
+**O "Automático" está escolhendo certo:** em todos os 5 perfis ele passou ao econômico (H.264) por
+conta própria — todas as linhas de hoje vieram com `tipos: {"video": …}`. As 8 câmeras ao vivo cabem
+em **1,6–1,8 Mbps** e entregam **13,2–13,9 q/s**, com a pior câmera sempre **acima do piso de 11**.
+
+Limite honesto: nas duas redes ruins (3 Mbps e 2–8 Mbps nervosa) o q/s cai abaixo de 11 em 13–19%
+dos segundos medidos (59–92 s de 472), com o atraso p95 indo a 0,5–0,6 s. Nas outras três redes isso
+fica em 0,1–2,5%.
+
+**Armadilha registrada:** `scripts/bateria/saida/noite/celular.jsonl` **acumula rodadas**. Na
+primeira leitura eu misturei as 20 linhas da rodada anterior com as 20 de hoje e cheguei à conclusão
+errada de que o "Automático" não estava trocando de modo. Só valem as últimas 20 linhas (as de hoje
+vêm com `tipos.video`; as antigas, com `tipos.frame`).
+
+## 6. Zonas e som em uso de verdade (produção, 11:15–11:47)
+
+Enquanto a bateria rodava na pilha, o dono testou no celular. A produção registrou:
+
+- Alertas de zona saindo normalmente: campainha do Canal 3 e da Garagem, invasão da Chácara.
+- Android tocando o som: `campainha: tocou (relógio andou 400 ms em 400; running)`.
+- Um caso às 11:23:24 de `RELÓGIO PARADO (mudo?)` — e a **reserva `<audio>` cobriu**
+  (`tocou pelo elemento de áudio`). É a correção de 16/10 funcionando em campo.
+- A zona 3/invasão foi desligada pelo dono às 11:15:40 e **continua desligada** — não mexi.
+
+## 7. O que mudou nesta rodada
+
+| mudança | antes | depois | custo |
+|---|---|---|---|
+| favicon do painel | só PNG de 192 px (borrado em 16/32) | `favicon.ico` 16/32/48/64 + PNG de 32, desenhados em cada tamanho | +9 KB no painel, servidos uma vez |
+| ícone dos atalhos | `cmd.exe` e Edge | escudo do Zelo (`scripts/zelo.ico`) nos três | 0 |
+| atalho de iniciar/reiniciar | não existia | `ZELO_SECURY_LEVE(INICIAR-REINICIAR)` → `reinicia-producao.ps1`, janela com o resultado | 0 |
+| atalho TERMINAL com o Zelo no ar | subia um 2º gateway e morria com a porta ocupada | `porta-livre.mjs` recusa e explica o que fazer | ~30 ms na partida |
+| som de dois alertas | fila pela ordem de chegada | fila pela hora de **criação** do alerta (`ts`) | 0 (janela de espera medida e rejeitada) |
+| credencial da câmera Xiongmai no registro | `user=<usuário>` saía inteiro | `user=***`, como a senha | 0 |
+| ritmo dos canais 1 e 2 | 10/s (não medido acima disso) | 10/s **confirmado como teto**; 12 e 15/s rejeitados | 0 (nada mudou) |
+| `instala-servico.ps1` | só gatilho de logon; falhava em silêncio | opção `-AoLigar` (boot, como SYSTEM) e recusa clara sem administrador | 0 |
+
+## 8. COMO FICOU
+
+Produção reconstruída e reiniciada às 11:51 por `scripts\reinicia-producao.ps1` (build + fumaça na
+pilha + reinício + conferência). Conferido depois: `/saude` ok, licença **ativa**, teto Automático
+com 6 ativas, 8 câmeras entregando quadro, detector com 3,38 s de CPU em 8 s e 296 MB,
+`favicon.ico` servido em `http://localhost:4800/favicon.ico` (HTTP 200, 7.878 bytes).
+
+Retrato de depois: `medicoes/2026-10-17_1153_base-depois/`, mesma ferramenta e mesmas 2 rodadas.
+
+| fase | | detector CPU | detector RAM | gateway CPU/RAM | GPU | RAM livre | q/s médio | travadas |
+|---|---|---|---|---|---|---|---|---|
+| parado | antes | 102,6% | 698 MB | 5,8% / 34 MB | 10,4% | 827 MB | — | — |
+| | depois | 39,9% | 649 MB | 0,1% / 52 MB | 11,3% | 990 MB | — | — |
+| normal | antes | 120,5% | 693 MB | 8,0% / 33 MB | 12,4% | 618 MB | 13,7 | 46,5 |
+| | depois | 64,4% | 656 MB | 3,4% / 60 MB | 11,8% | 1.089 MB | 13,9 | 23 |
+| econômico | antes | 134,7% | 722 MB | 10,7% / 44 MB | 13,5% | 565 MB | 14,0 | 37 |
+| | depois | 63,8% | 679 MB | 3,2% / 63 MB | 13,1% | 1.086 MB | 14,0 | 10,5 |
+
+**Isto é um retrato, não um ganho atribuível — e a diferença não é desta rodada.** Nada do que
+mudou aqui toca o caminho quente do detector (só uma expressão regular de registro) nem o do
+gateway. O que mudou foi a máquina: de manhã o app do Claude consumia ~230% de um núcleo em 6
+processos com ~1,5 GB, a RAM livre estava em 565–827 MB e o painel do dono estava aberto durante a
+fase "parado" (por isso o gateway aparecia a 5,8% quando deveria estar perto de zero). À tarde
+sobrava 1 GB. O que se pode afirmar é o contrário do ganho: **com a máquina folgada, o Zelo custa
+menos da metade** — e isso mede o peso do que roda ao lado dele, não o do Zelo.
+
+O que vale comparar, porque não depende da carga: **q/s por câmera igual** (1–5 em 14,8–15,0;
+6 e 8 em 12,4–12,5; 7 em 11,9) e nenhuma câmera abaixo do piso de 11.
+
+## 9. Pendências do dono
+
+1. **Aplicar o início automático ao ligar a máquina** (aprovado por você em 17/10, mas o Windows
+   pediu administrador e o aviso de elevação foi cancelado — a tarefa **não** foi alterada). Abra o
+   PowerShell **como administrador** na pasta do projeto e rode:
+
+   ```
+   powershell -ExecutionPolicy Bypass -File scripts\instala-servico.ps1 -AoLigar
+   ```
+
+   Depois **reinicie o PC sem entrar no Windows** e, da outra máquina ou do celular, confira que o
+   painel abre. Se o detector não subir (risco real: a GPU na sessão 0, rodando como SYSTEM), volte
+   com `schtasks /create /tn Zelo /xml medicoes\2026-10-17_tarefa-zelo-antes\Zelo.xml /f`.
+2. **Zona 3/invasão está desligada** desde as 11:15:40 (você desligou durante o teste). Religar se
+   não foi de propósito.
+3. **RAM:** fechar o app do Claude quando não estiver usando devolve ~1,5 GB. Com ele aberto a RAM
+   livre chegou a 565 MB e o Auto precisa de > 550 MB para ficar no 26s.
+4. **Câmeras 6, 7 e 8 em 12–12,5 q/s** (teto 15): conferir no app/ONVIF de cada câmera se o limite
+   é delas antes de mexer no Zelo.
+5. Decisões antigas ainda abertas: DVR principal a 15 q/s, canal 4 detectando, app nativo para som
+   com o app fechado, UDP 41641/IPv6 no roteador do escritório.
+6. Falta você conferir no celular: caixa com carro passando nos canais 1 e 2, e "Todas ao vivo" no
+   iPhone em 4G de verdade.
 
 ## 4. COMO FICOU
 

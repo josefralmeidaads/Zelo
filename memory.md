@@ -6,6 +6,28 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 **`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
 `backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
 
+## RODADA DE ENTREGA AO CLIENTE (17/10/2026, manhã) — branch `feat/entrega-cliente`
+
+Relatório: `docs/relatorio-2026-10-17-entrega-cliente.md`. Volta: tag `backup/2026-10-17-antes-entrega`.
+Saiu de `feat/inferencia-caixa` (que continua sendo a branch com os DADOS desta máquina).
+
+- **Ritmo dos canais 1 e 2: 10/s é o TETO** (`caixa-teto.sh`, 7 ritmos × 2 canais). 12/s piora a
+  faixa rápida (canal 1 18,5 → 24,1%; canal 2 6,2 → 13,8%) e 15/s perde no total. Produção sem
+  mudança. A escolha de ritmo no painel ficou **proposta, não feita**: acima de 10 nada passa e
+  abaixo de 10 piora a caixa.
+- **Entrega:** favicon de verdade no painel, ícone do Zelo nos três atalhos e atalho novo
+  INICIAR-REINICIAR. O atalho TERMINAL não sobe mais um 2º gateway (`scripts/porta-livre.mjs`).
+- **Som na ordem de criação do alerta:** fila pelo `ts`. A janela de espera de 150 ms foi medida e
+  **rejeitada** (atrasava a zona e quebrou 3 testes do som do iPhone de 16/10).
+- **Máscara da credencial Xiongmai agora cobre `user=`**, não só `password=`.
+- **PENDENTE (precisa de administrador):** `scripts\instala-servico.ps1 -AoLigar` faz o Zelo subir
+  AO LIGAR a máquina (hoje só sobe quando o usuário entra). O UAC foi cancelado em 17/10, a tarefa
+  está como antes. Volta: `medicoes6-10-17_tarefa-zelo-antes\Zelo.xml`.
+- **Armadilha nova:** `scripts/bateria/saida/noite/celular.jsonl` ACUMULA rodadas — ler só as
+  últimas 20 linhas, senão a conclusão sai errada (aconteceu nesta rodada).
+- Testes: painel 43/43, gateway 81/81, detector 17/17, zonas-todas 185/185, licença OK, 5 aberturas
+  sem câmera congelada, celular 13,2–13,9 q/s em 1,6–1,8 Mbps nas 8 câmeras.
+
 ## COMECE AQUI (17/10/2026, manhã)
 
 **Branch de trabalho: `feat/inferencia-caixa`.** Ela tem tudo: `etapa_final` + auditoria + ritmo rápido + os

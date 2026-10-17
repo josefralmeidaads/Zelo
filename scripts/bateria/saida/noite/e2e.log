@@ -1,28 +1,25 @@
-FALHOU [celular] câmera 1: testar campainha toca no toque — 1856 ms
-[celular] faltaram: [{"visita":"2-i-1792196058938","ch":2,"zona":"invasao","em":"00:14:19.505"}]
-FALHOU [celular] estresse: recebeu todos os alertas do gateway — 6/7
-FALHOU [celular] estresse: tocou o som de cada alerta — 2 osciladores, esperado ≥ 12
-[celular2] faltaram: [{"visita":"2-i-1792196058938","ch":2,"zona":"invasao","em":"00:14:19.505"}]
-FALHOU [celular2] estresse: recebeu todos os alertas do gateway — 6/7
-FALHOU [celular2] estresse: tocou o som de cada alerta — 0 osciladores, esperado ≥ 12
-[pc] faltaram: [{"visita":"2-i-1792196058938","ch":2,"zona":"invasao","em":"00:14:19.505"}]
-FALHOU [pc] estresse: recebeu todos os alertas do gateway — 6/7
-FALHOU [pc] estresse: tocou o som de cada alerta — 1 osciladores, esperado ≥ 12
-estresse: {"segundos":180,"alertas_gateway":7,"por_camera":{"1":3,"2":3,"5":1},"pushes":7,"push_ms_mediana":236,"push_ms_p95":340,"celular":{"recebidos":6,"sons_esperados":12,"sons_tocados":2,"atraso_ms_mediana":238,"atraso_ms_p95":335},"celular2":{"recebidos":6,"sons_esperados":12,"sons_tocados":0,"atraso_ms_mediana":239,"atraso_ms_p95":343},"pc":{"recebidos":6,"sons_esperados":12,"sons_tocados":1,"atraso_ms_mediana":238,"atraso_ms_p95":340},"enviados_observador":7}
-178 de 185 passaram
+[11:14:28] estresse: abre celular
+[11:14:28] estresse: abre celular2
+[11:14:30] estresse: abre pc
+[11:14:36] estresse: medindo 180 s
+[11:17:38] estresse: lê celular
+[11:17:38] estresse: lê celular2
+[11:17:39] estresse: lê pc
+estresse: {"segundos":180,"alertas_gateway":10,"por_camera":{"1":5,"2":4,"5":1},"pushes":10,"push_ms_mediana":332,"push_ms_p95":630,"celular":{"recebidos":10,"sons_esperados":22,"sons_tocados":23,"atraso_ms_mediana":331,"atraso_ms_p95":643},"celular2":{"recebidos":10,"sons_esperados":22,"sons_tocados":23,"atraso_ms_mediana":334,"atraso_ms_p95":648},"pc":{"recebidos":10,"sons_esperados":22,"sons_tocados":23,"atraso_ms_mediana":334,"atraso_ms_p95":683},"enviados_observador":10}
+185 de 185 passaram
 ok   endereço da licença mascarado no registro e na auditoria
 ok   pasta publicada sem chave privada nem cadastro
-LICENCA {"renovacao_reconhecida_s":67.1,"consultas_ate_reconhecer":1,"verificar_agora_ms":23,"pedidos_http_total":5}
+LICENCA {"renovacao_reconhecida_s":65.7,"consultas_ate_reconhecer":1,"verificar_agora_ms":28,"pedidos_http_total":5}
 
 TUDO OK
 ok   PC: "verificar agora" reconhece a renovação e mostra "Licença renovada"
-ok   mesma data na seção (16/11/2026) e na mensagem ("Licença ativa até 16/11/2026.")
-ok   celular voltou a receber vídeo sem recarregar (208 quadros em 2 s)
-fotos em C:\Users\ilumi\AppData\Local\Temp\zelo-fotos-tHbL0o
+ok   mesma data na seção (17/11/2026) e na mensagem ("Licença ativa até 17/11/2026.")
+ok   celular voltou a receber vídeo sem recarregar (231 quadros em 2 s)
+fotos em C:\Users\ilumi\AppData\Local\Temp\zelo-fotos-6oBNAX
 TUDO OK
-ABERTURA {"vez":1,"congeladas":[],"abrindo_preso":[],"imagem_ms":[929,929,929,929,929,1632,1632,1632],"sem_abrindo_ms":[1075,1075,1075,1075,1075,1632,1632,1632],"maior_parada_ms":[287,287,287,287,287,164,164,164]}
-ABERTURA {"vez":2,"congeladas":[],"abrindo_preso":[],"imagem_ms":[421,421,421,421,421,421,558,558],"sem_abrindo_ms":[421,421,421,421,421,421,558,558],"maior_parada_ms":[162,162,162,162,162,243,243,243]}
-ABERTURA {"vez":3,"congeladas":[],"abrindo_preso":[],"imagem_ms":[440,440,440,440,440,440,577,577],"sem_abrindo_ms":[440,440,440,440,440,440,577,577],"maior_parada_ms":[183,183,183,183,183,183,183,183]}
-ABERTURA {"vez":4,"congeladas":[],"abrindo_preso":[],"imagem_ms":[559,559,559,559,559,559,726,726],"sem_abrindo_ms":[559,559,559,559,559,559,726,726],"maior_parada_ms":[167,167,167,167,297,297,297,297]}
-ABERTURA {"vez":5,"congeladas":[],"abrindo_preso":[],"imagem_ms":[365,365,365,365,513,513,513,513],"sem_abrindo_ms":[365,365,365,365,513,513,513,513],"maior_parada_ms":[158,281,158,158,263,263,263,263]}
+ABERTURA {"vez":1,"congeladas":[],"abrindo_preso":[],"imagem_ms":[442,442,442,442,442,1213,1335,1335],"sem_abrindo_ms":[941,941,941,941,941,1213,1335,1335],"maior_parada_ms":[272,272,272,272,272,245,245,245]}
+ABERTURA {"vez":2,"congeladas":[],"abrindo_preso":[],"imagem_ms":[371,371,371,371,371,371,491,491],"sem_abrindo_ms":[371,371,371,371,371,371,491,491],"maior_parada_ms":[171,171,320,320,171,171,271,271]}
+ABERTURA {"vez":3,"congeladas":[],"abrindo_preso":[],"imagem_ms":[377,377,377,377,377,377,377,508],"sem_abrindo_ms":[377,377,377,377,377,377,377,508],"maior_parada_ms":[167,167,167,167,167,167,167,167]}
+ABERTURA {"vez":4,"congeladas":[],"abrindo_preso":[],"imagem_ms":[351,351,351,351,351,351,474,474],"sem_abrindo_ms":[351,351,351,351,351,351,474,474],"maior_parada_ms":[149,149,149,149,249,249,249,149]}
+ABERTURA {"vez":5,"congeladas":[],"abrindo_preso":[],"imagem_ms":[381,381,381,381,381,381,495,495],"sem_abrindo_ms":[381,381,381,381,381,381,495,495],"maior_parada_ms":[229,152,152,152,262,262,152,152]}
 TUDO OK: 5 aberturas sem câmera congelada

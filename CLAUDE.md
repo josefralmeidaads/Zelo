@@ -90,7 +90,15 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 | skills | `.claude/skills/` (zelo-auditoria, zelo-desempenho, zelo-bateria, zelo-build, zelo-detector, zelo-caixa, zelo-som-celular) |
 | agentes | `.claude/agents/` (zelo-auditor, zelo-desempenho, zelo-cameras, zelo-conexao, zelo-ui) |
 
-## Estado vigente (16/10/2026)
+## Estado vigente (17/10/2026)
+
+- **Entrega ao cliente:** três atalhos na Área de Trabalho com o ícone do Zelo (`scripts/zelo.ico`,
+  gerado por `scripts/gera-icones.py`): PAINEL_LEVE, **INICIAR-REINICIAR** (chama
+  `reinicia-producao.ps1`) e TERMINAL (que recusa subir um 2º gateway com a porta ocupada). O painel
+  tem `favicon.ico` de verdade. O Zelo sobe pela tarefa "Zelo" **ao entrar no Windows**; para subir
+  ao LIGAR a máquina, `scripts\instala-servico.ps1 -AoLigar` **como administrador** (pendente).
+- **Ritmo dos canais 1 e 2: 10/s é o teto** (medido em 17/10 com 7 ritmos nas gravações): 12 e 15/s
+  pioram a faixa rápida. Não oferecer escolha de ritmo no painel sem fato novo.
 
 - **8 câmeras no ar:** 1–4 DVR Intelbras MHDX 1004-C (escritório, pelo subnet router do Tailscale; o DVR alterna
   `10.0.0.30`/`.31` por DHCP: ajustar `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas

@@ -25,8 +25,14 @@ $quem = if ($AoLigar) {
 } else {
   New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 }
+if ($AoLigar -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  # 17/10: sem isto o Register-ScheduledTask dava "Acesso negado" e o script ainda dizia que
+  # tinha registrado. Rodar como SYSTEM exige administrador.
+  Write-Error "-AoLigar precisa de PowerShell COMO ADMINISTRADOR (a tarefa roda como SYSTEM). A tarefa NAO foi alterada."
+  exit 1
+}
 Register-ScheduledTask -TaskName "Zelo" -Action $acao -Trigger $gatilho -Settings $ajustes -Principal $quem `
-  -Description "Zelo: sobe ao entrar no Windows e religa se cair (scripts\servico.cmd)" -Force | Out-Null
+  -Description "Zelo: sobe ao entrar no Windows e religa se cair (scripts\servico.cmd)" -Force -ErrorAction Stop | Out-Null
 if ($AoLigar) {
   "tarefa Zelo registrada: sobe AO LIGAR A MAQUINA (como SYSTEM) e ao entrar no Windows; servico.cmd religa 10 s depois de cair"
 } else {
