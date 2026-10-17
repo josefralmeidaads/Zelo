@@ -167,8 +167,10 @@ def _enderecos(busca: dict[int, str]) -> dict[int, str]:
 
 # usuário:senha@ de qualquer URL RTSP que apareça num texto (erro do FFmpeg, por exemplo)
 _CREDENCIAL = re.compile(r"(rtsps?://[^\s:/@]+:)[^\s@]+@")
-# Câmera Xiongmai leva usuário e senha no caminho (/user=abcd_password=xyz_…): mascarar.
-_CRED_XM = re.compile(r"(password=)[^&_\s'\"]+", re.IGNORECASE)
+# Câmera Xiongmai leva usuário e senha no caminho (/user=abcd_password=xyz_…): mascarar OS DOIS.
+# 17/10: só a senha saía mascarada e o usuário ia inteiro para o registro e para quem assiste
+# (apareceu em medicoes/*.jsonl). O CLAUDE.md manda não deixar sair usuário nem senha.
+_CRED_XM = re.compile(r"((?:password|user)=)[^&_\s'\"]+", re.IGNORECASE)
 
 
 def _caixas_ignoradas(channels: int, prefixo: str = "ZELO_IGNORAR") -> dict[int, tuple[Caixa, ...]]:

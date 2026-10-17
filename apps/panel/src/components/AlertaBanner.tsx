@@ -36,7 +36,7 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
       setSemSom(false); // o botão "testar" deste painel já tocou o som, dentro do toque
     } else {
       setSemSom(!somLiberado());
-      void toca(alerta.zona).then((ok) => setSemSom(!ok));
+      void toca(alerta.zona, alerta.ts).then((ok) => setSemSom(!ok));
     }
     if (alerta.zona === "campainha" || alerta.teste) {
       // Campainha some sozinha em 60 s; teste em 15 s. Invasão de verdade fica até fechar.
@@ -52,19 +52,20 @@ export function AlertaBanner({ alerta, nome, onVer }: Props) {
   useEffect(() => {
     if (!semSom || !visivel) return;
     const zona = visivel.zona;
+    const ts = visivel.ts; // ordena a fila pela hora de criação do alerta, não pela do toque
     let feito = false;
     const toque = (e: Event) => {
       if (feito || (e.target as Element | null)?.closest?.("[data-som]")) return;
       feito = true;
       destravaSom(true);
-      void toca(zona).then((ok) => setSemSom(!ok));
+      void toca(zona, ts).then((ok) => setSemSom(!ok));
     };
     for (const t of ["touchend", "click"]) window.addEventListener(t, toque, { capture: true, passive: true });
     // Sem botão "tocar som" (pedido do usuário, 16/10): o painel voltou à frente pelo toque no push e
     // tenta tocar sozinho (WebAudio, se o iPhone deixar religar; senão o elemento <audio> liberado).
     const volta = () => {
       if (document.hidden || feito) return;
-      void toca(zona).then((ok) => {
+      void toca(zona, ts).then((ok) => {
         if (ok) {
           feito = true;
           setSemSom(false);

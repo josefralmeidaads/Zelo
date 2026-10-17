@@ -160,6 +160,15 @@ function religa(c: AudioContext): void {
 
 type Tipo = "invasao" | "campainha";
 const DURA_MS: Record<Tipo, number> = { invasao: 3050, campainha: 2700 };
+// Fila pela hora de CRIAÇÃO do alerta (17/10), não pela de chegada: campainha criada às 08:00:01 e
+// invasão às 08:00:02 tocam nessa ordem mesmo que cheguem trocadas. Quem está esperando o outro som
+// acabar entra aqui; ao liberar, vai primeiro o alerta mais ANTIGO.
+let esperando: { tipo: Tipo; ts: number }[] = [];
+// NÃO há janela de espera antes de tocar. Medido em 17/10: segurar o som 150 ms para ordenar
+// atrasava o alerta de zona e quebrava os caminhos do som do iPhone de 16/10 (o 1º toque e a volta
+// à frente deixavam de tocar na hora). Pelo WebSocket o gateway já manda os alertas na ordem em que
+// foram criados; só o push vem por outro caminho, e aí o 1º som já está saindo e o outro entra na
+// fila acima, pela hora de criação.
 // Som esperando o áudio ligar (ou voltar de uma interrupção), até `ate`.
 let pendente: { tipo: Tipo; ate: number; vez: number; promessa?: Promise<boolean>; resolve?: (ok: boolean) => void } | null =
   null;
@@ -218,7 +227,7 @@ export function religaSom(): void {
   naoTocado = null;
   if (n && Date.now() - n.em < NAO_TOCADO_MS) {
     conta(`voltou à frente: toca o alerta que ficou sem som (${n.tipo}, há ${Math.round((Date.now() - n.em) / 1000)} s)`);
-    void toca(n.tipo); // a mesma porta de todos: fila e sem tocar dobrado
+    void toca(n.tipo, n.ts); // a mesma porta de todos: fila e sem tocar dobrado
   }
 }
 
@@ -230,7 +239,7 @@ let elementoLivre = false;
 let liberando = false;
 const wavs: Partial<Record<Tipo | "silencio", string>> = {};
 // Alerta que não conseguiu tocar (painel oculto ou áudio travado): toca ao voltar à frente.
-let naoTocado: { tipo: Tipo; em: number } | null = null;
+let naoTocado: { tipo: Tipo; em: number; ts: number } | null = null;
 const NAO_TOCADO_MS = 60_000;
 const TAXA = 22050;
 
@@ -375,7 +384,7 @@ export function destravaSom(recria = false): void {
   if (!recria && n && Date.now() - n.em < NAO_TOCADO_MS) {
     naoTocado = null;
     conta(`1º toque: toca o alerta que ficou sem som (${n.tipo}, há ${Math.round((Date.now() - n.em) / 1000)} s)`);
-    void toca(n.tipo);
+    void toca(n.tipo, n.ts);
   }
 }
 
@@ -471,8 +480,12 @@ function ocupadoAte(tipo: Tipo): number {
   return Math.max(tocando && tocando.tipo === outro ? tocando.fim : 0, tocandoEl[outro] ?? 0);
 }
 
-/** Toca o som do alerta. false = áudio bloqueado (falta um toque na página). */
-export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
+/**
+ * Toca o som do alerta. false = áudio bloqueado (falta um toque na página).
+ * `ts` é a hora em que o ALERTA foi criado (AlertaMsg.ts): é ela que ordena a fila quando dois
+ * sons disputam o alto-falante. Sem `ts`, vale a hora de agora (botão "testar", som repetido).
+ */
+export async function toca(tipo: "invasao" | "campainha", ts: number = Date.now()): Promise<boolean> {
   try {
     // só depois de um toque na página: antes disso o navegador recusa (e reclama no console)
     if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(VIBRA[tipo]);
@@ -487,8 +500,18 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   const ocupado = ocupadoAte(tipo);
   if (ocupado > Date.now()) {
     conta(`${tipo}: espera o outro som acabar (${Math.round((ocupado - Date.now()) / 100) / 10} s)`);
-    await new Promise((r) => setTimeout(r, ocupado - Date.now() + 150));
-    return toca(tipo);
+    const meu = { tipo, ts };
+    esperando.push(meu);
+    try {
+      await new Promise((r) => setTimeout(r, ocupado - Date.now() + 150));
+      // Liberou: vai primeiro quem tem o alerta mais ANTIGO. Quem não é o primeiro cochila e tenta
+      // de novo — aí o vencedor já está tocando e este cai no caminho normal de espera.
+      const primeiro = esperando.reduce((a, b) => (b.ts < a.ts ? b : a), meu);
+      if (primeiro !== meu) await new Promise((r) => setTimeout(r, 60));
+    } finally {
+      esperando = esperando.filter((e) => e !== meu);
+    }
+    return toca(tipo, ts);
   }
   const c = contexto();
   if (!c) return false;
@@ -514,7 +537,7 @@ export async function toca(tipo: "invasao" | "campainha"): Promise<boolean> {
   setTimeout(() => {
     if (pendente === meu) {
       pendente = null;
-      naoTocado = { tipo, em: Date.now() }; // toca ao voltar para a frente (religaSom)
+      naoTocado = { tipo, em: Date.now(), ts }; // toca ao voltar para a frente (religaSom)
     }
     resolve(false); // já resolvida com true se o som saiu: aí isto não faz nada
   }, paciencia);

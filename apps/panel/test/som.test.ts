@@ -375,3 +375,26 @@ test("campainha e invasão juntas: um depois do outro, nunca os dois ao mesmo te
   assert.ok(espera_ms >= 2700, `a sirene esperou a campainha acabar (${espera_ms} ms)`);
 });
 
+
+test("a ordem de criação do alerta manda na fila, e o som sozinho sai sem espera (17/10)", async () => {
+  // Pelo WebSocket o gateway manda os alertas na ordem em que foram criados e o painel toca nessa
+  // ordem, um depois do outro. O que NÃO pode voltar é uma janela de espera antes de tocar: medido
+  // em 17/10, segurar o som 150 ms para ordenar o caso raro (push x WebSocket) atrasava o alerta de
+  // zona e quebrava o 1º toque e a volta à frente do iPhone. Este teste é a trava disso.
+  desloca += 8000;
+  demoraNovos = 0;
+  outroToque();
+  som.destravaSom(true);
+  await espera(30);
+  ctx.osciladores = 0;
+  const t0 = Date.now();
+  const ordem: string[] = [];
+  const criadoCampainha = t0 - 2000;
+  const criadoInvasao = criadoCampainha + 1000; // criada 1 s depois
+  const a = som.toca("campainha", criadoCampainha).then(() => ordem.push(`campainha ${Date.now() - t0}`));
+  const b = som.toca("invasao", criadoInvasao).then(() => ordem.push(`invasao ${Date.now() - t0}`));
+  await Promise.all([a, b]);
+  assert.match(ordem[0], /^campainha/, `ordem: ${ordem.join(" | ")}`);
+  assert.ok(Number(ordem[0].split(" ")[1]) < 400, `o 1º som sai sem janela de espera (${ordem[0]})`);
+  assert.ok(Number(ordem[1].split(" ")[1]) >= 2700, `a sirene esperou a campainha acabar (${ordem[1]})`);
+});

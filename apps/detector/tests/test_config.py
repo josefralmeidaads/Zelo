@@ -64,7 +64,11 @@ def test_o_que_nao_e_rtsp_e_ignorado_e_o_teto_e_de_9_cameras():
 def test_mascara_senha_xiongmai_no_caminho():
     c = _cfg(ZELO_RTSP_5="rtsp://192.168.1.9:554/user=admin_password=S3gr3doXM_channel=0_stream=1&onvif=0.sdp?real_stream")
     limpo = c.mascara("falhou " + c.rtsp_url(5, 0))
-    assert "S3gr3doXM" not in limpo and "password=***" in limpo and "user=admin" in limpo
+    # 17/10: o USUÁRIO também sai mascarado (antes ia inteiro para o registro e para medicoes/).
+    assert "S3gr3doXM" not in limpo and "password=***" in limpo
+    assert "admin" not in limpo and "user=***" in limpo
+    # o canal continua identificável no erro (é o que serve para diagnosticar)
+    assert "192.168.1.9" in limpo
 
 
 if __name__ == "__main__":
