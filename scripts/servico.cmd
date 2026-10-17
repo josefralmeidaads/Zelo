@@ -6,6 +6,10 @@ rem laço fica aqui: o gateway caiu -> 10 s -> sobe de novo. Para parar de vez: 
 rem (ou scripts\remove-servico.ps1), que encerra este laço.
 cd /d "%~dp0.."
 if not exist logs mkdir logs
+rem Espera o Tailscale conectar (17/10). Nao e obrigatorio: o detector tenta a camera para sempre.
+rem Mas ao entrar no Windows o Tailscale leva alguns segundos, e subir antes dele leva cada camera
+rem ao teto de 15 s de espera (primeira imagem ate ~1 min). Nunca impede a partida: estourou, sobe.
+node scripts\espera-rede.mjs 45 >> logs\servico.log 2>&1
 node scripts\build-se-mudou.mjs >> logs\servico.log 2>&1
 if errorlevel 1 exit /b 1
 cd apps\gateway
