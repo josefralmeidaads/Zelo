@@ -18,6 +18,21 @@ Os dois guias trazem a tabela "links para baixar" apontando para a branch `feat/
 
 **Pacote com tudo:** `docs/zelo-guias-2026-10-17.zip` (921 KB, 15 arquivos, cada documento em MD e
 PDF), em 3 pastas — `1-para-o-cliente`, `2-para-o-dono`, `3-relatorios` — mais um `LEIA-ME.md`.
+
+### Links para baixar (repositório PRIVADO: abrir já logado no GitHub)
+
+| o quê | link |
+|---|---|
+| **zip com tudo (baixa direto)** | https://github.com/josefralmeidaads/Zelo/raw/feat/otimizacao-final/docs/zelo-guias-2026-10-17.zip |
+| zip (página do arquivo) | https://github.com/josefralmeidaads/Zelo/blob/feat/otimizacao-final/docs/zelo-guias-2026-10-17.zip |
+| guia dos ícones | `.../blob/feat/otimizacao-final/docs/guia-atalhos-zelo.pdf` e `.md` |
+| guia da licença | `.../blob/feat/otimizacao-final/docs/guia-licenca-completo.pdf` e `.md` |
+| instalação do zero | `.../blob/feat/otimizacao-final/BRIEFING.md` |
+
+Nesta máquina: `C:\Users\ilumi\Documents\Zelo\docs\zelo-guias-2026-10-17.zip`.
+**Se a branch mudar de nome, estes links e os de dentro dos dois guias quebram** — trocar
+`feat/otimizacao-final` pelo nome novo em três lugares (este memory.md e os dois guias) e refazer
+o zip.
 Refazer depois de mexer em qualquer guia: gerar os PDFs com `scripts/md-pdf.mjs`, montar as 3
 pastas e `Compress-Archive`. Os guias apontam para o zip, então **o zip precisa ser refeito depois
 de regerar os PDFs**, nessa ordem.
