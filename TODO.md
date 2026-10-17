@@ -24,9 +24,19 @@
      `powershell -ExecutionPolicy Bypass -File scripts\instala-servico.ps1 -AoLigar`
   2. Reiniciar o PC **sem entrar no Windows** e conferir, do celular ou de outra máquina, que o
      painel abre e as câmeras aparecem.
-  3. Risco não testado: como SYSTEM o detector usa a GPU na **sessão 0**. Se o detector não subir,
+  3. Conferir com `powershell -ExecutionPolicy Bypass -File scripts\confere-apos-reinicio.ps1`
+     (só lê: tarefa, Tailscale, processos, /saude, câmeras).
+  4. Risco não testado: como SYSTEM o detector usa a GPU na **sessão 0**. Se o detector não subir,
      voltar com
      `schtasks /create /tn Zelo /xml medicoes6-10-17_tarefa-zelo-antes\Zelo.xml /f`.
+
+  **Tailscale: não precisa esperar** (analisado em 17/10). O serviço do Tailscale é automático e roda
+  como LocalSystem, então sobe no boot sem ninguém entrar; o detector tenta a câmera **para sempre**
+  (espera no máximo 15 s entre tentativas, e a sonda de caminho segura a reabertura até a câmera
+  responder); a licença só consulta a rede 30 s depois de subir, com cache em disco; e `busca.py`,
+  a única coisa que varreria rede, só roda em câmera com `ZELO_BUSCA_<n>` — **nenhuma tem**. Mesmo
+  assim o gatilho de boot leva **30 s de espera** (`Delay = PT30S`), para não disputar o boot do
+  Windows nem encher o registro de "sem caminho até a câmera" enquanto o Tailscale fecha o caminho.
 - [ ] **RAM apertada:** detector com 692–722 MB privados e RAM livre em 565 MB no econômico (o Auto
   precisa de > 550 MB para ficar no 26s), e o Windows paginando o detector (WorkingSet 135 MB).
   Fechar o app do Claude devolve ~1,5 GB. Decidir se vale limitar algo ou pedir mais RAM.

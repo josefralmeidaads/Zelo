@@ -65,8 +65,23 @@ tarefa ficou **exatamente como estava** (logon, usuário ilumi, Interactive/Limi
 1. PowerShell **como administrador**, na pasta do projeto:
    `powershell -ExecutionPolicy Bypass -File scripts\instala-servico.ps1 -AoLigar`
 2. Reiniciar o PC **sem entrar no Windows**; conferir do celular que o painel abre.
-3. Risco não testado: como SYSTEM o detector usa a GPU na **sessão 0**. Se não subir, voltar com
+3. Conferir com `powershell -ExecutionPolicy Bypass -File scripts\confere-apos-reinicio.ps1`
+   (só lê: tarefa, Tailscale, processos, /saude, câmeras; sai com 0 se tudo certo).
+4. Risco não testado: como SYSTEM o detector usa a GPU na **sessão 0**. Se não subir, voltar com
    `schtasks /create /tn Zelo /xml medicoes6-10-17_tarefa-zelo-antes\Zelo.xml /f`.
+
+**O Zelo NÃO precisa esperar o Tailscale para subir** (analisado em 17/10, pergunta do dono):
+
+- serviço do Tailscale é **automático e LocalSystem** → sobe no boot sem ninguém entrar;
+- o detector **nunca desiste** da câmera: `camera.py` repete com espera de 0,3 s crescendo até no
+  máximo 15 s, e `_espera_caminho()` fica na sonda até a câmera aceitar conexão;
+- a licença só consulta a rede **30 s depois** de subir, com cache em disco (`licenca.ts`);
+- `busca.py` (a única coisa que varreria rede) só roda em câmera com `ZELO_BUSCA_<n>` — **nenhuma
+  câmera tem**, então não há risco de varredura no boot;
+- o painel do PC é servido do localhost; o Tailscale só é necessário para o CELULAR chegar.
+
+Mesmo assim o gatilho de boot leva **30 s de espera** (`$boot.Delay = "PT30S"`), para não disputar o
+boot do Windows nem encher o registro enquanto o Tailscale fecha o caminho.
 
 ## COMECE AQUI (17/10/2026, manhã)
 

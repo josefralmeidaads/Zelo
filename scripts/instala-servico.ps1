@@ -12,7 +12,16 @@ param([switch]$AoLigar)
 $raiz = Split-Path -Parent $PSScriptRoot
 $acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument ("/c `"" + (Join-Path $raiz "scripts\servico.cmd") + "`"") -WorkingDirectory $raiz
 $gatilho = @(New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME")
-if ($AoLigar) { $gatilho += New-ScheduledTaskTrigger -AtStartup }
+if ($AoLigar) {
+  $boot = New-ScheduledTaskTrigger -AtStartup
+  # 30 s de espera (17/10). O Zelo NÃO precisa do Tailscale para subir — o detector tenta a câmera
+  # para sempre (espera no máximo 15 s entre tentativas) e a licença só consulta 30 s depois, com
+  # cache em disco. Mas o Tailscale é serviço automático e leva alguns segundos para fechar o
+  # caminho: subir junto com ele só enche o registro de "sem caminho até a câmera" e disputa o
+  # boot do Windows. 30 s evita isso sem atrasar nada que o cliente perceba.
+  $boot.Delay = "PT30S"
+  $gatilho += $boot
+}
 $ajustes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
   -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) `
   -MultipleInstances IgnoreNew -Priority 4

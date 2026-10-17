@@ -245,7 +245,28 @@ menos da metade** — e isso mede o peso do que roda ao lado dele, não o do Zel
 O que vale comparar, porque não depende da carga: **q/s por câmera igual** (1–5 em 14,8–15,0;
 6 e 8 em 12,4–12,5; 7 em 11,9) e nenhuma câmera abaixo do piso de 11.
 
-## 9. Pendências do dono
+## 9. O Zelo precisa esperar o Tailscale para subir? (pergunta do dono, 17/10)
+
+**Não precisa** — verificado no código e no Windows, não por suposição:
+
+| o que | o que foi conferido | conclusão |
+|---|---|---|
+| Tailscale | serviço `Tailscale`, `StartMode=Auto`, `StartName=LocalSystem`, `DelayedAutoStart=False` | sobe no boot **sem ninguém entrar** |
+| câmera fora do ar na partida | `camera.py:1228` — o laço é `while not self._parar.is_set()` e **nunca desiste**; espera 0,3 s dobrando até no máximo **15 s**; `_espera_caminho()` fica na sonda até a câmera aceitar conexão | conecta sozinho assim que o caminho existe |
+| licença sem rede | `licenca.ts` — 1ª consulta **30 s depois** de subir, depois a cada 24 h, com cache em disco | boot sem rede é inofensivo |
+| varredura de rede no boot | `busca.py` só roda em câmera com `ZELO_BUSCA_<n>`; o `.env` **não tem nenhuma** | não há risco de varrer a rede do cliente |
+| painel | servido do `localhost:4800` | o Tailscale só é necessário para o **celular** chegar |
+
+**Mesmo assim entrou um ajuste:** o gatilho de boot leva **30 s de espera** (`$boot.Delay = "PT30S"`).
+Não é necessidade — é para o Zelo não disputar o boot do Windows com o Tailscale e não encher o
+registro de "sem caminho até a câmera" nos primeiros segundos. Sem isso, no pior caso cada câmera
+chegaria aos 15 s de espera e as primeiras imagens demorariam até ~1 min.
+
+Entrou também `scripts/confere-apos-reinicio.ps1` (só lê): confere a tarefa, o Tailscale, os
+processos, o `/saude`, a licença e as câmeras, e diz o caminho de volta se algo falhar. Validado
+contra o estado de hoje: aponta certo o único item pendente (sem gatilho de boot) e aprova o resto.
+
+## 10. Pendências do dono
 
 1. **Aplicar o início automático ao ligar a máquina** (aprovado por você em 17/10, mas o Windows
    pediu administrador e o aviso de elevação foi cancelado — a tarefa **não** foi alterada). Abra o
