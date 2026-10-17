@@ -6186,3 +6186,886 @@ Zelo gateway em http://127.0.0.1:4800
 [08:38:33] [alarme] vigia: lê a central a cada 30 s
 [08:38:33] [alarme] vigia: lê a central a cada 10 s
 [08:40:11] [alarme] vigia: 334 leituras em 60 min (média 246 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[08:42:04] [alarme] vigia: lê a central a cada 30 s
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 20%)
+[08:42:06] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[08:42:13] [alarme] vigia: lê a central a cada 10 s
+[08:42:14] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 9.0 s; último quadro chegou há 10.0 s; fase ao vivo streaming, detecção parado, normal
+[08:42:16] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 20%)
+[08:42:18] [alarme] vigia: lê a central a cada 30 s
+[08:42:18] [alarme] vigia: lê a central a cada 10 s
+[08:42:19] [alarme] vigia: lê a central a cada 30 s
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[08:42:21] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[08:52:57] [som] Chrome (nesta máquina): elemento de áudio liberado (reserva)
+[08:52:59] [alarme] vigia: lê a central a cada 10 s
+[08:53:02] [alarme] vigia: lê a central a cada 30 s
+[08:53:03] [alarme] vigia: lê a central a cada 10 s
+[08:53:04] [painel] Chrome (nesta máquina) assiste em normal (JPEG), ajuste "auto"
+[08:53:04] [som] Chrome (nesta máquina): elemento de áudio liberado (reserva)
+[08:53:06] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[08:56:00] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[08:59:53] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[09:01:08] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[09:02:23] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[detector] detec��o: 4 c�meras (auto)
+[09:03:12] [teto] detecção: 4 câmeras (auto), pausadas 3,6
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[09:03:17] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[09:03:38] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[09:03:42] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] detec��o: 6 c�meras (auto)
+[09:04:32] [teto] detecção: 6 câmeras (auto)
+[09:16:06] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.5 s; último quadro chegou há 2.5 s; fase ao vivo streaming, detecção streaming, normal
+[09:16:10] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 2.4 s; último quadro chegou há 2.4 s; fase ao vivo streaming, detecção streaming, normal
+[09:40:18] [alarme] vigia: 311 leituras em 60 min (média 246 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[09:49:08] [diag] Chrome (nesta máquina): câmera 2 parou de pintar há 2.1 s; último quadro chegou há 2.1 s; fase ao vivo streaming, detecção streaming, normal
+[09:49:08] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.6 s; último quadro chegou há 2.8 s; fase ao vivo streaming, detecção streaming, normal
+[09:49:08] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 3.8 s; último quadro chegou há 3.8 s; fase ao vivo streaming, detecção streaming, normal
+[09:49:10] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 2.0 s; último quadro chegou há 2.1 s; fase ao vivo streaming, detecção streaming, normal
+[09:49:12] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 3.8 s; último quadro chegou há 3.9 s; fase ao vivo streaming, detecção streaming, normal
+[09:49:14] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 2.4 s; último quadro chegou há 2.4 s; fase ao vivo streaming, detecção conectando, normal
+[09:49:14] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 2.1 s; último quadro chegou há 2.2 s; fase ao vivo streaming, detecção parado, normal
+[10:26:44] [painel] zona invasao da câmera 3 -> ligada
+[10:26:44] [painel] zona campainha da câmera 3 -> ligada
+[10:26:44] [painel] zona invasao da câmera 4 -> ligada
+[10:26:44] [painel] zona invasao da câmera 5 -> ligada
+[10:26:44] [painel] zona campainha da câmera 6 -> ligada
+[10:26:44] [painel] zona invasao da câmera 8 -> ligada
+[10:27:32] [rede] iPhone: caminho de fora (123 ms de ida e volta): sugerido o econômico
+[10:27:33] [painel] iPhone assiste em normal (JPEG), ajuste "normal"
+[10:27:34] [som] iPhone: elemento de áudio liberado (reserva)
+[10:27:34] [rede] iPhone: rede local (8 ms): devolvido o vídeo normal
+[10:30:07] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 10:30)
+[10:30:07] [som] Chrome (nesta máquina): alerta campainha: running
+[10:30:07] [som] iPhone: alerta campainha: running, suspeito
+[10:30:07] [som] Chrome (nesta máquina): campainha: RELÓGIO PARADO (mudo?) (relógio andou 29 ms em 400; running)
+[10:30:08] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 10:30)
+[10:30:08] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 10:30)
+[10:30:08] [som] Chrome (nesta máquina): invasao: espera o outro som acabar (2.2 s)
+[10:30:08] [som] iPhone: alerta invasao: running, suspeito
+[10:30:08] [som] iPhone: alerta campainha: running, suspeito
+[10:30:08] [som] iPhone: áudio → suspended (página oculta)
+[10:30:08] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[10:30:10] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:30:10] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[10:31:31] [rede] Android: caminho de fora (72 ms de ida e volta): sugerido o econômico
+[10:33:03] [alarme] vigia: lê a central a cada 30 s
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[10:33:04] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[10:40:16] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:40)
+[10:40:16] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:40:16] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:40:17] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[10:40:30] [alarme] vigia: 323 leituras em 60 min (média 247 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[10:40:35] [alarme] vigia: lê a central a cada 10 s
+[10:40:38] [painel] Chrome (nesta máquina) assiste em normal (JPEG), ajuste "auto"
+[10:40:38] [som] Chrome (nesta máquina): elemento de áudio liberado (reserva)
+[10:40:39] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 5%)
+[10:40:47] [alarme] vigia: lê a central a cada 30 s
+[10:40:48] [alarme] vigia: lê a central a cada 10 s
+[10:40:48] [alarme] vigia: lê a central a cada 30 s
+[10:40:48] [alarme] vigia: lê a central a cada 10 s
+[10:40:50] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 466.6 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, normal
+[10:40:53] [alarme] vigia: lê a central a cada 30 s
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[10:40:54] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[10:40:59] [alarme] vigia: lê a central a cada 10 s
+[10:41:05] [alarme] vigia: lê a central a cada 30 s
+[10:41:05] [alarme] vigia: lê a central a cada 10 s
+[10:41:16] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:41)
+[10:41:16] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:41:17] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[10:44:05] [alarme] vigia: lê a central a cada 30 s
+[10:44:26] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:44)
+[10:44:27] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:44:27] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:44:28] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 400 ms em 400; running)
+[10:45:26] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:45)
+[10:45:27] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:45:27] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:45:28] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 419 ms em 400; running)
+[10:46:26] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:46)
+[10:46:27] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:46:27] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:46:28] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 400 ms em 400; running)
+[10:47:27] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:47)
+[10:47:27] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:47:27] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:47:28] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[10:48:27] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:48)
+[10:48:27] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:48:27] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:48:29] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 408 ms em 400; running)
+[10:51:06] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:51)
+[10:51:07] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:51:07] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:51:08] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 400 ms em 400; running)
+[10:52:15] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:52)
+[10:52:16] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:52:16] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:52:17] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[10:53:57] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 10:53)
+[10:53:57] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[10:53:57] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:53:58] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[10:58:23] [rede] Android: caminho de fora (47 ms de ida e volta): sugerido o econômico
+[10:58:23] [alarme] vigia: lê a central a cada 10 s
+[10:58:25] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[10:58:26] [som] Android: elemento de áudio liberado (reserva)
+[10:58:29] [diag] Android: câmera 1 não pintou nada há 4.0 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, econômico
+[10:58:29] [diag] Android: câmera 4 não pintou nada há 4.0 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção parado, econômico
+[10:58:29] [diag] Android: câmera 5 não pintou nada há 4.0 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, econômico
+[10:58:48] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 10:58)
+[10:58:48] [som] Android: alerta campainha: running
+[10:58:48] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 10:58)
+[10:58:48] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[10:58:48] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:58:48] [som] Chrome (nesta máquina): alerta invasao: suspended, suspeito
+[10:58:48] [som] Android: invasao: espera o outro som acabar (2.6 s)
+[10:58:48] [som] Android: campainha: tocou (relógio andou 405 ms em 400; running)
+[10:58:49] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 400 ms em 400; running)
+[10:58:49] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 10:58)
+[10:58:49] [som] Chrome (nesta máquina): campainha: espera o outro som acabar (2.5 s)
+[10:58:51] [som] Android: alerta invasao: running
+[10:58:51] [som] Android: invasao: tocou (relógio andou 400 ms em 400; running)
+[10:58:52] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[10:58:52] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[10:58:53] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:04:48] [alarme] vigia: lê a central a cada 30 s
+[11:04:50] [alarme] vigia: lê a central a cada 10 s
+[11:04:57] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[11:04:57] [som] Android: elemento de áudio liberado (reserva)
+[11:05:01] [diag] Android: câmera 5 não pintou nada há 4.0 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, econômico
+[11:05:16] [alarme] vigia: lê a central a cada 30 s
+[11:06:32] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 11:06)
+[11:06:32] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[11:06:32] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:06:32] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:06)
+[11:06:33] [som] Chrome (nesta máquina): campainha: espera o outro som acabar (3 s)
+[11:06:33] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[11:06:36] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 11:06)
+[11:06:36] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:06:36] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:06:36] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:06:57] [alarme] vigia: lê a central a cada 10 s
+[11:06:57] [rede] iPhone: caminho de fora (48 ms de ida e volta): sugerido o econômico
+[11:07:01] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[11:07:21] [alarme] vigia: lê a central a cada 30 s
+[11:11:10] [alarme] vigia: lê a central a cada 10 s
+[11:11:11] [painel] iPhone assiste em normal (JPEG), ajuste "normal"
+[11:11:11] [som] iPhone: elemento de áudio liberado (reserva)
+[11:11:13] [rede] iPhone: perdendo 56% do vídeo normal: sugerido o econômico
+[11:11:14] [painel] iPhone assiste em econômico (H.264), ajuste "normal"
+[11:11:19] [alarme] vigia: lê a central a cada 30 s
+[11:13:54] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[11:13:54] [alarme] vigia: lê a central a cada 10 s
+[11:13:56] [alarme] vigia: lê a central a cada 30 s
+[11:14:00] [alarme] vigia: lê a central a cada 10 s
+[11:14:02] [alarme] vigia: lê a central a cada 30 s
+[11:14:05] [alarme] vigia: lê a central a cada 10 s
+[11:14:07] [som] Android: elemento de áudio liberado (reserva)
+[11:14:17] [rede] Android: caminho de fora (48 ms de ida e volta): sugerido o econômico
+[detector] detec��o: 4 c�meras (auto)
+[11:15:06] [teto] detecção: 4 câmeras (auto), pausadas 2,1
+[11:15:16] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:15)
+[11:15:16] [som] Android: alerta campainha: running
+[11:15:17] [som] Android: campainha: RELÓGIO PARADO (mudo?) (relógio andou 144 ms em 400; running)
+[11:15:17] [som] Android: campainha: tocou pelo elemento de áudio
+[11:15:17] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 11:15)
+[11:15:17] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:15:17] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:15:17] [som] Android: invasao: espera o outro som acabar (2.6 s)
+[11:15:17] [som] Chrome (nesta máquina): alerta invasao: suspended, suspeito
+[11:15:18] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[11:15:20] [som] Android: alerta invasao: running, suspeito
+[11:15:20] [som] Android: toque: recria o áudio (suspeito; estava running, suspeito)
+[11:15:20] [som] Android: invasao: tocou pelo elemento de áudio
+[11:15:21] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[11:15:31] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 11:15)
+[11:15:31] [som] Android: alerta campainha: running
+[11:15:32] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:15:32] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:15:32] [som] Android: campainha: tocou (relógio andou 408 ms em 400; running)
+[11:15:32] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 408 ms em 400; running)
+[11:15:40] [painel] zona invasao da câmera 3 -> desligada
+[11:16:40] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:16)
+[11:16:40] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:16:40] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:16:40] [som] Android: alerta campainha: running
+[11:16:41] [som] Android: campainha: RELÓGIO PARADO (mudo?) (relógio andou 123 ms em 400; running)
+[11:16:41] [som] Android: campainha: tocou pelo elemento de áudio
+[11:16:41] [som] Android: toque: recria o áudio (suspeito; estava running, suspeito)
+[11:16:42] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 400 ms em 400; running)
+[11:16:51] [painel] avisos: 1 a cada 0 s, saída som, alarme não avisa, locais avisam
+[11:16:53] [painel] avisos: 1 a cada 0 s, saída som, alarme avisa, locais avisam
+[11:17:37] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 11:17)
+[11:17:37] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:17:37] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:17:37] [som] Android: alerta campainha: running
+[11:17:38] [som] Android: campainha: RELÓGIO PARADO (mudo?) (relógio andou 123 ms em 400; running)
+[11:17:38] [som] Android: campainha: tocou pelo elemento de áudio
+[11:17:39] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:17:40] [som] Android: toque: recria o áudio (suspeito; estava running, suspeito)
+[11:17:45] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:17)
+[11:17:45] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:17:45] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:17:45] [som] Android: alerta campainha: running
+[11:17:46] [som] Android: campainha: tocou (relógio andou 400 ms em 400; running)
+[11:17:46] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 400 ms em 400; running)
+[detector] detec��o: 6 c�meras (auto)
+[11:18:43] [teto] detecção: 6 câmeras (auto)
+[11:18:51] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:18)
+[11:18:51] [som] Android: alerta campainha: running
+[11:18:51] [som] Android: campainha: RELÓGIO PARADO (mudo?) (relógio andou 133 ms em 400; running)
+[11:18:51] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:18:51] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:18:51] [som] Android: campainha: tocou pelo elemento de áudio
+[11:18:52] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:19:06] [som] Android: toque: recria o áudio (suspeito; estava running, suspeito)
+[11:19:20] [som] Android: toque: recria o áudio (pedido; estava running)
+[11:19:20] [som] Android: testar campainha: running, ativação true
+[11:19:20] [zona] 🔔 Teste da campainha — Canal 3 (Teste do alerta · 11:19)
+[11:19:20] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:19:20] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:19:20] [push] web.push.apple.com aceitou em 197 ms (conexão pronta)
+[11:19:20] [push] web.push.apple.com aceitou em 194 ms (conexão pronta)
+[11:19:20] [som] Android: campainha: tocou (relógio andou 360 ms em 400; running)
+[11:19:20] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:19:23] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 11:19)
+[11:19:23] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[11:19:23] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:19:23] [som] Android: alerta invasao: running
+[11:19:23] [som] Android: invasao: tocou (relógio andou 400 ms em 400; running)
+[11:19:23] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 411 ms em 400; running)
+[11:19:41] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 11:19)
+[11:19:41] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:19:41] [som] Android: alerta campainha: running
+[11:19:41] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:19:41] [som] Android: campainha: tocou (relógio andou 400 ms em 400; running)
+[11:19:41] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:19:59] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:19)
+[11:19:59] [som] Android: alerta campainha: running
+[11:19:59] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:19:59] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:19:59] [som] Android: campainha: tocou (relógio andou 400 ms em 400; running)
+[11:20:00] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 411 ms em 400; running)
+[11:23:24] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:23)
+[11:23:24] [som] Android: alerta campainha: running
+[11:23:24] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 11:23)
+[11:23:24] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:23:24] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:23:24] [som] Android: campainha: RELÓGIO PARADO (mudo?) (relógio andou 136 ms em 400; running)
+[11:23:24] [som] Android: campainha: tocou pelo elemento de áudio
+[11:23:24] [som] Chrome (nesta máquina): alerta campainha: suspended, suspeito
+[11:23:25] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 419 ms em 400; running)
+[11:23:58] [alarme] vigia: lê a central a cada 30 s
+[11:30:37] [alarme] vigia: lê a central a cada 10 s
+[11:30:37] [rede] Android: caminho de fora (49 ms de ida e volta): sugerido o econômico
+[11:30:41] [som] Android: toque: recria o áudio (suspeito; estava running, suspeito)
+[11:30:41] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[11:31:04] [alarme] vigia: lê a central a cada 30 s
+[11:35:07] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[11:35:07] [alarme] vigia: lê a central a cada 10 s
+[11:36:33] [som] Android: toque: recria o áudio (suspeito; estava running, suspeito)
+[11:40:01] [alarme] vigia: lê a central a cada 30 s
+[11:40:58] [alarme] vigia: 223 leituras em 60 min (média 247 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[11:47:30] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 11:47)
+[11:47:30] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 11:47)
+[11:47:30] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[11:47:30] [som] Chrome (nesta máquina): áudio → suspended (página oculta)
+[11:47:30] [som] Chrome (nesta máquina): alerta campainha: suspended, suspeito
+[11:47:31] [som] Chrome (nesta máquina): campainha: tocou (relógio andou 408 ms em 400; running)
+[11:48:43] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5,8); aviso depois de 300 s fora
+[11:48:43] [alarme] vigia: lê a central a cada 30 s
+[11:48:43] [licença] ativa até 2026-11-17; consulta em 30 s (josefralmeidaads.github.io/…/VLBD…)
+Zelo gateway em http://127.0.0.1:4800
+  canais=8 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=8
+[detector] yolo26n_640x384 liberado (modo 26s)
+[11:48:44] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[detector] yolo26s_int8_640x384 carregado (274 ms)
+[11:49:14] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[11:49:19] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[11:49:30] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[11:49:34] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[11:55:08] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[11:55:09] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[11:56:19] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[11:56:22] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[11:57:37] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[11:57:39] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[11:58:44] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[11:58:52] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[12:03:53] [alarme] vigia: lê a central a cada 10 s
+[12:03:59] [alarme] vigia: lê a central a cada 30 s
+[12:03:59] [alarme] vigia: lê a central a cada 10 s
+[12:04:23] [alarme] vigia: lê a central a cada 30 s
+[12:04:24] [alarme] vigia: lê a central a cada 10 s
+[12:06:33] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:06)
+[12:06:33] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:06:34] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:06:34] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:06)
+[12:07:34] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:07)
+[12:07:34] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:07:34] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:07:38] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:07)
+[12:07:38] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:07:38] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:08:41] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:08)
+[12:08:41] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:08:41] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:08:41] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:08)
+[12:09:43] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:09)
+[12:09:43] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:09:43] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:09)
+[12:09:43] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:11:00] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:10)
+[12:11:00] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:11:00] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:11:00] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:11)
+[12:12:00] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:12)
+[12:12:00] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:12:00] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:12:05] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:12)
+[12:12:05] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:12:05] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:13:00] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:13)
+[12:13:00] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:13:00] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:13:20] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:13)
+[12:13:20] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:13:20] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:14:00] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:14)
+[12:14:00] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:14:01] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:14:22] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:14)
+[12:14:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:14:22] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:15:00] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:15)
+[12:15:00] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:15:01] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:15:22] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:15)
+[12:15:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:15:22] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:16:05] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:16)
+[12:16:05] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:16:06] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:16:22] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:16)
+[12:16:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:16:22] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:17:13] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:17)
+[12:17:13] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:17:13] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:17:30] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:17)
+[12:17:30] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:17:30] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:19:17] [rede] Android: caminho de fora (82 ms de ida e volta): sugerido o econômico
+[12:23:31] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 12:23)
+[12:23:31] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[12:23:31] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[12:39:08] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:39)
+[12:39:08] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:39:08] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:39)
+[12:39:09] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:41:28] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:41)
+[12:41:28] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:41:28] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:41:32] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:41)
+[12:41:32] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:41:32] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:46:34] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:46)
+[12:46:34] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:46:34] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:46:34] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:46)
+[12:47:47] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 12:47)
+[12:47:47] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:47:47] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:47:56] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 12:47)
+[12:47:56] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[12:47:56] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[12:48:47] [alarme] vigia: 294 leituras em 60 min (média 243 ms), 0 sem resposta, 0 com a central ocupada, 1 mudança(s)
+[13:05:37] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:05)
+[13:05:37] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:05:37] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:05:41] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:05)
+[13:05:41] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:05:41] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:06:43] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:06)
+[13:06:43] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:06:44] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:06:44] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:06)
+[13:08:03] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 13:08)
+[13:08:03] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[13:08:03] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[13:14:08] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:14)
+[13:14:08] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:14:09] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:14:10] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:14)
+[13:15:22] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:15)
+[13:15:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:15:22] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:15:26] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:15)
+[13:15:26] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:15:27] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:16:44] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:16)
+[13:16:44] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:16:44] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:16:47] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:16)
+[13:16:47] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:16:47] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:19:30] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:19)
+[13:19:30] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:19:30] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:19:41] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:19)
+[13:19:41] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:19:41] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:44:14] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 13:44)
+[13:44:14] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[13:44:14] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[13:45:14] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 13:45)
+[13:45:14] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[13:45:14] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[13:48:55] [alarme] vigia: 352 leituras em 60 min (média 243 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[13:50:38] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 13:50)
+[13:50:38] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[13:50:39] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[13:54:15] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:54)
+[13:54:15] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:54:15] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:54:16] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:54)
+[13:54:49] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 13:54)
+[13:54:49] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[13:54:49] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[13:54:54] [zona] 🚨 INVASÃO — Casa da Roça (Pessoa na área de invasão · 13:54)
+[13:54:54] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[13:54:54] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[13:55:15] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:55)
+[13:55:15] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:55:16] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:55:18] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:55)
+[13:56:32] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:56)
+[13:56:32] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:56:32] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:57:06] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:57)
+[13:57:06] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:57:06] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:57:44] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:57)
+[13:57:44] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:57:44] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:58:50] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 13:58)
+[13:58:50] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[13:58:50] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[13:58:52] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 13:58)
+[14:00:16] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:00)
+[14:00:16] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:00:16] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:00:22] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:00)
+[14:00:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:00:22] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:00:41] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 14:00)
+[14:00:41] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[14:00:41] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[14:01:17] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:01)
+[14:01:17] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:01:17] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:01:22] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:01)
+[14:01:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:01:22] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:02:44] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:02)
+[14:02:44] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:02:44] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:02:48] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:02)
+[14:02:48] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:02:48] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:03:16] [rede] iPhone: caminho de fora (122 ms de ida e volta): sugerido o econômico
+[14:03:18] [painel] iPhone assiste em normal (JPEG), ajuste "normal"
+[14:03:19] [som] iPhone: elemento de áudio liberado (reserva)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[14:03:21] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[14:03:21] [rede] iPhone: perdendo 91% do vídeo normal: sugerido o econômico
+[14:03:21] [painel] iPhone assiste em econômico (H.264), ajuste "normal"
+[14:03:22] [diag] iPhone: câmera 5 parou de pintar há 3.3 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, econômico
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[14:03:26] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[14:07:01] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:07)
+[14:07:01] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:07:02] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:07:26] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:07)
+[14:07:26] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:07:26] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:08:01] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:08)
+[14:08:01] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:08:02] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:10:02] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:10)
+[14:10:02] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:10:02] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:10:14] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:10)
+[14:10:14] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:10:14] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:18:22] [rede] Android: caminho de fora (90 ms de ida e volta): sugerido o econômico
+[14:18:25] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[14:18:26] [som] Android: elemento de áudio liberado (reserva)
+[14:18:29] [diag] Android: câmera 5 não pintou nada há 4.0 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, econômico
+[14:20:16] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:20)
+[14:20:16] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:20:16] [som] Android: alerta campainha: running
+[14:20:16] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:20:16] [som] Android: campainha: RELÓGIO PARADO (mudo?) (relógio andou 141 ms em 400; running)
+[14:20:16] [som] Android: campainha: tocou pelo elemento de áudio
+[14:20:19] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:20)
+[14:20:19] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:20:20] [som] Android: alerta campainha: running, suspeito
+[14:20:20] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:20:20] [som] Android: campainha: tocou pelo elemento de áudio
+[14:21:27] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:21)
+[14:21:27] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:21:27] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:22:20] [zona] 🔔 Campainha — Garagem (Pessoa na entrada · 14:22)
+[14:22:20] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:22:21] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:23:36] [rede] Android: caminho de fora (92 ms de ida e volta): sugerido o econômico
+[14:23:36] [painel] Android assiste em econômico (H.264), ajuste "auto"
+[14:24:22] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 14:24)
+[14:24:22] [som] Chrome (nesta máquina): alerta campainha: running, suspeito
+[14:24:23] [som] Chrome (nesta máquina): campainha: tocou pelo elemento de áudio
+[14:34:17] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[14:34:28] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[14:34:31] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[14:34:51] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[14:42:40] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 14:42)
+[14:42:40] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[14:42:40] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[14:49:03] [alarme] vigia: 352 leituras em 60 min (média 242 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[14:54:19] [painel] iPhone assiste em econômico (H.264), ajuste "normal"
+[14:54:20] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[14:54:26] [som] iPhone: toque: recria o áudio (preso; estava suspended)
+[14:54:30] [diag] iPhone: câmera 4 não pintou nada há 4.0 s; nenhum quadro chegou; fase ao vivo streaming, detecção parado, econômico
+[14:54:30] [diag] iPhone: câmera 5 não pintou nada há 4.0 s; nenhum quadro chegou; fase ao vivo streaming, detecção streaming, econômico
+[14:54:30] [diag] iPhone: câmera 6 não pintou nada há 4.0 s; último quadro chegou há 0.1 s; fase ao vivo streaming, detecção streaming, econômico
+[14:54:30] [diag] iPhone: câmera 7 não pintou nada há 4.0 s; último quadro chegou há 0.1 s; fase ao vivo streaming, detecção streaming, econômico
+[14:54:30] [diag] iPhone: câmera 8 não pintou nada há 4.0 s; último quadro chegou há 0.1 s; fase ao vivo streaming, detecção streaming, econômico
+[14:54:32] [diag] iPhone: câmera 1 parou de pintar há 2.3 s; último quadro chegou há 2.3 s; fase ao vivo streaming, detecção streaming, econômico
+[14:54:32] [diag] iPhone: câmera 2 parou de pintar há 2.1 s; último quadro chegou há 2.1 s; fase ao vivo streaming, detecção streaming, econômico
+[14:54:32] [diag] iPhone: câmera 3 parou de pintar há 2.2 s; último quadro chegou há 2.2 s; fase ao vivo streaming, detecção streaming, econômico
+[15:27:18] [zona] 🚨 INVASÃO — Casa da Roça (Pessoa na área de invasão · 15:27)
+[15:27:18] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[15:27:18] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[15:34:48] [som] Chrome (nesta máquina): toque: recria o áudio (suspeito; estava running, suspeito)
+[15:35:01] [painel] Chrome (nesta máquina) assiste em normal (JPEG), ajuste "auto"
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:35:03] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[15:35:31] [alarme] vigia: lê a central a cada 30 s
+[15:35:32] [alarme] vigia: lê a central a cada 10 s
+[15:35:36] [alarme] vigia: lê a central a cada 30 s
+[15:35:36] [alarme] vigia: lê a central a cada 10 s
+[15:42:17] [zona] 🚨 INVASÃO — Casa da Roça (Pessoa na área de invasão · 15:42)
+[15:42:17] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[15:42:18] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[15:42:30] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 15:42)
+[15:42:30] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[15:42:30] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[15:42:59] [som] Chrome (nesta máquina): toque: recria o áudio (suspeito; estava running, suspeito)
+[15:43:03] [alarme] vigia: lê a central a cada 30 s
+[15:43:03] [alarme] vigia: lê a central a cada 10 s
+[15:43:03] [alarme] vigia: lê a central a cada 30 s
+[15:43:04] [alarme] vigia: lê a central a cada 10 s
+[15:43:45] [alarme] vigia: lê a central a cada 30 s
+[15:43:45] [alarme] vigia: lê a central a cada 10 s
+[15:43:46] [alarme] vigia: lê a central a cada 30 s
+[15:43:46] [alarme] vigia: lê a central a cada 10 s
+[15:44:49] [alarme] vigia: lê a central a cada 30 s
+[15:44:50] [alarme] vigia: lê a central a cada 10 s
+[15:44:50] [alarme] vigia: lê a central a cada 30 s
+[15:44:50] [alarme] vigia: lê a central a cada 10 s
+[15:49:10] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:49:12] [alarme] vigia: 352 leituras em 60 min (média 244 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[15:49:20] [teto] detecção: 4 câmeras (auto), pausadas 2,1
+[detector] detec��o: 4 c�meras (auto)
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:49:20] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:49:35] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:49:45] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] detec��o: 6 c�meras (auto)
+[15:51:15] [teto] detecção: 6 câmeras (auto)
+[15:53:23] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.5 s; último quadro chegou há 2.5 s; fase ao vivo streaming, detecção streaming, normal
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 45%)
+[15:53:44] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 55%)
+[15:53:51] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[15:53:55] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.7 s; último quadro chegou há 2.7 s; fase ao vivo streaming, detecção streaming, normal
+[detector] detec��o: 4 c�meras (auto)
+[15:53:57] [teto] detecção: 4 câmeras (auto), pausadas 2,1
+[15:53:57] [diag] Chrome (nesta máquina): câmera 2 parou de pintar há 2.4 s; último quadro chegou há 2.4 s; fase ao vivo streaming, detecção parado, normal
+[detector] v�deo normal: 12 quadros/s, resolu��o menor, JPEG mais comprimido (pain�is perdendo 45%)
+[15:54:03] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto), JPEG mais comprimido
+[detector] auto: s -> hibrido (infer�ncia 159 ms, CPU 100%, RAM livre 918 MB)
+[detector] yolo26n_640x384 carregado (20233 ms)
+[15:55:33] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.3 s; último quadro chegou há 2.4 s; fase ao vivo streaming, detecção streaming, normal
+[15:56:05] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 3.9 s; último quadro chegou há 3.9 s; fase ao vivo streaming, detecção streaming, normal
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:56:47] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:56:57] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[15:57:07] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[15:59:06] [rede] iPhone: caminho de fora (53 ms de ida e volta): sugerido o econômico
+[15:59:10] [rede] iPhone: caminho de fora (57 ms de ida e volta): sugerido o econômico
+[15:59:11] [som] iPhone: elemento de áudio liberado (reserva)
+[15:59:17] [rede] iPhone: rede local (9 ms): devolvido o vídeo normal
+[15:59:21] [painel] zona invasao da câmera 3 -> ligada
+[15:59:34] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 15:59)
+[15:59:34] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[15:59:34] [som] iPhone: alerta invasao: running
+[15:59:34] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[15:59:35] [som] iPhone: invasao: tocou (relógio andou 400 ms em 400; running)
+[16:00:11] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[16:00:14] [painel] iPhone assiste em normal (JPEG), ajuste "normal"
+[16:00:26] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[16:00:46] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[painel] detecção -> câmeras 5,8,2,1,6
+[16:02:14] [teto] detecção: 4 câmeras (auto), pausadas 1
+[painel] detecção -> câmeras 5,8,2,1
+[16:02:22] [teto] detecção: 4 câmeras (auto)
+[detector] detec��o: 6 c�meras (auto)
+[painel] detecção -> câmeras 5,8,2,1,4
+[16:04:53] [som] iPhone: elemento de áudio liberado (reserva)
+[16:04:54] [painel] iPhone assiste em normal (JPEG), ajuste "auto"
+[16:06:33] [diag] Chrome (nesta máquina): câmera 5 parou de pintar há 2.3 s; último quadro chegou há 2.3 s; fase ao vivo streaming, detecção streaming, normal
+[16:06:33] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.3 s; último quadro chegou há 2.4 s; fase ao vivo streaming, detecção streaming, normal
+[painel] detecção -> câmeras 5,2,1,4
+[painel] detecção -> câmeras 5,2,1,4,3
+[painel] detecção -> câmeras 5,2,1,4,3,8
+[16:07:18] [rede] iPhone: caminho de fora (119 ms de ida e volta): sugerido o econômico
+[16:07:41] [som] iPhone: elemento de áudio liberado (reserva)
+[detector] auto: hibrido -> s (infer�ncia 31 ms, CPU 53%, RAM livre 1092 MB)
+[detector] yolo26n_640x384 liberado (modo 26s)
+[16:07:50] [som] iPhone: elemento de áudio liberado (reserva)
+[16:07:51] [painel] iPhone assiste em econômico (H.264), ajuste "auto"
+[16:07:52] [painel] iPhone assiste em normal (JPEG), ajuste "auto"
+[16:09:21] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 3.0 s; último quadro chegou há 3.1 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 2 parou de pintar há 2.9 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 3.0 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 3.0 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 5 parou de pintar há 3.0 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.9 s; último quadro chegou há 3.1 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 3.0 s; último quadro chegou há 3.1 s; fase ao vivo streaming, detecção streaming, normal
+[16:09:21] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.8 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[16:11:21] [zona] 🚨 INVASÃO — Canal 4 (Pessoa na área de invasão · 16:11)
+[16:11:21] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[16:11:21] [push] web.push.apple.com aceitou em 203 ms (conexão pronta)
+[16:11:21] [push] web.push.apple.com aceitou em 235 ms (conexão pronta)
+[16:11:21] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[16:11:22] [push] fcm.googleapis.com aceitou em 907 ms (conexão pronta)
+[16:11:33] [painel] iPhone assiste em normal (JPEG), ajuste "auto"
+[16:11:33] [som] iPhone: invasao: tocou pelo elemento de áudio
+[16:11:36] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[detector] detec��o: 4 c�meras (auto)
+[16:11:38] [teto] detecção: 4 câmeras (auto), pausadas 2,1
+[16:12:42] [zona] 🚨 INVASÃO — Canal 4 (Pessoa na área de invasão · 16:12)
+[16:12:42] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[16:12:42] [push] web.push.apple.com aceitou em 197 ms (conexão pronta)
+[16:12:42] [push] web.push.apple.com aceitou em 196 ms (conexão pronta)
+[16:12:42] [push] fcm.googleapis.com aceitou em 239 ms (conexão pronta)
+[16:12:42] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[detector] detec��o: 6 c�meras (auto)
+[16:12:43] [teto] detecção: 6 câmeras (auto)
+[16:13:04] [painel] iPhone assiste em normal (JPEG), ajuste "auto"
+[16:13:06] [painel] zona invasao da câmera 4 -> desligada
+[16:32:46] [som] Chrome (nesta máquina): toque: recria o áudio (suspeito; estava running, suspeito)
+[16:35:22] [alarme] vigia: lê a central a cada 30 s
+[16:35:22] [alarme] vigia: lê a central a cada 10 s
+[16:35:28] [alarme] vigia: lê a central a cada 30 s
+[16:35:28] [alarme] vigia: lê a central a cada 10 s
+[16:36:26] [alarme] vigia: lê a central a cada 30 s
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[16:36:29] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[16:37:06] [alarme] vigia: lê a central a cada 10 s
+[16:37:07] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 39.7 s; último quadro chegou há 40.8 s; fase ao vivo conectando, detecção conectando, normal
+[16:37:07] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 40.7 s; último quadro chegou há 40.8 s; fase ao vivo conectando, detecção conectando, normal
+[16:37:07] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 39.7 s; último quadro chegou há 40.7 s; fase ao vivo streaming, detecção streaming, normal
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[16:37:09] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[16:49:15] [alarme] vigia: 347 leituras em 60 min (média 318 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[16:51:29] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 16:51)
+[16:51:29] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[16:51:29] [push] web.push.apple.com aceitou em 273 ms (conexão pronta)
+[16:51:29] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[16:51:30] [push] fcm.googleapis.com aceitou em 898 ms (conexão pronta)
+[16:51:30] [push] web.push.apple.com aceitou em 1412 ms (conexão pronta)
+[16:51:33] [rede] iPhone: caminho de fora (46 ms de ida e volta): sugerido o econômico
+[16:54:02] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[16:54:03] [rede] iPhone: caminho de fora (76 ms de ida e volta): sugerido o econômico
+[16:54:05] [rede] iPhone: rede local (8 ms): devolvido o vídeo normal
+[17:27:18] [som] iPhone: toque: recria o áudio (suspeito; estava running, suspeito)
+[17:27:20] [painel] iPhone assiste em normal (JPEG), ajuste "auto"
+[17:28:06] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 17:28)
+[17:28:06] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[17:28:06] [push] web.push.apple.com aceitou em 207 ms (conexão pronta)
+[17:28:06] [push] web.push.apple.com aceitou em 204 ms (conexão pronta)
+[17:28:06] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[17:28:07] [push] fcm.googleapis.com aceitou em 883 ms (conexão pronta)
+[17:33:02] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 17:33)
+[17:33:02] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[17:33:02] [push] web.push.apple.com aceitou em 207 ms (conexão pronta)
+[17:33:02] [push] web.push.apple.com aceitou em 204 ms (conexão pronta)
+[17:33:02] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[17:33:02] [push] fcm.googleapis.com aceitou em 237 ms (conexão pronta)
+[17:33:11] [zona] 🚨 INVASÃO — Casa da Roça (Pessoa na área de invasão · 17:33)
+[17:33:11] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[17:33:11] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[17:33:12] [push] web.push.apple.com aceitou em 201 ms (conexão pronta)
+[17:33:12] [push] web.push.apple.com aceitou em 201 ms (conexão pronta)
+[17:33:12] [push] fcm.googleapis.com aceitou em 222 ms (conexão pronta)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:36:32] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] detec��o: 4 c�meras (auto)
+[17:36:42] [teto] detecção: 4 câmeras (auto), pausadas 1,4
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:36:42] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 12 quadros/s, resolu��o menor, JPEG mais comprimido (pain�is perdendo 0%)
+[17:36:52] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto), JPEG mais comprimido
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:37:37] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:37:47] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:37:57] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[detector] detec��o: 6 c�meras (auto)
+[17:38:27] [teto] detecção: 6 câmeras (auto)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:40:32] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[17:40:47] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 2.3 s; último quadro chegou há 2.3 s; fase ao vivo streaming, detecção streaming, normal
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:40:52] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[17:40:57] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 2.7 s; último quadro chegou há 2.7 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:01] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 2.6 s; último quadro chegou há 2.6 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:01] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 2.9 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:19] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 8.6 s; último quadro chegou há 8.7 s; fase ao vivo conectando, detecção conectando, normal
+[17:41:21] [diag] Chrome (nesta máquina): câmera 5 parou de pintar há 2.7 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:23] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 3.7 s; último quadro chegou há 3.7 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:33] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 8.5 s; último quadro chegou há 8.5 s; fase ao vivo streaming, detecção conectando, normal
+[17:41:33] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 2.9 s; último quadro chegou há 2.9 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:41] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 2.8 s; último quadro chegou há 2.8 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:51] [diag] Chrome (nesta máquina): câmera 5 parou de pintar há 3.8 s; último quadro chegou há 3.8 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:53] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.2 s; último quadro chegou há 2.2 s; fase ao vivo streaming, detecção streaming, normal
+[17:41:57] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 3.5 s; último quadro chegou há 3.5 s; fase ao vivo streaming, detecção streaming, normal
+[17:45:49] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.4 s; último quadro chegou há 0.1 s; fase ao vivo streaming, detecção streaming, normal
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 20%)
+[17:46:04] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[17:46:07] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 2.3 s; último quadro chegou há 2.3 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:07] [diag] Chrome (nesta máquina): câmera 2 parou de pintar há 3.3 s; último quadro chegou há 3.3 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:09] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 2.5 s; último quadro chegou há 2.5 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:09] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 2.0 s; último quadro chegou há 2.0 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:15] [teto] detecção: 4 câmeras (auto), pausadas 1,4
+[detector] detec��o: 4 c�meras (auto)
+[17:46:15] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 65%)
+[detector] v�deo normal: 12 quadros/s, resolu��o menor, JPEG mais comprimido (pain�is perdendo 30%)
+[17:46:27] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto), JPEG mais comprimido
+[17:46:57] [diag] Chrome (nesta máquina): câmera 2 parou de pintar há 2.5 s; último quadro chegou há 2.6 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:57] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 2.3 s; último quadro chegou há 2.3 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:57] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 2.5 s; último quadro chegou há 2.6 s; fase ao vivo streaming, detecção parado, normal
+[17:46:57] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.2 s; último quadro chegou há 2.2 s; fase ao vivo streaming, detecção streaming, normal
+[17:46:57] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 2.5 s; último quadro chegou há 2.6 s; fase ao vivo streaming, detecção streaming, normal
+[17:47:01] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.5 s; último quadro chegou há 0.0 s; fase ao vivo streaming, detecção streaming, normal
+[detector] auto: s -> hibrido (infer�ncia 129 ms, CPU 100%, RAM livre 873 MB)
+[detector] yolo26n_640x384 carregado (4449 ms)
+[17:47:31] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.8 s; último quadro chegou há 3.0 s; fase ao vivo streaming, detecção streaming, normal
+[detector] auto: hibrido -> n (infer�ncia 231 ms, CPU 100%, RAM livre 796 MB)
+[detector] yolo26s_int8_640x384 liberado (modo YOLO26n)
+[17:48:13] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 2.3 s; último quadro chegou há 2.3 s; fase ao vivo streaming, detecção streaming, normal
+[17:49:22] [alarme] vigia: 346 leituras em 60 min (média 416 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
+[detector] v�deo normal: 12 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:49:38] [fps] vídeo normal: 12 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:49:48] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:49:58] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[rede] 17:50:46 Tailscale conectado em 0.1 s: subindo o Zelo
+[17:50:46] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5,8); aviso depois de 300 s fora
+[17:50:46] [alarme] vigia: lê a central a cada 30 s
+[17:50:46] [licença] ativa até 2026-11-17; consulta em 30 s (josefralmeidaads.github.io/…/VLBD…)
+Zelo gateway em http://127.0.0.1:4800
+  canais=8 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=8
+[detector] yolo26n_640x384 liberado (modo 26s)
+[17:50:47] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[17:50:47] [painel] Chrome (nesta máquina) assiste em normal (JPEG), ajuste "auto"
+[17:50:47] [alarme] vigia: lê a central a cada 10 s
+[detector] yolo26s_int8_640x384 carregado (328 ms)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:50:52] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[rede] 17:56:01 Tailscale conectado em 0.1 s: subindo o Zelo
+[17:56:01] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5,8); aviso depois de 300 s fora
+[17:56:01] [alarme] vigia: lê a central a cada 30 s
+[17:56:01] [licença] ativa até 2026-11-17; consulta em 30 s (josefralmeidaads.github.io/…/VLBD…)
+Zelo gateway em http://127.0.0.1:4800
+  canais=8 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[17:56:01] [painel] Chrome (nesta máquina) assiste em normal (JPEG), ajuste "auto"
+[17:56:01] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 4.0 s; último quadro chegou há 4.1 s; fase ao vivo ?, detecção -, normal
+[17:56:01] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 4.0 s; último quadro chegou há 4.0 s; fase ao vivo ?, detecção -, normal
+[17:56:01] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 3.8 s; último quadro chegou há 4.0 s; fase ao vivo ?, detecção -, normal
+[17:56:01] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 4.0 s; último quadro chegou há 4.0 s; fase ao vivo ?, detecção -, normal
+[17:56:01] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 3.8 s; último quadro chegou há 4.0 s; fase ao vivo ?, detecção -, normal
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=8
+[detector] yolo26n_640x384 liberado (modo 26s)
+[17:56:02] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[detector] yolo26s_int8_640x384 carregado (418 ms)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[17:56:07] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[17:56:07] [alarme] vigia: lê a central a cada 10 s
+[17:56:33] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[17:56:48] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[17:58:25] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[17:59:40] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[18:00:55] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[18:02:09] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[18:20:48] [zona] 🚨 INVASÃO — Casa da Roça (Pessoa na área de invasão · 18:20)
+[18:20:48] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[18:20:48] [push] web.push.apple.com aceitou em 186 ms (conexão pronta)
+[18:20:48] [push] web.push.apple.com aceitou em 172 ms (conexão pronta)
+[18:20:48] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[18:20:48] [push] fcm.googleapis.com aceitou em 896 ms (conexão pronta)
+[18:20:51] [som] iPhone: alerta invasao: running, suspeito
+[18:20:51] [som] iPhone: áudio → suspended (página oculta)
+[18:56:09] [alarme] vigia: 352 leituras em 60 min (média 246 ms), 0 sem resposta, 0 com a central ocupada, 1 mudança(s)
+[19:00:00] [agenda] armar (19:00)
+[19:00:00] alarme: comando 44
+[19:00:01] alarme: comando 41
+[19:00:01] [alarme] aviso: armado
+[19:00:01] alarme: armado pelo painel
+[19:00:01] [agenda] armar ok
+[19:00:01] [push] web.push.apple.com aceitou em 191 ms (conexão pronta)
+[19:00:01] [push] web.push.apple.com aceitou em 189 ms (conexão pronta)
+[19:00:02] [push] fcm.googleapis.com aceitou em 889 ms (conexão pronta)
+[19:12:55] [zona] 🚨 INVASÃO — Chácara Rodrigues (Pessoa na área de invasão · 19:12)
+[19:12:55] [som] Chrome (nesta máquina): alerta invasao: running, suspeito
+[19:12:56] [push] web.push.apple.com aceitou em 204 ms (conexão pronta)
+[19:12:56] [push] web.push.apple.com aceitou em 205 ms (conexão pronta)
+[19:12:56] [som] Chrome (nesta máquina): invasao: tocou pelo elemento de áudio
+[19:12:56] [push] fcm.googleapis.com aceitou em 897 ms (conexão pronta)
+[19:14:49] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 2.0 s; último quadro chegou há 2.0 s; fase ao vivo streaming, detecção streaming, normal
+[19:22:19] [som] Chrome (nesta máquina): toque: recria o áudio (suspeito; estava running, suspeito)
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[19:22:28] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[19:22:28] [som] Chrome (nesta máquina): alerta invasao: running
+[19:22:29] [som] Chrome (nesta máquina): invasao: tocou (relógio andou 400 ms em 400; running)
+[19:22:30] [alarme] vigia: lê a central a cada 30 s
+[19:22:30] [alarme] vigia: lê a central a cada 10 s
+[19:22:32] [som] Chrome (nesta máquina): elemento de áudio liberado (reserva)

@@ -10,6 +10,13 @@ __pycache__/
 # .env e backups, chave do push (.zelo-push.json), backup da configuração do DVR, certificados de teste
 .env
 .env.*
+# Nenhuma CÓPIA do .env pode entrar no git, com qualquer nome ou em qualquer pasta. Em 17/10 um
+# ".zelo-backup/env-antes-2026-10-17.bak" (cópia byte a byte do .env, com as 6 senhas) chegou ao
+# stage: o `.env`/`.env.*` acima não pega nome assim.
+**/.env
+**/.env.*
+*env*.bak
+.zelo-backup/*env*
 !.env.example
 .zelo-push.json
 .dvr-*
