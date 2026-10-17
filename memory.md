@@ -12,6 +12,11 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 DADOS desta máquina (gravações, modelos, fotos, medições, registros) + as senhas cifradas. A `etapa_final` é a
 que a produção roda, mas NÃO tem os dados.
 
+**ATENÇÃO no PC do Zelo:** nesta pasta NUNCA troque para a `etapa_final` (nem outra branch sem os dados). Os dados da
+instalação (modelos, estado do painel, licença, gravações, fotos) só existem na `feat/inferencia-caixa`: trocar de
+branch faz o git apagá-los da pasta com a produção rodando (em 17/10 voltaram ao retornar, por sorte). Para mexer em
+outra branch use uma pasta à parte: `git worktree add ../zelo-outra etapa_final`.
+
 ### Rodar o prompt novo (outra conta do Claude, no PC do Zelo)
 
 1. Abra o Claude Code na pasta `C:\Users\ilumi\Documents\Zelo`.

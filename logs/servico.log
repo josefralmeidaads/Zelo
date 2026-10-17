@@ -6172,3 +6172,17 @@ Zelo gateway em http://127.0.0.1:4800
 [08:31:15] [alarme] vigia: lê a central a cada 30 s
 [detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
 [08:31:15] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[08:35:33] [diag] Chrome (nesta máquina): câmera 1 parou de pintar há 257.2 s; último quadro chegou há 258.2 s; fase ao vivo parado, detecção streaming, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 2 parou de pintar há 257.2 s; último quadro chegou há 258.3 s; fase ao vivo parado, detecção streaming, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 3 parou de pintar há 257.2 s; último quadro chegou há 258.2 s; fase ao vivo parado, detecção streaming, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 4 parou de pintar há 257.2 s; último quadro chegou há 258.2 s; fase ao vivo parado, detecção parado, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 5 parou de pintar há 257.2 s; último quadro chegou há 258.3 s; fase ao vivo streaming, detecção streaming, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 6 parou de pintar há 257.2 s; último quadro chegou há 258.3 s; fase ao vivo streaming, detecção streaming, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 7 parou de pintar há 257.2 s; último quadro chegou há 258.2 s; fase ao vivo parado, detecção parado, normal
+[08:35:33] [diag] Chrome (nesta máquina): câmera 8 parou de pintar há 257.2 s; último quadro chegou há 258.2 s; fase ao vivo streaming, detecção streaming, normal
+[08:35:34] [alarme] vigia: lê a central a cada 10 s
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 5%)
+[08:35:36] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[08:38:33] [alarme] vigia: lê a central a cada 30 s
+[08:38:33] [alarme] vigia: lê a central a cada 10 s
+[08:40:11] [alarme] vigia: 334 leituras em 60 min (média 246 ms), 0 sem resposta, 0 com a central ocupada, 0 mudança(s)
