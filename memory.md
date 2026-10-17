@@ -6,7 +6,24 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 **`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
 `backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
 
-## PRÓXIMO PASSO: bateria final e entrega ao cliente (17/10/2026)
+## PRÓXIMO PASSO: prompt completo v2 (17/10/2026) — USE ESTE
+
+Cole no Claude Code do PC do Zelo o bloco de **`docs/prompt-zelo-completo.md`** (também em PDF), depois de
+`git fetch origin` e `git checkout feat/inferencia-caixa`. Reutilizável em qualquer rodada e em outra conta.
+Para baixar (repositório privado: abrir logado no GitHub; os arquivos também estão na pasta `docs/`):
+
+- MD: https://github.com/josefralmeidaads/Zelo/blob/etapa_final/docs/prompt-zelo-completo.md
+- PDF: https://github.com/josefralmeidaads/Zelo/blob/etapa_final/docs/prompt-zelo-completo.pdf
+
+O que ele faz, além do prompt da bateria final: varredura "COMO ESTÁ" antes de mexer e "como estava × como
+ficou" no fim; nunca perde desempenho (se perde, fica o de antes); ritmo dos canais 1 e 2 testado em 5, 6, 7,
+8, 10, 12 e 15/s (`caixa-teto.sh`) e escolha no painel Automático · 5 · 6 · 7 · 8 · 10 com limite de inferência;
+duas lentes da Garagem; câmera em foco faz as outras voltarem para foto (medir antes); rede Wi-Fi, cabo, 4G e
+5G; push na hora e **sons na ordem de criação do alerta** (hoje a fila do `som.ts` segue a ordem de chegada);
+painel leve e atalho da Área de Trabalho com o Edge limpo (medido); processos do Windows (com aprovação);
+pesquisa de libs; pode criar agentes, skills, specs e mudar o CLAUDE.md; pendências do dono com passo a passo.
+
+## Prompt anterior: bateria final e entrega ao cliente (17/10/2026)
 
 Cole no Claude Code do PC do Zelo o bloco de **`docs/prompt-bateria-final.md`** (também em PDF), depois de
 `git fetch origin` e `git checkout feat/inferencia-caixa`. Para baixar:
@@ -40,6 +57,7 @@ produção pode ficar lenta.
 | para | arquivo |
 |---|---|
 | **licença: 1ª licença, cliente novo e renovação**, no PC do dono e no do cliente, com links e prompts para colar | `docs/guia-licenca-completo.md` e **`.pdf`** |
+| **prompt completo v2: varredura, testes, otimização e entrega** (17/10, o principal) | **`docs/prompt-zelo-completo.md`** e `.pdf` |
 | **bateria final e entrega ao cliente** (17/10) | **`docs/prompt-bateria-final.md`** e `.pdf` |
 | **rodada de auditoria, testes, otimização, leveza, atraso e inferência** (reutilizável) | `docs/prompt-melhoria-continua.md` (na `feat/auditoria`) + skill `zelo-auditoria` + agente `zelo-auditor` |
 | gerar PDF de qualquer .md | `node scripts/md-pdf.mjs <arquivo.md> [saida.pdf]` |
