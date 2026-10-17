@@ -1,8 +1,26 @@
 # Memória do Zelo — licença mensal e rodadas de 15–17/10/2026
 
 Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Claude Code**. Leia também
-`CLAUDE.md` (regras e estado vigente). Branches: `etapa_final` (produção) e `feat/auditoria` (auditoria,
-prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-antes-auditoria`).
+`CLAUDE.md` (regras e estado vigente). Branches: `etapa_final` (produção), `feat/auditoria` (auditoria,
+prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-antes-auditoria`) e
+**`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
+`backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
+
+## PRÓXIMO PASSO: bateria final e entrega ao cliente (17/10/2026)
+
+Cole no Claude Code do PC do Zelo o bloco de **`docs/prompt-bateria-final.md`** (também em PDF), depois de
+`git fetch origin` e `git checkout feat/inferencia-caixa`. Para baixar:
+
+- MD: https://github.com/josefralmeidaads/Zelo/blob/etapa_final/docs/prompt-bateria-final.md
+- PDF: https://github.com/josefralmeidaads/Zelo/blob/etapa_final/docs/prompt-bateria-final.pdf
+  (os mesmos arquivos estão na `feat/inferencia-caixa`)
+
+Ele roda TODOS os testes (unitários, tipos, ponta a ponta, celular, quedas, locais, licença, push, precisão,
+2 h de carga, fumaça), busca o **maior ritmo rápido dos canais 1 e 2** em que a caixa acompanha carro rápido
+(`scripts/bateria/caixa-teto.sh`: 5/10/12/15 det/s, caixa por faixa de velocidade + custo com as 6 câmeras
+detectando), mede a **velocidade em km/h estimada** de veículo e pessoa (`scripts/bateria/ritmo-producao.mjs`),
+faz o checklist de entrega e o relatório "como estava × como ficou". O pesado pede ao dono a janela em que a
+produção pode ficar lenta.
 
 ## Situação em 17/10/2026, madrugada
 
@@ -22,6 +40,7 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 | para | arquivo |
 |---|---|
 | **licença: 1ª licença, cliente novo e renovação**, no PC do dono e no do cliente, com links e prompts para colar | `docs/guia-licenca-completo.md` e **`.pdf`** |
+| **bateria final e entrega ao cliente** (17/10) | **`docs/prompt-bateria-final.md`** e `.pdf` |
 | **rodada de auditoria, testes, otimização, leveza, atraso e inferência** (reutilizável) | `docs/prompt-melhoria-continua.md` (na `feat/auditoria`) + skill `zelo-auditoria` + agente `zelo-auditor` |
 | gerar PDF de qualquer .md | `node scripts/md-pdf.mjs <arquivo.md> [saida.pdf]` |
 | ferramentas de medida | `scripts/bateria/README.md` (na `feat/auditoria`) |
@@ -31,6 +50,17 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 `zl renovar --instalacao i_jVKt-gti` (pede a senha: o dono digita) → `zl publicar --git`. O Zelo
 reconhece sozinho (até 24 h; ~1 min se já estiver perto do vencimento) ou na hora com "Já paguei:
 verificar agora" (Ajustes → Licença). Detalhes: Parte D do guia.
+
+## Rodada de 17/10 madrugada: ritmo rápido × caixa (branch `feat/inferencia-caixa`)
+
+Relatório `docs/relatorio-2026-10-17-inferencia-caixa.md`. Os 10/s com veículo andando nos canais 1 e 2
+custam **+6,6 pontos de um núcleo** (pilha, A·B·B·A): não crítico. Todo corte medido nas gravações (8/s, 7/s,
+acelerar a partir de 0,2, proporcional à velocidade, zoom no ritmo normal, velocidade suavizada) faz a caixa
+perder mais o veículo (~1,5 ponto a cada −15% de inferências). **Produção não mudou.** Ajustes novos desligados
+no `.env.example`: `ZELO_RAPIDO_V`, `_SEGURA_S`, `_V_CHEIO`, `_INF_MAX_MS`, `ZELO_ZOOM_HZ`, `ZELO_VEL_SUAVE`.
+Medidores: `avalia_caixa_canal.py --verdade cache.pkl` (validado; perdeu por faixa lento/médio/rápido),
+`ab-ritmo.sh` (CPU, GPU, RAM livre; `DET=` outras câmeras), `ritmo-producao.mjs` (só assiste; km/h estimado),
+`caixa-teto.sh`; pilha com `PILHA_ARQUIVO_<n>`. Poucos carros rápidos nas gravações (65 casos no canal 2).
 
 ## Como retomar (cole no Claude Code do PC do Zelo)
 
