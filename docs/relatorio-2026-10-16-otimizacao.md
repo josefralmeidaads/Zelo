@@ -190,7 +190,20 @@ caixa com veículo andando p50 134 → 100 ms. Velocidade acima de 2 quadros/s �
 outro objeto, visto uma vez na produção: 4,48). O ritmo rápido trava sozinho com inferência média > 60 ms.
 Desligar: `ZELO_CAIXA_ANDA=0`, tirar `ZELO_DETECT_RAPIDO` do `.env` (backup `.env.backup-2026-10-16-rapido`).
 Avisos e zonas: a velocidade não entra nas regras (a caixa anda só no painel). O ritmo rápido muda quantas
-inferências as regras veem: medido abaixo (ritmo rápido ligado × desligado nas gravações).
+inferências as regras veem. Medido nas gravações (o `Canal` do runtime, relógio do vídeo, 20 min por canal,
+avisos de pessoa e veículo ligados e zonas de teste nos dois lados; desligado × ligado, um processo cada):
+
+| | canal 1 sem / com | canal 2 sem / com |
+|---|---|---|
+| inferências | 3.542 / 5.031 (+42%) | 2.166 / 3.252 (+50%) |
+| alertas de zona | 26 / 27 | 24 / 26 |
+| "entrou" (avisos) | 118 / 121 | 111 / 114 |
+
+262 de 279 eventos casam (±2 s; mediana 0 s). Várias zonas alertam **6–8 s antes** com o ritmo rápido (canal 1
+invasão 704,6 → 697,6 s, 765,5 → 757,6 s, 825,7 → 817,7 s; canal 2 campainha 377,7 → 371,3 s). Fotos das zonas
+que só um lado deu, conferidas a olho: **todas pessoas de verdade** (motociclistas, um pedestre, um motorista
+dentro do carro); o "com" deixou de pegar 2 motociclistas que passaram rápido e pegou 4 pessoas que o "sem"
+não pegou. Nenhum falso novo. Fica.
 **Falta você conferir no celular um carro passando.**
 
 ## Bateria da noite (20:16–22:49, pilha 4801, `scripts/bateria/noite.sh`)
