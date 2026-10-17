@@ -6169,3 +6169,6 @@ Zelo gateway em http://127.0.0.1:4800
 [08:16:27] [painel] iPhone assiste em normal (JPEG), ajuste "normal"
 [08:16:27] [som] iPhone: elemento de Ã¡udio liberado (reserva)
 [08:30:05] [som] Chrome (nesta mÃ¡quina): toque: recria o Ã¡udio (suspeito; estava running, suspeito)
+[08:31:15] [alarme] vigia: lÃª a central a cada 30 s
+[detector] vídeo normal: 15 quadros/s, resolução inteira (painéis perdendo 0%)
+[08:31:15] [fps] vÃ­deo normal: 15 quadros/s (auto), resoluÃ§Ã£o inteira (auto)
