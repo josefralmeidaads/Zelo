@@ -5,6 +5,10 @@ description: Bateria de testes do Zelo com as 9 câmeras do teto (4 detectando, 
 
 # Bateria das 9 câmeras
 
+**Índice completo ("para medir X use Y"): `scripts/bateria/README.md`.** Bateria pesada da noite:
+`scripts/bateria/noite.sh` (só depois das 19h: de dia derruba a produção). Antes de rodar, confira que nenhuma
+outra bateria está viva (parar a tarefa em 2º plano não mata o `bash` filho no Windows: matar pelo PID).
+
 Tudo em `scripts/bateria/`. A pilha sobe na **porta 4801**, com pasta de dados temporária; a
 produção (4800) fica no ar. Nada aqui mata processo por porta.
 

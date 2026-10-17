@@ -1,67 +1,58 @@
 ---
 name: zelo-desempenho
-description: Método obrigatório para medir e aceitar qualquer mudança no Zelo (detector, gateway, painel, modelo, .env). Use antes de implementar (linha de base), para A/B intercalado, para avaliar detecção em gravações do DVR por eventos, e para decidir se uma mudança fica ou é revertida. Premissa do projeto: nunca perder desempenho nem precisão.
+description: Método obrigatório para medir e aceitar qualquer mudança no Zelo (detector, gateway, painel, modelo, .env). Use antes de implementar (linha de base), para A/B intercalado, para avaliar detecção em gravações por eventos, e para decidir se uma mudança fica ou é revertida. Premissa do projeto: nunca perder desempenho nem precisão.
 ---
 
 # Desempenho do Zelo: medir antes, comparar intercalado, aceitar só sem perda
 
-Regra do projeto (do usuário): **ultra leve, ultra performático, ultra preciso. Nenhuma
-mudança pode piorar desempenho ou precisão** — ou mantém, ou melhora, ou entra com um
-limite explícito (ex.: "só roda com movimento", "só em câmera colorida", "desligável").
-O orçamento atual está em `docs/specs/orcamento-desempenho.md`.
+Regra do projeto (do usuário): **ultra leve, ultra performático, ultra preciso. Nenhuma mudança pode piorar
+desempenho ou precisão** — ou mantém, ou melhora, ou entra com limite explícito e desligável no `.env`.
+Limites e rejeitados: `docs/specs/orcamento-desempenho.md`. Ferramentas: `scripts/bateria/README.md` e a skill
+`zelo-bateria`. Roteiro de uma rodada inteira: skill `zelo-auditoria`.
 
-## 1. Antes de mexer: linha de base
+## 1. Linha de base
+- Produção (só lê, não reinicia nada): `node scripts/bateria/base-producao.mjs` → parado, 8 ao vivo normal e
+  econômico, intercalados, em `medicoes/<data>_<rótulo>/base.jsonl`. Anote quem assiste, zonas reais e RAM.
+- Mudança de código: a mesma medida na **pilha 4801** (`pilha9.mjs`, `CENARIO=real8`) com o build de antes.
+- Os antigos `scripts/linha-base.ps1`, `ab-env.ps1`, `ab-modo.ps1` reiniciam/trocam a **produção**: só com o
+  dono avisado.
 
-Pilha buildada rodando (atalho ou `scripts/start.cmd`, **nunca** Vite dev):
+## 2. Comparar: sempre intercalado (A·B·B·A)
+O custo muda com a hora, a cena (o portão de movimento infere mais com movimento), quem assiste e o app do
+Claude aberto. **Medições em horários diferentes não provam nada.**
+- variável do `.env`: suba a pilha com `VAR=a` e `VAR=b` alternados (a pilha herda o ambiente);
+- painel: `ZELO_PAINEL_DIR=<build A>` × o atual; medir **o navegador inteiro** (`painel-cpu.mjs --painel`);
+- gateway sozinho: `detector-falso.mjs` + `gateway-carga.mjs` (`ab-licenca.mjs` é o modelo).
+Compare o processo que mudou (detector, gateway, Edge inteiro). A CPU da máquina só vale como alarme.
+Pesado (pilha cheia, recodificação, 3 navegadores) **só depois das 19h**: de dia derruba a produção.
 
-```
-powershell -ExecutionPolicy Bypass -File scripts\linha-base.ps1 -Minutos 4 -Rotulo antes
-```
+## 3. Precisão: eventos em gravações
+- Gravações em `apps/detector/gravacoes/` (fora do git). Baixar do DVR uma por vez
+  (`python -m zelo_detector.baixar …`); gravar ao vivo só com autorização (nunca a Chácara com o cliente usando).
+- Comparar **eventos** (zona, "entrou") com o `Canal` do runtime e o relógio do vídeo: código do commit × novo
+  (cópia por `git archive` numa pasta), ou variável ligada × desligada, cada lado num processo.
+- `scripts/bateria/avalia_*.py` para cada pergunta (detecção, forma, miúdo, caixa). **Confira a olho** as fotos
+  do que só um lado fez: contagem não distingue acerto de falso.
+- Sem conjunto rotulado não há precisão/recall de verdade: diga "contagem + olho".
 
-Mede parado (painéis fechados) e 4 ao vivo: CPU/RAM da máquina, detector, gateway, Edge;
-GPU do detector; rede do Tailscale; quadros/s e inferência por câmera. Resultado em
-`medicoes/<data>_<rotulo>/resumo.csv` (fora do git).
+## 4. Validar o medidor
+Antes de um medidor novo valer como prova, rode-o num caso conhecido (um que deve passar, um que deve falhar).
+Em 16/10 três mediam errado: estresse contando só osciladores do WebAudio, `medir4g` entrando como painel local
+(`ehLocal`), bateria rodando em dobro (parar a tarefa não mata o `bash` filho). Medidor de vídeo confirma os
+quadros (`recebi`), senão vê buracos que o painel não tem.
 
-## 2. Comparar: sempre A/B intercalado
+## 5. Decidir
+- **Fica:** processo igual ou melhor no A/B **e** nenhum evento real perdido nas gravações.
+- **Fica com limite:** ganho com custo pequeno e explícito → documentar o custo e deixar desligável.
+- **Sai:** qualquer perda sem compensação → registrar no orçamento com o número, para ninguém repetir.
 
-O custo muda com a hora e a cena (o portão de movimento infere mais com movimento; a
-sessão do Claude aberta come RAM e CPU). **Duas medições em horários diferentes não
-provam nada.** Use A/B/A/B:
-
-- variável do `.env`: `scripts\ab-env.ps1 -Rotulo x -Conjuntos 'VAR=a ## VAR=b ## VAR=a ## VAR=b'`
-  (reinicia a pilha por fase e restaura o `.env` no fim; suba de novo pelo atalho);
-- modo do modelo: `scripts\ab-modo.ps1 -Modos 'hibrido,s,hibrido,s'` (troca pelo WS);
-- código: compare o build do `main` com o do branch, intercalado.
-
-Compare **o processo que você mudou** (detector_cpu, detector_mb, gateway_mb,
-gpu_detector). A CPU da máquina inteira oscila por fatores externos; só vale como alarme.
-
-## 3. Precisão: eventos em gravações reais do DVR
-
-1. Baixe o trecho do problema e um trecho "normal" de 8 min (falsos positivos):
-   `python -m zelo_detector.baixar <rotulo> "AAAA-MM-DD HH:MM:SS" "AAAA-MM-DD HH:MM:SS" 1,3`
-   (dentro de `apps/detector`, com `.venv\Scripts\python`). Uma requisição por canal.
-2. Compare por eventos (não por caixas):
-   `python -m zelo_detector.avaliar gravacoes\dvr-x-canal1.dav <ref> <candidato> --amostras pasta`
-3. **Confira a olho** as amostras de eventos novos/perdidos. Contagem não distingue
-   acerto de falso positivo (ex.: o zoom à noite "achava" pessoas que eram postes).
-
-## 4. Decidir
-
-- Fica: processo igual ou melhor no A/B **e** nenhum evento real perdido nas gravações.
-- Fica com limite: ganho de precisão com custo pequeno e explícito → documente o custo e
-  deixe desligável no `.env`.
-- Sai: qualquer perda sem compensação. Registre o rejeitado no relatório (com números),
-  para ninguém testar de novo à toa.
-
-## 5. Entregar
-
-Commit + push com tag `backup/<data>-<assunto>`, relatório em `docs/`, TODO e CLAUDE.md
-atualizados. Nunca commitar `.env`, gravações, medições ou fotos (imagens do cliente).
+## 6. Entregar
+Produção só por `scripts\reinicia-producao.ps1` (build + fumaça + reinício + conferência); depois, CPU do
+detector subindo e quadro chegando. Relatório com COMO ESTAVA × COMO FICOU × ATRIBUÍVEL × MÉTODO; tabelas
+também no chat. Commit + push com tag `backup/<data>-antes-<assunto>`. Nunca commitar `.env`, gravações,
+medições ou fotos (imagens do cliente).
 
 ## Cuidados
-
-- **Rede do cliente**: tudo passa pelo relay do Tailscale. Nada de varredura de rede,
-  testes de banda ou muitas conexões simultâneas ao DVR. Baixe gravações uma por vez.
-- **Alarme**: nunca arme/desarme a central real para testar; use `ZELO_ALARME_SIMULAR=1`.
-- Smart App Control bloqueia DLL nova (uv .exe, scipy ≥ 1.16, PyAV 19): fixe versões.
+- **Rede do cliente**: tudo passa pelo Tailscale. Nada de varredura, teste de banda ou muitas conexões ao DVR.
+- **Alarme**: nunca arme/desarme a central real; central falsa na pilha.
+- Smart App Control bloqueia DLL nova (uv .exe, scipy ≥ 1.16, PyAV 19, turbo.exe): fixe versões.
