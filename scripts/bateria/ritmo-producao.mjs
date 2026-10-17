@@ -1,7 +1,9 @@
 // Ritmo da detecção e idade da caixa na PRODUÇÃO (17/10), só assistindo como um painel (normal/JPEG):
 // por câmera, inferências por segundo (instantes `bts` distintos que chegam nos quadros), fração do tempo
 // em ritmo rápido (intervalo entre inferências < 150 ms), idade da caixa no quadro exibido (ts − bts) com
-// veículo andando, e a velocidade de quem anda (fração do quadro/s). Leve: abre o ao vivo das câmeras pedidas.
+// veículo andando, e a velocidade de quem anda (fração do quadro/s e uma ESTIMATIVA em km/h: o próprio objeto é a
+// régua — carro ~4,5 m de comprimento pela largura da caixa, pessoa ~1,7 m pela altura; vale para quem anda de
+// lado na imagem; quem vem de frente sai subestimado). Leve: abre o ao vivo das câmeras pedidas.
 // Uso: node scripts/bateria/ritmo-producao.mjs [segundos=120] [canais=1,2] [--porta=4800] [--saida=x.jsonl]
 import { appendFileSync } from "node:fs";
 
@@ -14,7 +16,9 @@ const SAIDA = opc("saida", "");
 const ws = new WebSocket(`ws://127.0.0.1:${PORTA}/ws`);
 ws.binaryType = "arraybuffer";
 let n = 0;
-const por = Object.fromEntries(CAMS.map((c) => [c, { bts: [], idades: [], vels: [], ultimo: 0 }]));
+const por = Object.fromEntries(CAMS.map((c) => [c, { bts: [], idades: [], vels: [], kmhV: [], kmhP: [], ultimo: 0 }]));
+const CARRO_M = 4.5;
+const PESSOA_M = 1.7;
 ws.onopen = () => ws.send(JSON.stringify({ type: "assistir", channels: CAMS, confirma: true }));
 ws.onmessage = (e) => {
   if (typeof e.data === "string") return;
@@ -33,6 +37,18 @@ ws.onmessage = (e) => {
     c.idades.push(h.ts - h.bts);
     for (const b of andam) c.vels.push(Math.hypot(b.vx ?? 0, b.vy ?? 0));
   }
+  // km/h só na inferência nova (a mesma caixa repete em vários quadros)
+  if (h.bts === c.ultimo && c.bts.length && c.bts.at(-1) === h.bts && !c[`kmh_${h.bts}`]) {
+    c[`kmh_${h.bts}`] = true;
+    for (const b of h.boxes ?? []) {
+      // vx em fração da LARGURA, vy da ALTURA (quadro 16:9): passa tudo para a régua do objeto
+      const vx = b.vx ?? 0, vy = b.vy ?? 0;
+      if (!vx && !vy) continue;
+      if ((b.cls === "CARRO" || b.cls === "MOTO") && b.w > 0)
+        c.kmhV.push((3.6 * Math.hypot(vx, (vy * 9) / 16) * (b.cls === "MOTO" ? 2 : CARRO_M)) / b.w);
+      else if (b.cls === "PESSOA" && b.h > 0) c.kmhP.push((3.6 * Math.hypot((vx * 16) / 9, vy) * PESSOA_M) / b.h);
+    }
+  }
 };
 const q = (v, p) => {
   const s = [...v].sort((a, b) => a - b);
@@ -48,6 +64,8 @@ setTimeout(() => {
       tempo_rapido_pct: iv.length ? Math.round((1000 * iv.filter((x) => x < 150).reduce((s, x) => s + x, 0)) / iv.reduce((s, x) => s + x, 0)) / 10 : 0,
       idade_ms_andando: { p50: q(c.idades, 0.5), p90: q(c.idades, 0.9), max: q(c.idades, 1), n: c.idades.length },
       velocidade: { p50: q(c.vels, 0.5), p90: q(c.vels, 0.9), max: q(c.vels, 1), n: c.vels.length },
+      kmh_veiculo_estimado: { p50: q(c.kmhV, 0.5), p90: q(c.kmhV, 0.9), max: q(c.kmhV, 1), n: c.kmhV.length },
+      kmh_pessoa_estimado: { p50: q(c.kmhP, 0.5), p90: q(c.kmhP, 0.9), max: q(c.kmhP, 1), n: c.kmhP.length },
     };
   }
   console.log(JSON.stringify(res));

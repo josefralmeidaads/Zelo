@@ -47,6 +47,9 @@ AREA_MIN = 0.003  # objetos menores que isso (gente minúscula ao fundo) ficam f
 CASA = 0.25  # distância máxima do centro (fração do quadro) para ser o mesmo objeto
 DESLOCA_MAX_S = 0.4
 PARADO = 0.02
+# Faixas de velocidade da verdade (fração do quadro/s; 17/10): o carro "um pouco mais rápido" do relato do
+# usuário é o médio/rápido. Atravessar o quadro em ~1,7 s = 0,6/s.
+FAIXAS = (("lento", 0.0, 0.3), ("medio", 0.3, 0.6), ("rapido", 0.6, 99.0))
 T0 = 1_000_000.0
 G_IGN = {1: "pessoas", 2: "veiculos", 3: "animais"}
 
@@ -192,6 +195,7 @@ def main() -> int:
         # campo: andada pelos vx/vy que o próprio detector publicou (ZELO_CAIXA_ANDA; código novo).
         for nomev in ("hoje", "desloca", "campo"):
             ious, erros, fant, fant_zoom, mostradas_n = [], [], 0, 0, 0
+            por_faixa: dict[str, list[float]] = {f[0]: [] for f in FAIXAS}
             j = -1
             for k, (t, verdade) in enumerate(exibidos):
                 while j + 1 < len(publicadas) and publicadas[j + 1][0] + lat <= t:
@@ -224,6 +228,10 @@ def main() -> int:
                     cands = [(iou(caixa(dv), b), b) for cls, b in caixas_m if cls == dv["cls"]]
                     m = max(cands, default=(0.0, None), key=lambda x: x[0])
                     ious.append(m[0])
+                    vel_v = (vx * vx + vy * vy) ** 0.5
+                    for nome_f, lo, hi in FAIXAS:
+                        if lo <= vel_v < hi:
+                            por_faixa[nome_f].append(m[0])
                     if m[1] is not None:
                         (cx, cy), (mx, my) = centro(caixa(dv)), centro(m[1])
                         erros.append(100 * ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5)
@@ -239,6 +247,9 @@ def main() -> int:
                 "fantasmas_zoom": fant_zoom,
                 "mostradas": mostradas_n,
             }
+            for nome_f, vs in por_faixa.items():
+                r[f"perdeu_{nome_f}"] = round(100 * sum(x < 0.5 for x in vs) / len(vs), 1) if vs else None
+                r[f"casos_{nome_f}"] = len(vs)
             res[f"{int(lat * 1000)}-{nomev}"] = r
             print(f"  lat {lat * 1000:.0f} ms {nomev:8s}: {r}", flush=True)
     if a.saida:

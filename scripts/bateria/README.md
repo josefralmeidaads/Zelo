@@ -34,6 +34,9 @@ Saídas em `scripts/bateria/saida/` (fora do git).
 | licença | `licenca-ponta.mjs`, `ab-licenca.mjs` (gateway só), `ab-licenca-pilha.mjs` (pilha) |
 | DVR a 15 × 30 q/s | `ab-dvr15.mjs --a30 <pasta> --a15 <pasta> [--vivo]` (gravações recodificadas) |
 | lote 2 na Garagem | `bench_lote.py` |
+| ritmo da detecção e idade da caixa na produção, km/h estimado de veículo e pessoa (só assiste) | `node scripts/bateria/ritmo-producao.mjs [s] [canais]` |
+| custo real do ritmo rápido (CPU, GPU, RAM livre; `DET=` outras câmeras detectando) | `A="…" B="…" bash scripts/bateria/ab-ritmo.sh [s] [ABBA]` |
+| maior ritmo rápido dos canais 1 e 2 (caixa por faixa de velocidade + custo) | `bash scripts/bateria/caixa-teto.sh` |
 
 ## Precisão (gravações, com o `Canal` do runtime e o relógio do vídeo)
 
@@ -41,7 +44,7 @@ Saídas em `scripts/bateria/saida/` (fora do git).
 |---|---|
 | detecção 26s × 26n + recortes para conferir a olho | `avalia_deteccao.py` |
 | regra de forma / carro miúdo / portão por lente | `avalia_forma.py`, `avalia_miudo.py`, `avalia_lentes.py` |
-| caixa atrasada no ao vivo (perdeu o enquadramento, fantasmas) | `avalia_caixa_canal.py` (o antigo `avalia_caixa_atrasada.py` desloca sem o runtime) |
+| caixa atrasada no ao vivo (perdeu o enquadramento por faixa de velocidade, fantasmas) | `avalia_caixa_canal.py --verdade cache.pkl` (variantes: `caixa-variantes.sh`, `caixa-zoom.sh`, `caixa-suave.sh`) |
 | principal × substream do mesmo canal | `grava_dois_streams.py` + `avalia_dois_streams.py` |
 | quadros aos pares (ACK do RTSP) | `ack_rtsp.py` |
 | regras de aviso/zona: código do commit × novo | ver a memória "comparar regras de aviso" (`git archive` do commit numa pasta + o mesmo simulador nos dois lados) |
