@@ -36,7 +36,8 @@ Saiu de `feat/inferencia-caixa` (que continua sendo a branch com os DADOS desta 
 | `entrega/2026-10-17` | o estado **entregue**, no fim desta rodada |
 
 Voltar tudo: `git checkout feat/entrega-cliente && git reset --hard backup/2026-10-17-antes-entrega`
-(na pasta da produção, lembrar de rodar `powershell -File scriptseinicia-producao.ps1` depois).
+(na pasta da produção, lembrar de rodar `powershell -File scripts
+einicia-producao.ps1` depois).
 Voltar só um arquivo: `git checkout backup/2026-10-17-antes-entrega -- <arquivo>`.
 Nenhuma mudança desta rodada toca o caminho quente do detector nem o do gateway: o que dá para
 desfazer é painel (som, favicon), scripts e registros.
@@ -49,7 +50,9 @@ desfazer é painel (som, favicon), scripts e registros.
   mudou aqui toca o caminho quente.
 - **q/s por câmera: igual** (1–5 em 14,8–15,0; 6 e 8 em 12,4–12,5; 7 em 11,9), nenhuma abaixo do
   piso de 11. É o que prova que não piorou.
-- **Painel buildado:** JS inicial 31 → 30 KB brotli (97 KB bruto nos dois); total dos pedaços 38,3 KB.
+- **Painel buildado:** JS brotli 39.140 → 39.214 bytes (**+74 bytes**, +0,19%) — a fila do som por
+  hora de criação custou isso. Teto do orçamento: 100 KB. Mais o favicon.ico (7.878 B) e o PNG de
+  32 (1.576 B), servidos uma vez e guardados pelo navegador.
 - **Testes:** painel 42 → 43 (o novo trava a volta da janela de espera no som).
 - **Ritmo 1 e 2:** 10/s confirmado como teto; 12 e 15/s rejeitados; produção sem mudança.
 
