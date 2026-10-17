@@ -1,4 +1,4 @@
-# Relatório 16/10/2026 — otimização no PC do Zelo (em andamento)
+# Relatório 16/10/2026 — otimização no PC do Zelo
 
 Branch `etapa_final`. Pedido: `docs/prompt-otimizacao.md` (Fases 0, A, 1–4) rodado no PC das câmeras.
 Ponto de volta: tag `backup/2026-10-16-antes-otimizacao` (= `61f3c09`, o código que estava na produção às
@@ -167,3 +167,162 @@ a cada toque e alerta e se o relógio do áudio andou depois de tocar):
 Testes do painel 28 → 40 (som 13 casos, service worker 6). Android: o mesmo código no Chrome (mesma regra de
 ativação; depois do 1º toque o Chrome deixa religar sem toque). Para tocar sozinho com o app fechado só um
 app nativo com som próprio na notificação (não feito).
+
+## Caixa atrasada em veículo rápido (relato do usuário com prints, 12:23)
+
+Causa medida: a caixa é a da última inferência (5/s) pintada sobre quadros mais novos. A ~30 km/h o carro
+anda 20–30% do quadro nesse tempo. O zoom não guardava caixa velha: os "fantasmas" vistos a olho eram gente
+minúscula que pisca no fundo, motos estacionadas na borda e o próprio atraso. O principal e o substream do
+DVR chegam com **+60 ms** de diferença (`grava_dois_streams.py` + `avalia_dois_streams.py`: a tela mostra o
+que o principal mostrou 60 ms antes), o que não explica o atraso.
+
+Medidor: `scripts/bateria/avalia_caixa_canal.py` (o `Canal` do runtime sobre 10 min gravados de cada canal;
+verdade = inferência em cada quadro exibido; "perdeu o enquadramento" = IoU < 0,5 com veículo andando).
+
+| canal 1 / canal 2 (atraso 40 ms) | perdeu o enquadramento | inferências |
+|---|---|---|
+| antes (caixa parada até a próxima inferência) | 45% / 35% | 1× |
+| caixa que anda (`ZELO_CAIXA_ANDA`, vx/vy + `bts`, até 0,4 s) | 13% / 15% | 1× |
+| + 10 det/s com veículo andando (`ZELO_DETECT_RAPIDO=1,2`) | **7,8% / 7,1%** | +50–62% nessas duas câmeras |
+
+Com 120 ms de atraso (máquina carregada), só a caixa que anda: 66% → 23% e 58% → 26%. Na produção, idade da
+caixa com veículo andando p50 134 → 100 ms. Velocidade acima de 2 quadros/s é descartada (casamento com
+outro objeto, visto uma vez na produção: 4,48). O ritmo rápido trava sozinho com inferência média > 60 ms.
+Desligar: `ZELO_CAIXA_ANDA=0`, tirar `ZELO_DETECT_RAPIDO` do `.env` (backup `.env.backup-2026-10-16-rapido`).
+Avisos e zonas: a velocidade não entra nas regras (a caixa anda só no painel). O ritmo rápido muda quantas
+inferências as regras veem: medido abaixo (ritmo rápido ligado × desligado nas gravações).
+**Falta você conferir no celular um carro passando.**
+
+## Bateria da noite (20:16–22:49, pilha 4801, `scripts/bateria/noite.sh`)
+
+A 1ª tentativa (19h) rodou **duas baterias ao mesmo tempo** (parar a tarefa daqui não matou o `bash` filho
+no Windows) e foi descartada; salvo o lote e a licença, que rodaram sozinhos (`saida/noite-1/`). Refeita uma
+só (`saida/noite/`). Lição: parar o roteiro pelo número do processo e conferir que só um ficou.
+
+**DVR a 30 × 15 q/s** (`ab-dvr15.mjs`: as mesmas gravações do principal recodificadas a 30 e a 15 q/s; 4
+detectando; intercalado 30·15·15·30·30·15·15·30, 60 s cada):
+
+| | 30 q/s | 15 q/s | diferença |
+|---|---|---|---|
+| CPU detector, câmeras fechadas (% de 1 núcleo) | 70,6 [66–80] | 47,2 [40–59] | **−23 (−33%)** |
+| CPU da máquina, fechadas | 38,2% | 34,5% | −3,7 pts |
+| GPU do detector | 13,5% | 11,0% | −2,5 pts |
+| CPU detector, 8 ao vivo (2 rodadas) | 124,5 | 96,6 | **−28 (−22%)** |
+| CPU da máquina, 8 ao vivo | 47,8% | 41,3% | −6,5 pts |
+| quadros/s na tela / travadas | 13,9 / 2 | 13,9 / 2 | igual |
+| RAM | igual | igual | 0 |
+
+Decodificar o 720p do DVR é o maior custo do detector (perfil de 15/10). Em 09/10 os 15 q/s davam só −0,6
+pt; hoje, com o resto enxuto, valem um quarto de núcleo. **Decisão sua** (é mexer no DVR, e eu não mexo): no
+app/NVR da Intelbras, stream principal dos canais 1–4 a 15 q/s. Custo: a confirmação rápida da zona (de 2 em 2
+quadros) passa de 66 para 133 ms; a detecção (5–10/s) não muda. Desfazer: voltar a 30.
+
+**Lote da Garagem** (2 lentes numa inferência de lote 2 × duas de lote 1; `bench_lote.py`): saídas idênticas,
+CPU por par 11,9 → 6,9 ms, relógio 40,5 → 26,4 ms, mas **RAM +306 MB** (a máquina vive com 450–850 MB livres)
+→ **rejeitado**.
+
+**Som** (`zonas-som.mjs`, painel de antes A × atual B, ABBA): A 27/28 e 28/28; B 28/28 e 27/28. A única falha
+nos dois lados é a mesma: a 1ª campainha do "celular" emulado sai em 552–673 ms (limite do teste 600) com a
+pilha carregada. Igual.
+
+**Ponta a ponta:** licença (pilha e painel) TUDO OK; abertura no PC 5 de 5 sem câmera congelada (imagem em
+365–929 ms na 1ª, 421–726 depois). Zonas: parte A (8 câmeras × "testar" × celular/PC, interruptores, aba
+Avisos) passou, salvo a 1ª campainha no celular (1,9 s: o mesmo relógio de áudio parado do headless).
+
+**2 h de carga** (8 câmeras ao vivo, 6 detectando, quedas de câmera no meio): 13,9 q/s do começo ao fim,
+1–3 travadas por minuto; RAM privada do detector 640 → 656–675 MB nos primeiros 30 min e estável depois
+(sem vazamento); gateway 53–72 MB oscilando; quedas de 4, 7 e 12 s: as 8 conexões voltaram, em 430–474 ms
+(mediana), pior 595 ms. Fumaça completa no fim: OK.
+
+**Celular pela rede móvel de mentira** (`rede4g.mjs` + `medir4g.mjs`, 8 câmeras, 6 detectando, 2 rodadas × 5
+perfis × 60 s; quadros/s por câmera, "< 11" = segundos com alguma câmera abaixo de 11):
+
+| perfil | econômico q/s · atraso p50 · Mbps | Automático q/s · passou ao econômico em |
+|---|---|---|
+| 4G rápido e estreito 5 Mbps | 13,9 · 18 ms · 1,6 | 13,9 · 3,3–3,4 s |
+| 4G bom e nervoso 20–70 Mbps | 13,9–14,0 · 67 ms · 1,6 | 13,9 · 0,2 s |
+| 4G bom 8 Mbps | 13,9 · 47 ms · 1,6 | 13,9 · 0,1 s |
+| 4G médio e nervoso 2–8 Mbps | 13,6–14,0 · 110–133 ms · 1,6 | 13,2–13,9 · 0,2–0,3 s |
+| 4G médio 3 Mbps | 13,0–13,4 · 124–146 ms · 1,6 | 13,6–13,9 · 0,2 s |
+
+Igual a 14/10 (4G de 3 Mbps com 8 câmeras: 13,2 q/s). **Achado do medidor:** na 1ª rodada o "Automático"
+nunca passou ao econômico (1,7–4,3 q/s). Não era o painel: desde 15/10 o gateway trata como "desta máquina"
+quem entra com `Host: 127.0.0.1` sem `x-forwarded-for` (`ehLocal`), e o medidor entra assim. O celular de
+verdade chega pelo Tailscale com outro endereço. `medir4g.mjs` agora entra como aparelho de fora (`--local`
+mede como o PC). Com isso, os números do Automático acima.
+
+**Estresse de zonas** (3 aparelhos juntos, 180 s, alertas reais das gravações): o medidor contava só os
+osciladores do WebAudio. Com o relógio do áudio parado (comum no navegador sem tela com a máquina cheia), o
+painel toca pela reserva `<audio>`, e o registro `[som]` mostra "tocou pelo elemento de áudio" em todos os
+alertas. Corrigido o medidor: conta o elemento, segue a regra do painel (mesmo som tocando junta; o outro
+espera) e zera as páginas antes do observador (o alerta que chegava entre os dois contava como "faltou").
+Rodada válida (22:53): **21 de 21 alertas em cada um dos 3 aparelhos**, push 21/21 (mediana 293 ms, p95
+686 ms dentro do Zelo + push falso). Duas rodadas (painel de antes às 22:58 e de agora às 23:09) ficaram
+minutos sem resposta da página: a máquina não dá conta de 3 navegadores sem tela com 8 câmeras ao vivo cada,
+mais a pilha e a produção. O teste agora tem prazo por passo.
+
+## Como estava × como ficou (desde a licença ligada, 16/10 08:39)
+
+"Estava" = produção às 10:33 (código da licença + zona por toque), "ficou" = produção às 18:09 (tudo de hoje)
+e a bateria da noite. **As duas linhas de base da produção são de horários diferentes** (de manhã um Chrome
+assistia às 8 câmeras o tempo todo; às 18h, anoitecendo, zonas reais pausadas pelo teste): servem de retrato,
+não de prova. O que é atribuível está marcado e foi medido à parte, intercalado.
+
+| | como estava | como ficou | atribuível a | método |
+|---|---|---|---|---|
+| Explorer (Windows) | 16–22% de um núcleo | 0,3% | **sim**: OneDrive fora | 60 s antes/depois |
+| fora do Zelo no total | — | ≈ −24% de um núcleo, ~150 MB livres | **sim**: Windows | idem |
+| CPU detector, 8 ao vivo normal | 134% de um núcleo | 90% | retrato (cena e horário) | `base-producao.mjs`, 3 × 60 s |
+| CPU detector, econômico | 135% | 106% | retrato | idem |
+| CPU da máquina, 8 ao vivo | 34,9% | 29,3% | em parte: Windows | idem |
+| RAM livre, 8 ao vivo | 648 MB | 854 MB | em parte: Windows (~150 MB) | idem |
+| GPU do detector, normal | 16,7% | 16,6% | igual | idem |
+| travadas na tela, normal (chegada/pintura, 3 min) | 47 / 26 | 21 / 18 | retrato (rede da Garagem) | idem |
+| CPU / RAM do gateway | 7,8% / 34 MB | 5,2% / 61 MB | RAM: não (Windows apara o processo antigo; reiniciado à tarde) | idem |
+| licença | — | +2–3 MB no gateway, CPU no ruído | **sim** | A/B intercalado (Fase 0) |
+| caixa que perde o veículo (canais 1 / 2) | 45% / 35% | **7,8% / 7,1%** | **sim**: caixa que anda + 10 det/s | `avalia_caixa_canal.py` nas gravações |
+| inferências nos canais 1 e 2 | 1× | +50–62% (só com veículo andando) | **sim** (custo) | idem |
+| alertas de zona (gravações) | 20 | 23 (+3 reais, 0 falsos) | **sim**: zona por toque | `Canal` × gravações, commit × HEAD |
+| som do alerta no iPhone depois de um push | mudo até fechar e abrir | toca; em 2º plano sozinho; fechado no 1º toque | **sim** | teste com você, um push por vez |
+| campainha + invasão juntas | um abaixava o outro | um depois do outro | **sim** | idem |
+| celular 4G, 8 câmeras (econômico) | 13,2 q/s (14/10) | 13,0–14,0 q/s | igual | `medir4g.mjs` |
+| 2 h de carga | — | sem vazamento; 8 de 8 conexões voltam em ~0,45 s | — | bateria da noite |
+| DVR a 15 q/s | — | −23 a −28 pontos de um núcleo no detector | **sim** (não aplicado: decisão sua) | A/B intercalado, gravações recodificadas |
+
+## O que ficou, o que saiu
+
+**Ficou (em produção):** zona por toque; licença isolada da pilha; Windows enxuto (aprovado); som do alerta no
+iPhone/Android (reserva `<audio>`, push sem recarregar, fila, sem botão); caixa que anda (`ZELO_CAIXA_ANDA`);
+10 det/s com veículo andando nos canais 1 e 2 (`ZELO_DETECT_RAPIDO=1,2`); medidores novos ou corrigidos
+(`base-producao.mjs`, `painel-cpu.mjs --painel`, `gateway-carga.mjs` no Windows, `avalia_caixa_canal.py`,
+`grava/avalia_dois_streams.py`, `ab-dvr15.mjs`, `bench_lote.py`, `noite.sh`, `zonas-todas.mjs`, `medir4g.mjs`).
+
+**Saiu (medido):** `ImageDecoder` no painel (Edge inteiro igual, RAM +340–970 MB); lote 2 na Garagem
+(RAM +306 MB).
+
+**Decisão sua:** DVR a 15 q/s; canal 4 fora da lista de detecção (a zona de invasão dele não dispara enquanto
+não detecta); app nativo (som com o app fechado); UDP 41641 / IPv6 no roteador do escritório.
+
+## Riscos
+
+- 10 det/s nos canais 1 e 2 sobe a GPU com trânsito; trava sozinho com inferência média > 60 ms, mas numa
+  rua movimentada de dia é custo contínuo. Desligar: tirar `ZELO_DETECT_RAPIDO` do `.env`.
+- Caixa que anda: objeto que freia ou vira de repente fica até 0,4 s "à frente". O teto de 0,4 s e o
+  descarte de velocidade > 2 quadros/s limitam.
+- Som: com o app FECHADO o 1º som só sai no 1º toque (regra do Safari). A reserva `<audio>` depende do
+  1º toque da sessão.
+- OneDrive fechado: a Área de Trabalho não vai mais para a nuvem.
+
+## Testes
+
+Feitos: painel 42/42, gateway 81/81, detector 16/16; fumaça antes de cada reinício; bateria da noite (som A/B,
+DVR 30 × 15, lote, celular 4G/5G, ponta a ponta da licença e da abertura, 2 h de carga com quedas, fumaça);
+som com você no iPhone (um push por vez); caixa nas gravações dos canais 1 e 2.
+**Não feitos:** iPhone em 4G de verdade; caixa no seu celular com carro passando; Ajustes → Licença no PC e no
+celular; estresse de zonas com o painel antigo (a página não respondeu com a máquina cheia).
+
+## Volta
+
+Tudo: `git checkout backup/2026-10-16-antes-otimizacao` + `scripts\reinicia-producao.ps1`. Por parte:
+`ZELO_CAIXA_ANDA=0`; tirar `ZELO_DETECT_RAPIDO` (backup `.env.backup-2026-10-16-rapido`); Windows pela tabela
+da Fase 1 (`medicoes/2026-10-16_windows-antes/`).

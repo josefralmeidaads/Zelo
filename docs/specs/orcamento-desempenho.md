@@ -183,3 +183,17 @@ pausas que sobram são quadros atrasados 250–800 ms no caminho câmera → int
   privada dele sobe de ~297 para 639–1.269 MB (8 câmeras × 15 q/s, 5 rodadas intercaladas,
   `painel-cpu.mjs --painel`). O trabalho só muda de processo. Medir sempre a CPU de todos os processos
   do navegador, não só as métricas da página.
+- **Lote 2 na Garagem (as duas lentes numa inferência):** saídas idênticas e CPU por par 11,9 → 6,9 ms, mas
+  RAM +306 MB (a máquina vive com 450–850 MB livres). Rever só com mais RAM.
+
+## Adotado em 16/10 (PC do Zelo; detalhes em `docs/relatorio-2026-10-16-otimizacao.md`)
+
+| mudança | antes | depois | custo / limite |
+|---|---|---|---|
+| caixa que anda (`ZELO_CAIXA_ANDA`, vx/vy + `bts`, painel anda até 0,4 s) | caixa perde o veículo (IoU < 0,5) canal 1 45%, canal 2 35% | 13% / 15% | ~0; velocidade > 2 quadros/s descartada |
+| 10 det/s com veículo andando (`ZELO_DETECT_RAPIDO=1,2`) | 13% / 15% | 7,8% / 7,1% | +50–62% de inferências só nessas câmeras; trava com inferência média > 60 ms |
+| Windows: OneDrive, Bixby, Copilot, Edge/Firefox fora do boot | Explorer 16–22% de um núcleo | 0,3% | ~24% de um núcleo e ~150 MB livres fora do Zelo |
+
+Medido e pendente de decisão do dono: **DVR a 15 q/s** (detector −23 pontos de um núcleo com as câmeras
+fechadas, −28 com 8 ao vivo; zona rápida 66 → 133 ms). Testes pesados só à noite: de dia derrubam a
+produção (limite de energia do notebook).

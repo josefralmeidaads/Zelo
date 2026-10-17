@@ -59,6 +59,14 @@
 - [ ] **Usuário:** conferir no iPhone: painel aberto, mandar "testar" depois de receber um push com
   som, depois de bloquear/desbloquear a tela e depois de trocar de app — o som tem de sair sempre.
 - [ ] Usuário: Ajustes → Licença no painel do PC e do celular (Fase 0: não conferido).
+- [ ] **Usuário:** no celular, um carro passando no canal 1 ou 2: a caixa acompanha? (caixa que anda + 10 det/s)
+- [x] Medidores corrigidos (16/10, noite): `zonas-todas.mjs` conta também o som que sai pela reserva `<audio>`,
+  segue a regra do painel (mesmo som tocando junta; o outro espera) e zera as páginas antes do observador;
+  `medir4g.mjs` entra como aparelho de fora (`x-forwarded-for`): desde 15/10 (`ehLocal`) o gateway o tratava
+  como painel desta máquina e o `--auto` nunca passava ao econômico (`--local` mede como o PC).
+- [ ] Estresse de zonas (3 navegadores sem tela × 8 ao vivo) fica minutos sem resposta com a máquina cheia
+  (painel de antes e de agora, 22:58 e 23:09 de 16/10; às 21:11 e 22:53 rodou). Agora tem prazo por passo;
+  se repetir, rodar com menos câmeras ao vivo ou sem a produção ao lado.
 - [ ] Usuário: OneDrive fechado e fora da inicialização (era a causa do Explorer a 16–22% de um núcleo);
   a Área de Trabalho deixou de ir para a nuvem. Se precisar, abrir o OneDrive à mão.
 
@@ -86,7 +94,8 @@
 - [ ] **Usuário:** abrir no iPhone (Wi-Fi e 4G) e no PC e dizer se o vídeo ficou fluido; se a espera do
   compasso incomodar em alguma câmera, `?compasso=0` mostra como era.
 - [ ] **Usuário:** se quiser a Garagem detectando com teto 5, ligar a zona dela ou mudar a ordem no painel.
-- [ ] Ideia (não testada): a Garagem por lente custa 2 inferências; lote das duas metades numa só.
+- [x] ~~Lote das duas lentes da Garagem numa só inferência~~ medido em 16/10: CPU 11,9 → 6,9 ms por par, mas
+  RAM +306 MB → rejeitado (orçamento).
 
 ## Branch feat/aviso-local (15/10/2026) — relatório em docs/relatorio-2026-10-15-aviso-local.md
 
@@ -118,7 +127,9 @@
 
 - [x] Medidor de CPU por etapa (`ZELO_PERFIL`); OpenCV com 1 thread (−64% no pré da inferência).
 - [x] Medido: quadro-chave do substream do DVR a cada 4 s só economiza dados (−13%), sem fluidez.
-- [ ] **Usuário (opcional):** stream principal do DVR a 15 quadros/s; depois medir com `ZELO_PERFIL`.
+- [ ] **Dono (decisão):** stream principal do DVR a 15 quadros/s. **Medido em 16/10** (A/B com gravações
+  recodificadas): detector −23 pontos de um núcleo com as câmeras fechadas e −28 com 8 ao vivo; tela igual;
+  zona rápida 66 → 133 ms. Mexer no DVR é com você (eu não mexo).
 - [ ] Inferência: CPU proporcional ao tempo da GPU (driver esperando). Ideia não testada: juntar
   câmeras numa inferência em lote (menos chamadas), com limite de atraso.
 
