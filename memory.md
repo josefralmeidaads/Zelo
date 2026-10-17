@@ -6,6 +6,15 @@ prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-ant
 **`feat/inferencia-caixa`** (tem tudo: `etapa_final` + auditoria + ritmo rápido medido; volta: tag
 `backup/2026-10-17-antes-inferencia-caixa`). **Para a entrega, comece por `feat/inferencia-caixa`.**
 
+## REGRA DO DONO: a bateria pesada é ele quem agenda (17/10/2026)
+
+Antes de rodar qualquer teste PESADO (pilha cheia, recodificação, 3 navegadores sem tela, 2 h de carga,
+simulação nas gravações, `noite.sh`, `caixa-teto.sh`, `ab-ritmo.sh`, estresse de zonas, celular com
+`rede4g`/`medir4g`), o Claude **mostra a lista dos testes pesados com a duração estimada de cada um e pergunta
+ao dono QUAIS rodar, EM QUE ORDEM e EM QUE HORÁRIO**. Só roda o que ele escolher, na ordem e no horário que ele
+disser. Sem resposta, não roda o pesado: segue com o leve (leitura, código, testes unitários, medidas que só
+assistem a produção). Vale também para o agente autônomo do futuro.
+
 ## PRÓXIMO PASSO: prompt completo v2 (17/10/2026) — USE ESTE
 
 Cole no Claude Code do PC do Zelo o bloco de **`docs/prompt-zelo-completo.md`** (também em PDF), depois de
