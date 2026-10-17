@@ -42,8 +42,10 @@ REGRAS INEGOCIÁVEIS
    powershell -File scripts\reinicia-producao.ps1; depois: 8 câmeras com quadros, detector com CPU,
    /saude ok, licença "ativa".
 5. O pesado (pilha cheia, recodificação, 3 navegadores sem tela, 2 h de carga, simulação nas gravações) deixa
-   a produção lenta: de dia derrubou a inferência de 24–77 para 104–423 ms. Pergunte a janela; fora dela, só
-   o leve (leitura, código, unitários, medidas que só assistem a produção).
+   a produção lenta: de dia derrubou a inferência de 24–77 para 104–423 ms. QUEM AGENDA O PESADO SOU EU:
+   antes, mostre a lista dos testes pesados com a duração estimada e me pergunte QUAIS rodar, EM QUE ORDEM e
+   EM QUE HORÁRIO; rode só o que eu escolher, como eu disser. Sem resposta, só o leve (leitura, código,
+   unitários, medidas que só assistem a produção).
 6. Não mexer no DVR, na rede Intelbras, nas rotas do Tailscale (nunca aprovar 10.0.0.30/32 e 10.0.0.31/32 do
    notebook), na conta do app CareCam, na central real do alarme; não gravar a câmera da Chácara com o cliente
    usando; não mudar a regra da licença. O que é do dono (DVR, roteador, contrato, celular, conta do cliente)
