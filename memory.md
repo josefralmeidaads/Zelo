@@ -28,6 +28,43 @@ Saiu de `feat/inferencia-caixa` (que continua sendo a branch com os DADOS desta 
 - Testes: painel 43/43, gateway 81/81, detector 17/17, zonas-todas 185/185, licença OK, 5 aberturas
   sem câmera congelada, celular 13,2–13,9 q/s em 1,6–1,8 Mbps nas 8 câmeras.
 
+### Pontos de volta (tags)
+
+| tag | o que é |
+|---|---|
+| `backup/2026-10-17-antes-entrega` | o estado **antes** desta rodada (= `feat/inferencia-caixa` em 06c85e2) |
+| `entrega/2026-10-17` | o estado **entregue**, no fim desta rodada |
+
+Voltar tudo: `git checkout feat/entrega-cliente && git reset --hard backup/2026-10-17-antes-entrega`
+(na pasta da produção, lembrar de rodar `powershell -File scriptseinicia-producao.ps1` depois).
+Voltar só um arquivo: `git checkout backup/2026-10-17-antes-entrega -- <arquivo>`.
+Nenhuma mudança desta rodada toca o caminho quente do detector nem o do gateway: o que dá para
+desfazer é painel (som, favicon), scripts e registros.
+
+### COMO ESTAVA × COMO FICOU (resumo; tabelas inteiras no relatório)
+
+- **Retrato dos processos** (08:59 × 11:53): detector parado 102,6% → 39,9% de um núcleo; normal
+  120,5% → 64,4%; econômico 134,7% → 63,8%. **NÃO é ganho desta rodada** — de manhã o app do Claude
+  consumia ~230% de um núcleo e a RAM livre estava em 565–827 MB; à tarde sobrava ~1 GB. Nada que
+  mudou aqui toca o caminho quente.
+- **q/s por câmera: igual** (1–5 em 14,8–15,0; 6 e 8 em 12,4–12,5; 7 em 11,9), nenhuma abaixo do
+  piso de 11. É o que prova que não piorou.
+- **Painel buildado:** JS inicial 31 → 30 KB brotli (97 KB bruto nos dois); total dos pedaços 38,3 KB.
+- **Testes:** painel 42 → 43 (o novo trava a volta da janela de espera no som).
+- **Ritmo 1 e 2:** 10/s confirmado como teto; 12 e 15/s rejeitados; produção sem mudança.
+
+### PENDENTE COM O DONO (17/10): início automático ao LIGAR a máquina
+
+A tarefa "Zelo" tem só gatilho de **logon** — se o PC do cliente reiniciar por falta de luz e parar
+na tela de bloqueio, **o Zelo não sobe**. O aviso de elevação do Windows foi cancelado em 17/10 e a
+tarefa ficou **exatamente como estava** (logon, usuário ilumi, Interactive/Limited, Running).
+
+1. PowerShell **como administrador**, na pasta do projeto:
+   `powershell -ExecutionPolicy Bypass -File scripts\instala-servico.ps1 -AoLigar`
+2. Reiniciar o PC **sem entrar no Windows**; conferir do celular que o painel abre.
+3. Risco não testado: como SYSTEM o detector usa a GPU na **sessão 0**. Se não subir, voltar com
+   `schtasks /create /tn Zelo /xml medicoes6-10-17_tarefa-zelo-antes\Zelo.xml /f`.
+
 ## COMECE AQUI (17/10/2026, manhã)
 
 **Branch de trabalho: `feat/inferencia-caixa`.** Ela tem tudo: `etapa_final` + auditoria + ritmo rápido + os
