@@ -22,6 +22,10 @@ const NOMES = { 5: "Chácara (teste)", 6: "Garagem (teste)", 7: "Recanto (teste)
 const nomeDe = (ch) => NOMES[ch] ?? `Canal ${ch}`;
 const canalDe = (nome) => Number(Object.entries(NOMES).find(([, n]) => n === nome)?.[0] ?? nome.replace("Canal ", ""));
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+// 16/10: o estresse travou 2 vezes sem dizer onde; cada passo vai ao stderr e tem prazo
+const passo = (m) => console.error(`[${new Date().toTimeString().slice(0, 8)}] ${m}`);
+const prazo = (p, ms, nome) =>
+  Promise.race([p, new Promise((_, erro) => setTimeout(() => erro(new Error(`prazo de ${ms} ms: ${nome}`)), ms).unref())]);
 const registro = () => readFileSync(LOG, "utf8");
 const conta = (trecho) => registro().split(trecho).length - 1;
 const res = { partes: [], estresse: {} };
@@ -60,6 +64,17 @@ const instrumenta = () => {
       return o;
     }
   };
+  // reserva do painel (16/10): com o relógio do WebAudio parado o alerta sai por um <audio>. Conta em
+  // osciladores equivalentes pela duração do WAV (invasão 3,05 s = 1; campainha 2,7 s = 4); o silêncio
+  // de liberar o elemento (0,05 s) não conta.
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...x) {
+    return play.apply(this, x).then((r) => {
+      if (this.duration > 2.9) window.__som.osc += 1;
+      else if (this.duration > 1) window.__som.osc += 4;
+      return r;
+    });
+  };
   const WS = window.WebSocket;
   window.WebSocket = class extends WS {
     constructor(...a) {
@@ -68,7 +83,7 @@ const instrumenta = () => {
         if (typeof e.data !== "string" || !e.data.includes('"alerta"')) return;
         try {
           const m = JSON.parse(e.data);
-          if (m.type === "alerta") window.__alertas.push({ zona: m.zona, ch: m.channel, teste: !!m.teste, atraso: Date.now() - m.ts, visita: m.visita });
+          if (m.type === "alerta") window.__alertas.push({ zona: m.zona, ch: m.channel, teste: !!m.teste, atraso: Date.now() - m.ts, visita: m.visita, em: Date.now() });
         } catch {}
       });
     }
@@ -167,15 +182,40 @@ async function parteA(nav, nome) {
   await a.ctx.close();
 }
 
+// Sons que o painel deve tocar (16/10, som.ts:toca): alerta com o MESMO som ainda tocando junta-se a
+// ele (não toca por cima); com o OUTRO som tocando, espera ele acabar (+150 ms) e toca. Em osciladores
+// equivalentes: campainha 4, invasão 1.
+const DURA = { invasao: 3050, campainha: 2700 };
+function sonsEsperados(alertas) {
+  const fim = { invasao: 0, campainha: 0 };
+  let n = 0;
+  for (const x of [...alertas].sort((a, b) => a.em - b.em)) {
+    const outro = x.zona === "invasao" ? "campainha" : "invasao";
+    if (x.em < fim[x.zona]) continue;
+    const ini = fim[outro] > x.em ? fim[outro] + 150 : x.em;
+    fim[x.zona] = ini + DURA[x.zona];
+    n += x.zona === "campainha" ? 4 : 1;
+  }
+  return n;
+}
+
 async function parteB(nav) {
   await zonas(DETECTAM, true);
   const paginas = {};
   for (const nome of ["celular", "celular2", "pc"]) {
-    paginas[nome] = await abre(nav, nome, `${BASE}/?vista=todas`);
+    passo(`estresse: abre ${nome}`);
+    paginas[nome] = await prazo(abre(nav, nome, `${BASE}/?vista=todas`), 60000, `abrir ${nome}`);
     // um toque na página libera o áudio (como quem abre o app)
-    await toque(paginas[nome], paginas[nome].pg.locator("body"));
+    await prazo(toque(paginas[nome], paginas[nome].pg.locator("body")), 30000, `tocar ${nome}`);
   }
   await dorme(3000);
+  // zera as páginas ANTES de abrir o observador (16/10: com a máquina carregada o alerta que chegava entre
+  // os dois era apagado e contava como "faltou"); assim ele no máximo sobra na página
+  const osc0 = {};
+  for (const [n, p] of Object.entries(paginas)) {
+    osc0[n] = await prazo(p.pg.evaluate(() => window.__som.osc), 30000, `zerar ${n}`);
+    await prazo(p.pg.evaluate(() => (window.__alertas = [])), 30000, `zerar ${n}`);
+  }
   // observador fora do navegador: a verdade do que o gateway mandou (com a visita de cada alerta)
   const enviados = [];
   const obs = new WebSocket(BASE.replace("http", "ws") + "/ws");
@@ -184,14 +224,10 @@ async function parteB(nav) {
     const m = JSON.parse(e.data);
     if (m.type === "alerta" && !m.teste) enviados.push({ visita: m.visita, ch: m.channel, zona: m.zona, em: Date.now() });
   };
-  await new Promise((ok) => (obs.onopen = ok));
+  await prazo(new Promise((ok) => (obs.onopen = ok)), 15000, "abrir o observador");
+  passo(`estresse: medindo ${SEG} s`);
   const ini = registro().length;
   const lat0 = registro().split("\n").length;
-  const osc0 = {};
-  for (const [n, p] of Object.entries(paginas)) {
-    osc0[n] = await p.pg.evaluate(() => window.__som.osc);
-    await p.pg.evaluate(() => (window.__alertas = []));
-  }
   await dorme(SEG * 1000);
   await dorme(2500); // os últimos chegarem
   const trecho = registro().slice(ini);
@@ -207,12 +243,13 @@ async function parteB(nav) {
   est.push_ms_mediana = pushes[Math.floor(pushes.length / 2)] ?? null;
   est.push_ms_p95 = pushes[Math.min(pushes.length - 1, Math.floor(pushes.length * 0.95))] ?? null;
   for (const [n, p] of Object.entries(paginas)) {
-    const al = (await p.pg.evaluate(() => window.__alertas)).filter((x) => !x.teste);
+    passo(`estresse: lê ${n}`);
+    const al = (await prazo(p.pg.evaluate(() => window.__alertas), 30000, `ler ${n}`)).filter((x) => !x.teste);
     const recebidas = new Set(al.map((x) => x.visita));
     const faltaram = enviados.filter((x) => !recebidas.has(x.visita));
     if (faltaram.length) console.log(`[${n}] faltaram:`, JSON.stringify(faltaram.map((x) => ({ ...x, em: new Date(x.em).toISOString().slice(11, 23) }))));
-    const osc = (await p.pg.evaluate(() => window.__som.osc)) - osc0[n];
-    const esperado = al.reduce((s, x) => s + (x.zona === "campainha" ? 4 : 1), 0);
+    const osc = (await prazo(p.pg.evaluate(() => window.__som.osc), 30000, `ler o som de ${n}`)) - osc0[n];
+    const esperado = sonsEsperados(al);
     const atrasos = al.map((x) => x.atraso).sort((x, y) => x - y);
     est[n] = {
       recebidos: al.length,
@@ -221,9 +258,9 @@ async function parteB(nav) {
       atraso_ms_mediana: atrasos[Math.floor(atrasos.length / 2)] ?? null,
       atraso_ms_p95: atrasos[Math.min(atrasos.length - 1, Math.floor(atrasos.length * 0.95))] ?? null,
     };
-    ok(n, "estresse: recebeu todos os alertas do gateway", al.length === doGateway.length, `${al.length}/${doGateway.length}`);
+    ok(n, "estresse: recebeu todos os alertas do gateway", !faltaram.length && al.length >= doGateway.length, `${al.length}/${doGateway.length}`);
     ok(n, "estresse: tocou o som de cada alerta", osc >= esperado, `${osc} osciladores, esperado ≥ ${esperado}`);
-    await p.ctx.close();
+    await prazo(p.ctx.close(), 30000, `fechar ${n}`).catch((e) => passo(String(e)));
   }
   ok("gateway", "estresse: cada alerta saiu no push (2 aparelhos inscritos na pilha = 1)", pushes.length >= doGateway.length, `${pushes.length} pushes, ${doGateway.length} alertas`);
   est.enviados_observador = enviados.length;

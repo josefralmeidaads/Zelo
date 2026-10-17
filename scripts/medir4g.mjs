@@ -22,6 +22,10 @@ const AUTO = args.includes("--auto");
 // diz que o vídeo normal está se perdendo (motivo "perda"), e não volta.
 const CEDE = args.includes("--cede");
 const AQUECE = Number(opc("aquece", "6"));
+// O medidor faz o papel de um aparelho DE FORA (como o celular pelo Tailscale): sem isso o gateway o
+// trata como painel desta máquina (Host 127.0.0.1, sem x-forwarded-for: ehLocal, 15/10) e nunca manda
+// "redeLenta" — o --auto deixou de passar ao econômico. --local mede como o painel do PC.
+const CABECALHOS = args.includes("--local") ? {} : { headers: { "x-forwarded-for": "100.64.0.99" } };
 const CAMS = opc("cams", "2,4,8").split(",").map(Number);
 const PORTAS = opc("portas", "4900,4901,4902,4903").split(",").map(Number);
 const SEG = Number(opc("seg", "25"));
@@ -44,7 +48,7 @@ function cpu() {
 }
 
 async function uma(porta, n) {
-  const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`);
+  const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, CABECALHOS);
   ws.binaryType = "arraybuffer";
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
   const conectou = Date.now();
