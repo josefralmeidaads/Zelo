@@ -1,7 +1,10 @@
 # Spec: câmeras nomeadas, 5ª câmera e capacidade (8 ao vivo?)
 
-Estado: **câmeras nomeadas e rodízio implementados**; câmera real "Recanto das Flores"
-**pendente para segunda (no local)**; teste com clone do canal 3.
+> **Vigente em 17/10/2026:** as **8 câmeras do cliente estão no ar** (1–4 DVR Intelbras, 5 Chácara,
+> 6 Garagem com duas lentes, 7 Recanto, 8 Casa da Roça) e o teto de detecção é **"Automático"**, hoje
+> com **6 câmeras detectando** (1, 2, 3, 5, 6, 8) — não mais o teto fixo de 4 descrito abaixo. O
+> detector usa 692–722 MB de RAM privada com esse teto, contra os ≤ 320 MB do orçamento de 10/10.
+> O texto a seguir é o histórico de quando a 5ª câmera ainda estava sendo procurada.
 
 ## Configuração
 `ZELO_CAMERA_<n>="<canal do DVR>|<nome>"` no `.env` cria uma câmera além dos canais do DVR

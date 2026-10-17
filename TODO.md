@@ -1,5 +1,34 @@
 # TODO
 
+## Entrega ao cliente (17/10/2026) — relatório em docs/relatorio-2026-10-17-entrega-cliente.md
+
+- [x] **Ícone do Zelo no painel e nos atalhos.** `favicon.ico` (16/32/48/64) + PNG de 32 desenhados
+  em cada tamanho por `scripts/gera-icones.py` (reduzir o PNG de 192 borrava em 16 px); os três
+  atalhos da Área de Trabalho usam `scripts/zelo.ico`.
+- [x] **Atalho `ZELO_SECURY_LEVE(INICIAR-REINICIAR)`** na Área de Trabalho: chama o caminho oficial
+  (`reinicia-producao.ps1`: build + fumaça + reinício + conferência) e deixa a janela aberta com o
+  resultado em português.
+- [x] **Atalho TERMINAL não sobe mais um segundo gateway:** `scripts/porta-livre.mjs` confere a porta
+  antes e explica o que fazer (validado contra porta ocupada e porta livre).
+- [x] **Ritmo dos canais 1 e 2 medido até 15/s:** 10/s é o teto; 12 e 15/s rejeitados (ver o
+  orçamento). Produção sem mudança.
+- [x] **Som na ordem de criação do alerta:** fila ordenada pelo `ts` do alerta. A janela de espera de
+  150 ms foi medida e rejeitada (atrasava a zona e quebrava o som do iPhone).
+- [x] **Máscara da credencial Xiongmai cobre `user=`**, não só `password=`.
+- [ ] **Início automático ao LIGAR a máquina** (`scripts/instala-servico.ps1 -AoLigar`, como SYSTEM):
+  aprovado pelo dono em 17/10, aplicar na Fase 5 e **provar reiniciando o PC**. Hoje o Zelo só sobe
+  quando o usuário entra no Windows. Volta: `medicoes/2026-10-17_tarefa-zelo-antes/Zelo.xml`.
+  Risco a conferir no reinício: o detector usando a GPU na sessão 0 (SYSTEM).
+- [ ] **RAM apertada:** detector com 692–722 MB privados e RAM livre em 565 MB no econômico (o Auto
+  precisa de > 550 MB para ficar no 26s), e o Windows paginando o detector (WorkingSet 135 MB).
+  Fechar o app do Claude devolve ~1,5 GB. Decidir se vale limitar algo ou pedir mais RAM.
+- [ ] **Câmeras 6, 7 e 8 presas em 12–12,5 q/s** (teto 15), compasso p50 ~150 ms nas duas Xiongmai.
+  Medir se o limite é da própria câmera (ONVIF/configuração) antes de mexer no Zelo.
+- [ ] Escolha de ritmo por câmera no painel (Automático · 5 · 6 · 7 · 8 · 10): **proposta, não feita**
+  — acima de 10 nada passa e abaixo de 10 piora a caixa. Só se aparecer fato novo.
+- [ ] P3 da varredura: acentuação quebrada nas linhas que o detector repassa ao registro; `[diag]`
+  acusando "parou de pintar" com a janela só oculta; `logs/servico.log` sem separar por dia.
+
 ## Inferência do ritmo rápido × caixa (17/10/2026) — relatório em docs/relatorio-2026-10-17-inferencia-caixa.md
 
 - [x] Medido: os 10/s nos canais 1 e 2 custam +6,6 pontos de um núcleo (não é crítico); todo corte de

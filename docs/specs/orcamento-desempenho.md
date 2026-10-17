@@ -205,3 +205,19 @@ produção (limite de energia do notebook).
   a partir de 0,2 quadro/s; ritmo proporcional à velocidade; zoom do canal 1 no ritmo normal
   (`ZELO_ZOOM_HZ=5`: −15%, perdida 10,8 → 12,2%; avisos e zonas iguais); velocidade suavizada da caixa
   (`ZELO_VEL_SUAVE`: piora sempre). Linha quase reta: ~1,5 ponto de caixa perdida a cada −15% de inferências.
+
+## Medido em 17/10 (entrega ao cliente; detalhes em `docs/relatorio-2026-10-17-entrega-cliente.md`)
+
+- **10 det/s com veículo andando nos canais 1 e 2 é o TETO** (`caixa-teto.sh`, 7 ritmos × 2 canais nas
+  gravações de 16/10, verdade em cache, 40 ms de atraso). Caixa que perde o veículo, total: canal 1
+  16,6% (5/s) → 10,8% (10/s) → 10,9% (12/s) → 11,0% (15/s); canal 2 13,5% → 8,0% → 7,6% → 9,3%.
+  **Rejeitados: 12/s** (+12% de inferências e a faixa RÁPIDA piora: canal 1 18,5 → 24,1%, canal 2
+  6,2 → 13,8%) **e 15/s** (+28% de inferências e pior no total nos dois canais).
+- **Escolha de ritmo por câmera no painel (Automático · 5 · 6 · 7 · 8 · 10): não implementada.** Acima
+  de 10 nada passa, e abaixo de 10 toda medida (esta e a de 17/10 de madrugada) piora a caixa — ~1,5
+  ponto de caixa perdida a cada −15% de inferências. Mexer no caminho quente do detector na véspera
+  da entrega não se paga.
+- **Rejeitada: janela de espera de 150 ms para ordenar o som pela hora de criação do alerta.** Atrasava
+  o alerta de zona (os 100–133 ms ganhos em 12/10) e quebrou 3 testes dos caminhos do som do iPhone de
+  16/10 (1º toque e volta à frente deixavam de tocar na hora). Ficou só a fila ordenada pela hora de
+  criação, que não atrasa nada: pelo WebSocket o gateway já manda os alertas em ordem.
