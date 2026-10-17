@@ -1,31 +1,50 @@
-# Memória da sessão — licença mensal do Zelo (15–16/10/2026)
+# Memória do Zelo — licença mensal e rodadas de 15–17/10/2026
 
-Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Claude Code**. Branch
-`etapa_final`. Leia também `CLAUDE.md` (regras e histórico do projeto).
+Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Claude Code**. Leia também
+`CLAUDE.md` (regras e estado vigente). Branches: `etapa_final` (produção) e `feat/auditoria` (auditoria,
+prompt reutilizável, skills, agentes e specs; volta: tag `backup/2026-10-16-antes-auditoria`).
 
-## Como retomar (cole no Claude Code)
+## Situação em 17/10/2026, madrugada
 
-**Situação em 16/10, 12h:** a licença está **ligada e ativa** no PC do Zelo desde 16/10 08:39
-(instalação `i_jVKt-gti`, licença `l_pDQwNYXQdDIX`, **válida até 16/11/2026 23:59 de Brasília**).
-A rodada de otimização começou numa sessão **na nuvem** (sem câmeras): ver "Rodada de 16/10" abaixo.
+- **Licença ligada e ativa** no PC do Zelo desde 16/10 08:39 (instalação `i_jVKt-gti`, licença
+  `l_pDQwNYXQdDIX`, **válida até 16/11/2026 23:59 de Brasília**). A chave fica no PC do dono (a pasta
+  `%APPDATA%\zelo-licenca` do PC do Zelo está vazia, como deve).
+- **Rodada de otimização de 16/10 no PC do Zelo: concluída e em produção** (relatório
+  `docs/relatorio-2026-10-16-otimizacao.md`, com o "como estava × como ficou"): som do alerta no
+  iPhone/Android (reserva `<audio>`, sem botão, fila), caixa que anda + 10 det/s com veículo andando nos
+  canais 1 e 2 (caixa que perde o veículo 45/35% → 7,8/7,1%; ritmo rápido sem falso novo nas gravações),
+  Windows enxuto (OneDrive era o Explorer a 16–22%), bateria da noite (DVR 15 q/s medido: −23 a −28
+  pontos de um núcleo, decisão do dono), medidores corrigidos (`zonas-todas.mjs`, `medir4g.mjs`).
+- **Auditoria** em `docs/auditoria-2026-10-16.md` (achados P1–P3 e próximas ações).
 
-No **PC do Zelo** (com as câmeras), para seguir as otimizações:
+## Guias e prompts prontos
 
-> Leia `memory.md` (seção "Rodada de 16/10") e `CLAUDE.md`. `git pull origin etapa_final`,
-> `pnpm install`, `pnpm build`, reinicie só com `powershell -File scripts\reinicia-producao.ps1` e
-> confira `/saude` e os quadros das 8 câmeras. Depois: (1) confira na produção o que a rodada de 16/10
-> mudou — zonas por toque (pessoa e cachorro), som do alerta no celular, diagnóstico `[diag]` no
-> `logs/servico.log` quando o PC abrir o ao vivo parado; (2) siga `docs/prompt-otimizacao.md` da Fase 0
-> em diante, com a lista "Próximos passos" da rodada de 16/10. Regra nº 1 do CLAUDE.md (medir antes e
-> depois, A/B intercalado); peça aprovação antes de mexer no Windows; não mude a regra da licença.
+| para | arquivo |
+|---|---|
+| **licença: 1ª licença, cliente novo e renovação**, no PC do dono e no do cliente, com links e prompts para colar | `docs/guia-licenca-completo.md` e **`.pdf`** |
+| **rodada de auditoria, testes, otimização, leveza, atraso e inferência** (reutilizável) | `docs/prompt-melhoria-continua.md` (na `feat/auditoria`) + skill `zelo-auditoria` + agente `zelo-auditor` |
+| gerar PDF de qualquer .md | `node scripts/md-pdf.mjs <arquivo.md> [saida.pdf]` |
+| ferramentas de medida | `scripts/bateria/README.md` (na `feat/auditoria`) |
+
+**Renovar todo mês** (no PC do dono, cmd): `doskey zl=C:\Zelo\tools\licenca-admin\zelo-licenca.cmd $*` →
+`zl vencimentos` → `zl pagamento --instalacao i_jVKt-gti --ref "pix ..."` →
+`zl renovar --instalacao i_jVKt-gti` (pede a senha: o dono digita) → `zl publicar --git`. O Zelo
+reconhece sozinho (até 24 h; ~1 min se já estiver perto do vencimento) ou na hora com "Já paguei:
+verificar agora" (Ajustes → Licença). Detalhes: Parte D do guia.
+
+## Como retomar (cole no Claude Code do PC do Zelo)
+
+> Leia `memory.md` e `CLAUDE.md`. `git pull origin etapa_final`. Para uma rodada de melhoria, cole o
+> bloco de `docs/prompt-melhoria-continua.md` (branch `feat/auditoria`) com o FOCO. Regra nº 1 (medir
+> antes e depois, A/B intercalado), pesado só depois das 19h, um push por vez no celular do usuário,
+> aprovação antes de mexer no Windows, não mudar a regra da licença, reiniciar só com
+> `scripts\reinicia-producao.ps1`.
+
+**Falta o usuário:** caixa no celular com carro passando; Ajustes → Licença no PC e no celular; iPhone
+em 4G. **Decisões do dono:** DVR a 15 q/s, canal 4 detectando, app nativo (som com app fechado), UDP
+41641/IPv6 no roteador, CI no GitHub (cartão de tarefa proposto).
 
 Numa sessão **na nuvem** só dá para mexer no código e testar com o detector falso (sem câmeras).
-
-Passo a passo da licença (ligar e renovar): `docs/passo-a-passo-licenca.md`. **Renovar todo mês** (no
-PC do dono, cmd): `doskey zl=C:\Zelo\tools\licenca-admin\zelo-licenca.cmd $*` →
-`zl vencimentos` → `zl pagamento --instalacao i_jVKt-gti --ref "pix ..."` →
-`zl renovar --instalacao i_jVKt-gti` → `zl publicar --git`. O Zelo reconhece sozinho (até 24 h; ~1 min
-se já estiver perto do vencimento) ou na hora com "Já paguei: verificar agora" (Ajustes → Licença).
 
 Na máquina nova, antes de tudo: `git pull origin etapa_final`, `pnpm install`, `pnpm build`; para o
 detector, `cd apps/detector && uv sync`.
