@@ -23,6 +23,29 @@ duas lentes da Garagem; câmera em foco faz as outras voltarem para foto (medir 
 painel leve e atalho da Área de Trabalho com o Edge limpo (medido); processos do Windows (com aprovação);
 pesquisa de libs; pode criar agentes, skills, specs e mudar o CLAUDE.md; pendências do dono com passo a passo.
 
+## Para o futuro: agente autônomo para as baterias (decidido deixar para depois, 17/10)
+
+Ideia combinada com o dono, ainda NÃO feita. O agente roda sozinho só a parte que não depende do dono
+(unitários, tipos, build, pilha de teste, baterias pesadas, gravações e medidas, ajustes de código,
+relatório, commit e push da branch). O que precisa do dono fica numa lista para o dia seguinte: celular (um
+push por vez), Windows, DVR, roteador, reinício da máquina, junção na `etapa_final`. O pesado roda de noite.
+
+1. **Permissões** em `.claude/settings.json` (liberar só o seguro, proibir o perigoso; nada de
+   `bypassPermissions` na máquina de produção):
+   - liberar: `Bash(node scripts/*)`, `Bash(bash scripts/bateria/*)`, `Bash(pnpm --filter *)`,
+     `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git push origin feat/*)`,
+     `PowerShell(powershell -File scripts/bateria/*)`;
+   - proibir: `Bash(git push origin etapa_final*)`, `Bash(git push --force*)`, `Read(.env)`, `Bash(cat .env*)`.
+   Conferir com um teste curto que libera e bloqueia o que deve.
+2. **Agente** `.claude/agents/zelo-bateria-autonoma.md`: o prompt v2 (`docs/prompt-zelo-completo.md`) +
+   ferramentas permitidas + regra extra "o que precisar do dono vai para a lista de pendências e você continua
+   o resto, sem parar para perguntar".
+3. **Sem janela, de noite:**
+   `claude -p "$(cat docs/prompt-zelo-completo.md)" --permission-mode acceptEdits --max-turns 300 > logs/bateria-noturna.log`
+   disparado por uma tarefa do Agendador do Windows às 19h (mudança no Windows: só com o sim do dono). De manhã:
+   relatório em `docs/` e `claude --continue` para seguir a conversa.
+4. Acompanhar pelo app do Claude no celular (aprovar o que pedir) e aviso ao terminar.
+
 ## Prompt anterior: bateria final e entrega ao cliente (17/10/2026)
 
 Cole no Claude Code do PC do Zelo o bloco de **`docs/prompt-bateria-final.md`** (também em PDF), depois de
