@@ -1,0 +1,9 @@
+{"rotulo":"A-dia-jpeg","gpu_detector":7,"ram_detector_mb":255.8,"ram_gateway_mb":63.2,"maquina_cpu":17,"ram_livre_mb":973.8}
+{"rotulo":"A-dia-h264","gpu_detector":2,"ram_detector_mb":254.2,"ram_gateway_mb":66.4,"maquina_cpu":14,"ram_livre_mb":1010.6}
+{"rotulo":"A-dia-fechado","gpu_detector":1.6,"ram_detector_mb":239.2,"ram_gateway_mb":66.8,"maquina_cpu":15.8,"ram_livre_mb":1052.4}
+{"rotulo":"A-dia-jpeg","gpu_detector":5.8,"ram_detector_mb":255.2,"ram_gateway_mb":63,"maquina_cpu":16.6,"ram_livre_mb":989}
+{"rotulo":"A-dia-h264","gpu_detector":3.8,"ram_detector_mb":253.6,"ram_gateway_mb":64.8,"maquina_cpu":9.2,"ram_livre_mb":880.2}
+{"rotulo":"A-dia-fechado","gpu_detector":3.6,"ram_detector_mb":238.2,"ram_gateway_mb":64.6,"maquina_cpu":21.4,"ram_livre_mb":865}
+{"rotulo":"A-dia-jpeg","gpu_detector":3.6,"ram_detector_mb":256,"ram_gateway_mb":63.6,"maquina_cpu":12.8,"ram_livre_mb":754}
+{"rotulo":"A-dia-h264","gpu_detector":4,"ram_detector_mb":254.6,"ram_gateway_mb":64.8,"maquina_cpu":9.8,"ram_livre_mb":800.2}
+{"rotulo":"A-dia-fechado","gpu_detector":2,"ram_detector_mb":239.2,"ram_gateway_mb":66.2,"maquina_cpu":12,"ram_livre_mb":847.6}

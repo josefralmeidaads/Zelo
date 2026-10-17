@@ -1,0 +1,4 @@
+{"rotulo":"det0-jpeg-r1","gpu_detector":27.5,"ram_detector_mb":331.8,"ram_gateway_mb":67.8,"maquina_cpu":92.2,"ram_livre_mb":435}
+{"rotulo":"det1-jpeg-r1","gpu_detector":19.8,"ram_detector_mb":343.8,"ram_gateway_mb":61,"maquina_cpu":90.2,"ram_livre_mb":415.5}
+{"rotulo":"det0-jpeg-r2","gpu_detector":28.2,"ram_detector_mb":339.2,"ram_gateway_mb":62.5,"maquina_cpu":97.5,"ram_livre_mb":453.8}
+{"rotulo":"det1-jpeg-r2","gpu_detector":20.5,"ram_detector_mb":346.2,"ram_gateway_mb":65,"maquina_cpu":45,"ram_livre_mb":484}

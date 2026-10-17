@@ -4,50 +4,34 @@ dist/
 .venv/
 __pycache__/
 *.pyc
+.ruff_cache/
 
-# segredos e dados locais
+# segredos: NUNCA abertos no git. Ficam cifrados em segredos/zelo-segredos.tar.gpg (gpg, senha do dono):
+# .env e backups, chave do push (.zelo-push.json), backup da configuração do DVR, certificados de teste
 .env
 .env.*
 !.env.example
-
-# modelos (baixados/exportados) e perfil do Edge
-models/
-*.pt
-# frames das câmeras usados para calibrar o INT8 (imagens privadas)
-calib/
-.edge-profile/
-*.log
-
-# skills de terceiros instaladas localmente (não vendorizar)
-.claude/skills/ui-ux-pro-max-skill/
-
-# log que o compilador da GPU Intel (OpenVINO) gera sozinho
-kernel.errors.txt
-
-# estado do painel salvo pelo gateway (câmeras com detecção, modo do modelo)
-.zelo-estado.json
-.zelo-fotos/
-
-# backup da configuração do DVR (equipamento do cliente)
-.dvr-*
-
-# gravações para análise (imagens do cliente)
-gravacoes/
-medicoes/
 .zelo-push.json
-# endereço achado pela busca de câmera (detector/busca.py)
-.zelo-enderecos.json
-.zelo-eventos/
-
-# bateria de testes: certificado de mentira, inscrição e resultados locais
+.dvr-*
 scripts/bateria/*.pem
 scripts/bateria/inscricao.json
+
+# perfil do Edge do painel (cookies e sessão; o atalho o recria) e arquivos que se refazem sozinhos
+.edge-profile/
+*.log
+kernel.errors.txt
 scripts/bateria/*.pid
-scripts/bateria/saida/
+scripts/bateria/saida/*.tmp
 
-# registros da produção (scripts/reinicia-producao.ps1)
-logs/
-.zelo-backup/
+# skills de terceiros: baixar de novo (endereço e versão no memory.md)
+.claude/skills/ui-ux-pro-max-skill/
 
-# licença desta instalação: cache, estado e auditoria do gateway (licenca.ts); é da máquina, não do código
-.zelo-licenca/
+# 17/10/2026, a pedido do dono (sem acesso futuro a esta máquina): entram no repositório os dados desta
+# instalação — gravações, modelos, calibração, fotos e eventos (no Git LFS: .gitattributes), medições,
+# registros, estado do painel, licença da instalação e resultados das baterias. Os registros entram apesar
+# do *.log acima:
+!logs/
+!logs/**
+!scripts/bateria/saida/
+!scripts/bateria/saida/**
+!apps/detector/export-setup.log

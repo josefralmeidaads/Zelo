@@ -1,0 +1,104 @@
+serviço falso h2 em 8443, atraso de conexão 0 ms
+central de mentira em 127.0.0.1:9915
+[rtsp-teste] 8670: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/chacara-sub.mkv
+[rtsp-teste] 8681: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-placa-canal1.dav
+[rtsp-teste] 8650: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/chacara-sub.mkv
+[rtsp-teste] 8691: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-ciclista-canal1.dav
+[rtsp-teste] 8660: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/chacara-sub.mkv
+[rtsp-teste] 8682: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-placa-canal1.mkv
+[rtsp-teste] 8692: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-ciclista-canal1.mkv
+[alarme] TESTE: central de mentira em 127.0.0.1:9915
+Zelo gateway em http://127.0.0.1:4801
+  canais=9 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=9
+[08:34:31] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[painel] modo -> auto
+[painel] detecção -> câmeras 1,2,3
+[painel] detecção -> câmeras 1,2,3,5
+[08:34:32] [alarme] vigia: lê a central a cada 30 s
+PILHA9 NO AR: 9 câmeras, dia, porta 4801
+(node:25724) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:25724) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
+CONEXAO 1 11:34:32.777
+[08:34:37] [alarme] vigia: lê a central a cada 10 s
+[08:34:42] [avisos] Veículo em Canal 2 (1 moto · 08:34) caixa=0.0305,0.3571,0.2715,0.5135
+LAT 23 283 aviso h1.1 c1
+[08:34:44] [avisos] Pessoa em Canal 1 (1 pessoa · 08:34) caixa=0.3069,0.1767,0.0463,0.1281
+LAT 29 283 aviso h1.1 c1
+[08:34:45] [avisos] Veículo em Canal 1 (1 moto · 08:34) caixa=0.5117,0.3163,0.1059,0.1826
+LAT 33 283 aviso h1.1 c1
+[08:34:45] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 08:34)
+LAT 41 322 campainha h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[08:34:46] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[08:34:51] [avisos] Veículo em Canal 1 (1 carro · 08:34) caixa=0.2664,0.1582,0.0652,0.0995
+LAT 30 284 aviso h1.1 c1
+[08:34:51] [avisos] Veículo em Canal 2 (1 carro · 08:34) caixa=0.0008,0.3495,0.3508,0.4108
+LAT 44 284 aviso h1.1 c1
+[08:35:00] [avisos] Veículo em Canal 2 (1 carro · 08:35) caixa=0.5141,0.0149,0.1195,0.2323
+LAT 18 284 aviso h1.1 c1
+LAT 16341 318 silencioso h1.1 c1
+LAT 20049 318 silencioso h1.1 c1
+LAT 19340 318 silencioso h1.1 c1
+[08:35:05] [avisos] Veículo em Canal 1 (1 carro · 08:35) caixa=0.825,0.3403,0.175,0.3708
+LAT 14 284 aviso h1.1 c1
+[08:35:06] [avisos] Veículo em Canal 3 (1 carro · 08:35) caixa=0.6164,0.0462,0.2273,0.2177
+LAT 12 284 aviso h1.1 c1
+LAT 16802 319 silencioso h1.1 c1
+LAT 18395 319 silencioso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[08:35:11] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[08:35:12] [avisos] Veículo em Canal 2 (1 carro · 08:35) caixa=0,0.3069,0.3855,0.466
+LAT 17 284 aviso h1.1 c1
+[08:35:17] [avisos] Pessoa em Canal 2 (1 pessoa · 08:35) caixa=0.4428,0.0844,0.0598,0.1625
+LAT 19 283 aviso h1.1 c1
+[08:35:18] [avisos] Veículo em Canal 2 (1 moto · 08:35) caixa=0.2297,0.2471,0.1199,0.2148
+LAT 20 283 aviso h1.1 c1
+LAT 19670 319 silencioso h1.1 c1
+[08:35:22] [avisos] Pessoa em Canal 1 (1 pessoa · 08:35) caixa=0.8516,0.2943,0.0906,0.2517
+LAT 19 283 aviso h1.1 c1
+[08:35:22] [avisos] Veículo em Canal 1 (1 moto · 08:35) caixa=0.7172,0.3097,0.1062,0.1965
+LAT 30 283 aviso h1.1 c1
+LAT 15617 319 silencioso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[08:35:26] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[08:35:27] [alarme] vigia: lê a central a cada 30 s
+[08:35:27] [alarme] vigia: lê a central a cada 10 s
+LAT 15874 319 silencioso h1.1 c1
+LAT 25273 320 silencioso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[08:35:31] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+LAT 15854 318 silencioso h1.1 c1
+CONEXAO 2 11:35:33.835
+LAT 15460 318 silencioso h1.1 c2
+[08:35:34] [avisos] Veículo em Canal 3 (1 carro · 08:35) caixa=0.6135,0.0099,0.284,0.2604
+LAT 29 284 aviso h1.1 c2
+[08:35:36] [avisos] Veículo em Canal 2 (1 moto · 08:35) caixa=0.134,0.3806,0.1992,0.3882
+LAT 20 283 aviso h1.1 c2
+[08:35:36] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 08:35)
+LAT 22 329 invasao h1.1 c2
+[08:35:36] [avisos] Pessoa em Canal 2 (1 pessoa · 08:35) caixa=0.246,0.2424,0.1158,0.3394
+LAT 27 283 aviso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[08:35:36] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+LAT 16160 314 silencioso h1.1 c1
+[08:35:38] [avisos] Pessoa em Canal 1 (1 pessoa · 08:35) caixa=0.2727,0.1516,0.0281,0.105
+LAT 24 283 aviso h1.1 c1
+[08:35:39] [avisos] Veículo em Canal 1 (1 moto · 08:35) caixa=0.6154,0.3537,0.141,0.3161
+LAT 34 283 aviso h1.1 c1
+LAT 17899 314 silencioso h1.1 c1
+[08:35:44] [avisos] Veículo em Canal 2 (1 carro · 08:35) caixa=0.5234,0.0259,0.1086,0.1743
+LAT 16 284 aviso h1.1 c1
+LAT 15203 315 silencioso h1.1 c1
+[08:35:50] [avisos] Veículo em Canal 1 (1 carro · 08:35) caixa=0.6746,0.2571,0.3258,0.3566
+LAT 27 284 aviso h1.1 c1
+LAT 15469 314 silencioso h1.1 c1
+LAT 15601 314 silencioso h1.1 c1
+[08:35:53] [alarme] vigia: lê a central a cada 30 s
+[08:35:55] [avisos] Veículo em Canal 3 (1 carro · 08:35) caixa=0.6561,0.0012,0.3051,0.2911
+LAT 16 284 aviso h1.1 c1
+LAT 16524 318 silencioso h1.1 c1
+LAT 15424 318 silencioso h1.1 c2
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[08:35:56] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)

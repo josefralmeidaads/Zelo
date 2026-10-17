@@ -1,0 +1,6 @@
+[11:08:05] [teto] detecção: 4 câmeras (4), pausadas 5,6
+[11:08:05] [teto] detecção: 4 câmeras (4), pausadas 6
+[11:08:05] [teto] detecção: 4 câmeras (4)
+[11:16:12] [teto] detecção: 4 câmeras (4), pausadas 5,6
+[11:16:12] [teto] detecção: 4 câmeras (4), pausadas 6
+[11:16:12] [teto] detecção: 4 câmeras (4)

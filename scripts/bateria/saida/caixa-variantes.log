@@ -1,0 +1,61 @@
+-- atual canal 1 00:52:21
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.837, 'iou_p10': 0.48, 'perdeu_pct': 10.8, 'erro_centro_med': 0.7, 'erro_centro_p90': 4.5, 'fantasmas': 5639, 'fantasmas_zoom': 5089, 'mostradas': 44052}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.722, 'iou_p10': 0.277, 'perdeu_pct': 20.4, 'erro_centro_med': 1.4, 'erro_centro_p90': 7.8, 'fantasmas': 6138, 'fantasmas_zoom': 5342, 'mostradas': 44058}
+-- atual-cache canal 1 01:14:40
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.837, 'iou_p10': 0.48, 'perdeu_pct': 10.8, 'erro_centro_med': 0.7, 'erro_centro_p90': 4.5, 'fantasmas': 5639, 'fantasmas_zoom': 5089, 'mostradas': 44052}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.722, 'iou_p10': 0.277, 'perdeu_pct': 20.4, 'erro_centro_med': 1.4, 'erro_centro_p90': 7.8, 'fantasmas': 6138, 'fantasmas_zoom': 5342, 'mostradas': 44058}
+-- sem canal 1 01:19:53
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.767, 'iou_p10': 0.335, 'perdeu_pct': 16.6, 'erro_centro_med': 1.2, 'erro_centro_p90': 5.8, 'fantasmas': 5683, 'fantasmas_zoom': 5066, 'mostradas': 43845}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.669, 'iou_p10': 0.192, 'perdeu_pct': 26.1, 'erro_centro_med': 1.9, 'erro_centro_p90': 8.0, 'fantasmas': 6150, 'fantasmas_zoom': 5306, 'mostradas': 43845}
+-- segura05 canal 1 01:23:45
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.837, 'iou_p10': 0.482, 'perdeu_pct': 10.6, 'erro_centro_med': 0.7, 'erro_centro_p90': 4.2, 'fantasmas': 5275, 'fantasmas_zoom': 4773, 'mostradas': 43695}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.724, 'iou_p10': 0.272, 'perdeu_pct': 20.3, 'erro_centro_med': 1.4, 'erro_centro_p90': 7.6, 'fantasmas': 5780, 'fantasmas_zoom': 5030, 'mostradas': 43703}
+-- fps8 canal 1 01:28:42
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.816, 'iou_p10': 0.434, 'perdeu_pct': 11.9, 'erro_centro_med': 0.8, 'erro_centro_p90': 4.7, 'fantasmas': 5705, 'fantasmas_zoom': 5184, 'mostradas': 44095}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.709, 'iou_p10': 0.249, 'perdeu_pct': 22.1, 'erro_centro_med': 1.5, 'erro_centro_p90': 7.9, 'fantasmas': 6205, 'fantasmas_zoom': 5428, 'mostradas': 44097}
+-- fps7 canal 1 01:33:02
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.804, 'iou_p10': 0.384, 'perdeu_pct': 13.4, 'erro_centro_med': 0.9, 'erro_centro_p90': 5.0, 'fantasmas': 6129, 'fantasmas_zoom': 5599, 'mostradas': 44495}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.692, 'iou_p10': 0.231, 'perdeu_pct': 24.3, 'erro_centro_med': 1.7, 'erro_centro_p90': 8.1, 'fantasmas': 6648, 'fantasmas_zoom': 5871, 'mostradas': 44496}
+-- v02 canal 1 01:36:50
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.833, 'iou_p10': 0.459, 'perdeu_pct': 11.1, 'erro_centro_med': 0.7, 'erro_centro_p90': 4.3, 'fantasmas': 5933, 'fantasmas_zoom': 5426, 'mostradas': 44496}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.721, 'iou_p10': 0.266, 'perdeu_pct': 20.7, 'erro_centro_med': 1.4, 'erro_centro_p90': 7.6, 'fantasmas': 6436, 'fantasmas_zoom': 5676, 'mostradas': 44500}
+-- prop05 canal 1 01:41:03
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.825, 'iou_p10': 0.431, 'perdeu_pct': 11.9, 'erro_centro_med': 0.8, 'erro_centro_p90': 4.4, 'fantasmas': 5772, 'fantasmas_zoom': 5253, 'mostradas': 44233}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.714, 'iou_p10': 0.264, 'perdeu_pct': 20.7, 'erro_centro_med': 1.5, 'erro_centro_p90': 7.5, 'fantasmas': 6238, 'fantasmas_zoom': 5469, 'mostradas': 44229}
+-- prop08 canal 1 01:45:03
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.812, 'iou_p10': 0.389, 'perdeu_pct': 12.8, 'erro_centro_med': 0.9, 'erro_centro_p90': 4.7, 'fantasmas': 5458, 'fantasmas_zoom': 4934, 'mostradas': 43783}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.702, 'iou_p10': 0.23, 'perdeu_pct': 22.9, 'erro_centro_med': 1.6, 'erro_centro_p90': 7.9, 'fantasmas': 5926, 'fantasmas_zoom': 5180, 'mostradas': 43766}
+-- prop05-seg05 canal 1 01:48:56
+  lat 40 ms campo   : {'casos': 3298, 'iou_med': 0.82, 'iou_p10': 0.426, 'perdeu_pct': 12.3, 'erro_centro_med': 0.8, 'erro_centro_p90': 4.6, 'fantasmas': 5887, 'fantasmas_zoom': 5365, 'mostradas': 44339}
+  lat 120 ms campo   : {'casos': 3298, 'iou_med': 0.712, 'iou_p10': 0.26, 'perdeu_pct': 21.7, 'erro_centro_med': 1.5, 'erro_centro_p90': 7.8, 'fantasmas': 6403, 'fantasmas_zoom': 5616, 'mostradas': 44359}
+-- atual canal 2 01:52:50
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.832, 'iou_p10': 0.543, 'perdeu_pct': 8.0, 'erro_centro_med': 0.9, 'erro_centro_p90': 3.8, 'fantasmas': 874, 'fantasmas_zoom': 0, 'mostradas': 15330}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.719, 'iou_p10': 0.367, 'perdeu_pct': 17.3, 'erro_centro_med': 1.6, 'erro_centro_p90': 6.3, 'fantasmas': 1193, 'fantasmas_zoom': 0, 'mostradas': 15310}
+-- atual-cache canal 2 02:02:21
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.832, 'iou_p10': 0.543, 'perdeu_pct': 8.0, 'erro_centro_med': 0.9, 'erro_centro_p90': 3.8, 'fantasmas': 874, 'fantasmas_zoom': 0, 'mostradas': 15330}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.719, 'iou_p10': 0.367, 'perdeu_pct': 17.3, 'erro_centro_med': 1.6, 'erro_centro_p90': 6.3, 'fantasmas': 1193, 'fantasmas_zoom': 0, 'mostradas': 15310}
+-- sem canal 2 02:04:30
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.77, 'iou_p10': 0.44, 'perdeu_pct': 13.5, 'erro_centro_med': 1.3, 'erro_centro_p90': 5.2, 'fantasmas': 1015, 'fantasmas_zoom': 0, 'mostradas': 15304}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.661, 'iou_p10': 0.294, 'perdeu_pct': 24.6, 'erro_centro_med': 2.2, 'erro_centro_p90': 8.0, 'fantasmas': 1390, 'fantasmas_zoom': 0, 'mostradas': 15298}
+-- segura05 canal 2 02:06:09
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.831, 'iou_p10': 0.526, 'perdeu_pct': 8.4, 'erro_centro_med': 0.9, 'erro_centro_p90': 3.8, 'fantasmas': 880, 'fantasmas_zoom': 0, 'mostradas': 15304}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.719, 'iou_p10': 0.357, 'perdeu_pct': 17.6, 'erro_centro_med': 1.6, 'erro_centro_p90': 6.4, 'fantasmas': 1201, 'fantasmas_zoom': 0, 'mostradas': 15293}
+-- fps8 canal 2 02:08:15
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.813, 'iou_p10': 0.489, 'perdeu_pct': 10.5, 'erro_centro_med': 1.0, 'erro_centro_p90': 4.3, 'fantasmas': 862, 'fantasmas_zoom': 0, 'mostradas': 15222}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.702, 'iou_p10': 0.337, 'perdeu_pct': 19.5, 'erro_centro_med': 1.8, 'erro_centro_p90': 7.0, 'fantasmas': 1233, 'fantasmas_zoom': 0, 'mostradas': 15233}
+-- fps7 canal 2 02:10:09
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.803, 'iou_p10': 0.476, 'perdeu_pct': 10.6, 'erro_centro_med': 1.0, 'erro_centro_p90': 4.4, 'fantasmas': 922, 'fantasmas_zoom': 0, 'mostradas': 15323}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.697, 'iou_p10': 0.331, 'perdeu_pct': 19.9, 'erro_centro_med': 1.8, 'erro_centro_p90': 6.8, 'fantasmas': 1297, 'fantasmas_zoom': 0, 'mostradas': 15311}
+-- v02 canal 2 02:11:59
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.826, 'iou_p10': 0.525, 'perdeu_pct': 8.8, 'erro_centro_med': 0.9, 'erro_centro_p90': 3.9, 'fantasmas': 840, 'fantasmas_zoom': 0, 'mostradas': 15226}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.713, 'iou_p10': 0.339, 'perdeu_pct': 18.4, 'erro_centro_med': 1.6, 'erro_centro_p90': 6.5, 'fantasmas': 1172, 'fantasmas_zoom': 0, 'mostradas': 15203}
+-- prop05 canal 2 02:14:02
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.827, 'iou_p10': 0.541, 'perdeu_pct': 8.2, 'erro_centro_med': 0.9, 'erro_centro_p90': 3.7, 'fantasmas': 844, 'fantasmas_zoom': 0, 'mostradas': 15289}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.713, 'iou_p10': 0.372, 'perdeu_pct': 18.0, 'erro_centro_med': 1.6, 'erro_centro_p90': 6.2, 'fantasmas': 1173, 'fantasmas_zoom': 0, 'mostradas': 15291}
+-- prop08 canal 2 02:16:01
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.809, 'iou_p10': 0.513, 'perdeu_pct': 9.2, 'erro_centro_med': 1.0, 'erro_centro_p90': 4.0, 'fantasmas': 874, 'fantasmas_zoom': 0, 'mostradas': 15304}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.703, 'iou_p10': 0.376, 'perdeu_pct': 18.9, 'erro_centro_med': 1.7, 'erro_centro_p90': 6.2, 'fantasmas': 1203, 'fantasmas_zoom': 0, 'mostradas': 15307}
+-- prop05-seg05 canal 2 02:17:58
+  lat 40 ms campo   : {'casos': 2307, 'iou_med': 0.821, 'iou_p10': 0.53, 'perdeu_pct': 9.0, 'erro_centro_med': 0.9, 'erro_centro_p90': 4.1, 'fantasmas': 839, 'fantasmas_zoom': 0, 'mostradas': 15229}
+  lat 120 ms campo   : {'casos': 2307, 'iou_med': 0.706, 'iou_p10': 0.35, 'perdeu_pct': 19.5, 'erro_centro_med': 1.7, 'erro_centro_p90': 6.5, 'fantasmas': 1163, 'fantasmas_zoom': 0, 'mostradas': 15231}
+fim 02:19:55

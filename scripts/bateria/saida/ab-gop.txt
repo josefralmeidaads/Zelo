@@ -1,0 +1,5 @@
+feito gop 2 rodada 1 23:46:24
+feito gop 4 rodada 1 23:49:37
+feito gop 2 rodada 2 23:52:50
+feito gop 4 rodada 2 23:55:59
+FIM-AB-GOP
