@@ -7,7 +7,9 @@ fora (regra dela só muda com o dono).
 ## Como rodar
 
 1. No PC do Zelo, abra o Claude Code na pasta do projeto e atualize: `git pull`.
-2. Cole o bloco abaixo e preencha **FOCO** (ou deixe "auditoria completa").
+2. Cole o bloco abaixo e preencha **FOCO**. Exemplos: "auditoria completa e otimizar tudo"; "atraso
+   câmera → tela no celular"; "inferência e CPU do detector"; "leveza do painel no PC"; "falsos
+   positivos do canal 2"; "som do alerta no iPhone"; ou o relato com prints.
 3. Rode de dia só o que é leve; o que é pesado o Claude agenda para depois das 19h (`scripts/bateria/noite.sh`).
 4. Ao fim, ele entrega o relatório com o antes × depois e pede sua decisão no que é seu.
 
@@ -47,6 +49,20 @@ REGRAS INEGOCIÁVEIS
    religá-las como estavam.
 9. Pesquise na web (documentação oficial, notas de versão, papers recentes) antes de técnica nova; cite as
    fontes. Não invente números.
+
+ALVOS (medir cada um antes e depois; por câmera e no total; mediana, p95 e pior)
+- Leveza: CPU (% de um núcleo) e RAM privada do detector, do gateway e do navegador INTEIRO; GPU;
+  RAM livre da máquina (o modelo 26s depende dela); custo ~0 com tudo parado; JS do painel.
+- Atraso: câmera → tela (PC e celular, normal e econômico); abrir uma câmera; alerta de zona →
+  push aceito → som no painel; separar o que é do Zelo do que é da rede/Apple/Google.
+- Inferência: ms por chamada, CPU por chamada (o driver esperando a GPU), inferências/s por câmera
+  (≠ quadros/s na tela), fila e descartes; decodificar o 720p do DVR é o maior custo conhecido.
+- Fluidez: quadros/s pintados (piso 10–11, teto 15), travadas > 200 ms, nenhuma câmera lenta
+  segurando as outras.
+- Precisão: eventos reais pegos e falsos por hora nas gravações, conferidos a olho; zonas e avisos
+  nunca pioram. Caixa acompanhando o objeto (skill zelo-caixa).
+- Estabilidade: quedas e volta das câmeras, 2 h sem vazamento, reinício da máquina.
+- Testes: unitários, ponta a ponta e bateria da noite passando; cada medidor validado.
 
 FASES (detalhe na skill zelo-auditoria)
 0. Estado: git, /saude, o que está em produção, pendências do dono e do usuário no TODO.
