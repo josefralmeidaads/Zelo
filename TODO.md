@@ -15,10 +15,18 @@
 - [x] **Som na ordem de criação do alerta:** fila ordenada pelo `ts` do alerta. A janela de espera de
   150 ms foi medida e rejeitada (atrasava a zona e quebrava o som do iPhone).
 - [x] **Máscara da credencial Xiongmai cobre `user=`**, não só `password=`.
-- [ ] **Início automático ao LIGAR a máquina** (`scripts/instala-servico.ps1 -AoLigar`, como SYSTEM):
-  aprovado pelo dono em 17/10, aplicar na Fase 5 e **provar reiniciando o PC**. Hoje o Zelo só sobe
-  quando o usuário entra no Windows. Volta: `medicoes/2026-10-17_tarefa-zelo-antes/Zelo.xml`.
-  Risco a conferir no reinício: o detector usando a GPU na sessão 0 (SYSTEM).
+- [ ] **PENDENTE COM O DONO — início automático ao LIGAR a máquina.** O dono vai aplicar e testar
+  ele mesmo (17/10). Hoje a tarefa "Zelo" tem só gatilho de **logon**: se o PC do cliente reiniciar
+  (falta de luz) e parar na tela de bloqueio, o Zelo **não sobe**. Em 17/10 o aviso de elevação do
+  Windows foi cancelado e **a tarefa ficou exatamente como estava** (logon, usuário ilumi,
+  Interactive/Limited).
+  1. PowerShell **como administrador**, na pasta do projeto:
+     `powershell -ExecutionPolicy Bypass -File scripts\instala-servico.ps1 -AoLigar`
+  2. Reiniciar o PC **sem entrar no Windows** e conferir, do celular ou de outra máquina, que o
+     painel abre e as câmeras aparecem.
+  3. Risco não testado: como SYSTEM o detector usa a GPU na **sessão 0**. Se o detector não subir,
+     voltar com
+     `schtasks /create /tn Zelo /xml medicoes6-10-17_tarefa-zelo-antes\Zelo.xml /f`.
 - [ ] **RAM apertada:** detector com 692–722 MB privados e RAM livre em 565 MB no econômico (o Auto
   precisa de > 550 MB para ficar no 26s), e o Windows paginando o detector (WorkingSet 135 MB).
   Fechar o app do Claude devolve ~1,5 GB. Decidir se vale limitar algo ou pedir mais RAM.
