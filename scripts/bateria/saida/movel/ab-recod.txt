@@ -1,7 +1,0 @@
-recodifica=0   detector  117.6 % gateway   6.8 %  q/s 14 pior câmera 10  Mbps 5.17  inferência 59.3 ms
-recodifica=1   detector  116.8 % gateway   7.6 %  q/s 14.5 pior câmera 11.7  Mbps 1.71  inferência 43 ms
-recodifica=0   detector   88.5 % gateway   6.6 %  q/s 13.9 pior câmera 10.2  Mbps 5.18  inferência 40.1 ms
-recodifica=1   detector   88.4 % gateway   6.6 %  q/s 14.3 pior câmera 12.2  Mbps 1.69  inferência 29.7 ms
-MEDIANA recodifica=0  detector 117.6 % gateway 6.8 %  Mbps 5.18  q/s 14
-MEDIANA recodifica=1  detector 116.8 % gateway 7.6 %  Mbps 1.71  q/s 14.5
-FIM-AB-RECOD

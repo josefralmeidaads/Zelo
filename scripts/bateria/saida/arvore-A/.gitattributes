@@ -1,7 +1,0 @@
-apps/detector/gravacoes/** filter=lfs diff=lfs merge=lfs -text
-apps/detector/models/** filter=lfs diff=lfs merge=lfs -text
-apps/detector/calib/** filter=lfs diff=lfs merge=lfs -text
-apps/detector/*.pt filter=lfs diff=lfs merge=lfs -text
-.zelo-eventos/** filter=lfs diff=lfs merge=lfs -text
-.zelo-fotos/** filter=lfs diff=lfs merge=lfs -text
-segredos/*.gpg filter=lfs diff=lfs merge=lfs -text
