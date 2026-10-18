@@ -36,6 +36,17 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
 - [ ] **Bateria da noite** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher, celular,
   preset, lote, quedas, push) rodando desde as 19h; fase 2 (grava10, deteccao, e2e, longa,
   fumaça) depois da análise das caixas.
+- [x] **DONO decidiu em 18/10: lote 2 na Garagem NÃO entra.** Ele corta CPU por par de lentes
+  mas custa +110 MB, e com a RAM apertada o rumo é **devolver** memória, não gastar. Não voltar
+  a oferecer sem fato novo (ver `docs/specs/orcamento-desempenho.md`).
+- [x] **DONO decidiu em 18/10: a partida continua AO LOGAR.** Nada de gatilho de boot; o Zelo
+  sobe quando o usuário entra no Windows, como é hoje. O item "início ao LIGAR a máquina" sai
+  da lista.
+- [ ] **Devolver RAM (novo alvo do dono, 18/10).** Hoje o detector compromete 684–701 MB (working
+  set 181–204: o Windows está paginando) e a máquina vive com 579–661 MB livres. Já feito e
+  medido nesta rodada: a vista "Escolher" tira o navegador de 8 para 3 câmeras, e a cópia do
+  quadro no econômico (+18,5 MB no navegador) foi rejeitada. Falta **medir onde está o resto**
+  (modelo × PyAV × OpenVINO, por câmera e por stream) antes de mexer.
 - [ ] **Modo de recursos: Manual · Híbrido · Automático** (pedido do dono em 18/10). Em vez de o
   dono escolher na mão cada troca (preset do x264, lote 2), um modo decide pela folga da máquina,
   no mesmo molde do `auto.py` do modelo: sinais baratos (latência da inferência, CPU da máquina,

@@ -102,8 +102,8 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 - **Entrega ao cliente:** três atalhos na Área de Trabalho com o ícone do Zelo (`scripts/zelo.ico`,
   gerado por `scripts/gera-icones.py`): PAINEL_LEVE, **INICIAR-REINICIAR** (chama
   `reinicia-producao.ps1`) e TERMINAL (que recusa subir um 2º gateway com a porta ocupada). O painel
-  tem `favicon.ico` de verdade. O Zelo sobe pela tarefa "Zelo" **ao entrar no Windows**; para subir
-  ao LIGAR a máquina, `scripts\instala-servico.ps1 -AoLigar` **como administrador** (pendente).
+  tem `favicon.ico` de verdade. O Zelo sobe pela tarefa "Zelo" **ao entrar no Windows**, e
+  **fica assim**: o dono decidiu em 18/10 não usar gatilho de boot.
 - **Ritmo dos canais 1 e 2: 10/s é o teto** (medido em 17/10 com 7 ritmos nas gravações): 12 e 15/s
   pioram a faixa rápida. Não oferecer escolha de ritmo no painel sem fato novo.
 
