@@ -34,8 +34,19 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
 - [ ] **Bateria da noite** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher, celular,
   preset, lote, quedas, push) rodando desde as 19h; fase 2 (grava10, deteccao, e2e, longa,
   fumaça) depois da análise das caixas.
-- [ ] **DONO, depois da bateria:** decidir o preset do x264 do econômico (CPU × bytes) e a
-  inferência de lote 2 na Garagem (CPU × RAM).
+- [ ] **Modo de recursos: Manual · Híbrido · Automático** (pedido do dono em 18/10). Em vez de o
+  dono escolher na mão cada troca (preset do x264, lote 2), um modo decide pela folga da máquina,
+  no mesmo molde do `auto.py` do modelo: sinais baratos (latência da inferência, CPU da máquina,
+  RAM livre, e o descarte de rede que o gateway já manda ao detector), histerese longa, desce
+  rápido no aperto e sobe devagar na folga.
+  - **Manual**: vale o que o dono pôs; nada muda sozinho (é o de hoje).
+  - **Híbrido**: parte do que o dono pôs e só PROTEGE — com aperto sustentado desce um degrau e
+    volta ao que ele escolheu quando sobra folga. Nunca passa do ponto escolhido.
+  - **Automático**: anda nos dois sentidos dentro dos limites medidos, buscando a melhor
+    qualidade que a máquina aguenta.
+  - Entra primeiro pelo **preset do econômico** (já tem variável). O **lote 2** só entra depois do
+    número da bateria de hoje — ele não existe no runtime, só em `bench_lote.py`.
+  - **DVR a 15 q/s fica com o dono** (ele mexe); o Zelo só precisa continuar certo nos dois ritmos.
 - [ ] **Produção já serve o painel novo** (o gateway lê `apps/panel/dist` do disco), mas **sem o
   reinício formal** (`scripts/reinicia-producao.ps1`). Rodar quando o dono quiser.
 
