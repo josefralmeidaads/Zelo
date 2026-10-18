@@ -65,9 +65,10 @@ if quer quadro; then
   for l in A B B A; do
     [ "$l" = A ] && P=$PAINEL_A || P=$PAINEL_B
     if sobe_pilha "$O/quadro-pilha-$l.log" CENARIO=real8 DET=1,2,3,5,6,7 TETO=auto ZELO_DUAS_LENTES=6 ZELO_PAINEL_DIR="$P"; then
+      # a saída é "PAINEL {json}": o prefixo sai aqui, senão o arquivo .jsonl fica vazio
       CHROMIUM="$EDGE" node scripts/e2e/painel-cpu.mjs --externo http://127.0.0.1:4801 --econ \
         --rodadas 2 --s 45 --aquece 10 --rotulo "quadro-$l" 2>&1 | tee -a "$O/quadro.log" \
-        | grep -E '^\{' >> "$O/quadro.jsonl"
+        | sed -n 's/^PAINEL //p' >> "$O/quadro.jsonl"
     fi
   done
   mata
@@ -87,9 +88,10 @@ if quer escolher; then
         for modo in jpeg h264; do
           rot="$n-$modo-$r"
           (sleep 5; powershell -NoProfile -File $B/recursos.ps1 "$GW" 5 4 | sed "s/^{/{\"rotulo\":\"$rot\",/" >> "$O/escolher.recursos.jsonl") &
+          rec=$!
           node --experimental-transform-types --no-warnings $B/fluidez.mjs "$rot" --porta=4801 \
             --cams="$cams" --seg=35 $([ $modo = h264 ] && echo --h264) --saida="$O/escolher.jsonl" > /dev/null 2>&1
-          wait
+          wait "$rec" # só o medidor de recursos: um `wait` pelado esperaria a própria pilha
         done
       done
     done
@@ -132,7 +134,9 @@ if quer celular; then
   for l in A B B A; do
     [ "$l" = A ] && P=$PAINEL_A || P=$PAINEL_B
     if sobe_pilha "$O/celular-pilha-$l.log" CENARIO=real8 DET=1,2,3,5,6,7 TETO=auto ZELO_DUAS_LENTES=6 ZELO_PAINEL_DIR="$P"; then
-      pgrep -f rede4g.mjs > /dev/null 2>&1 || (node scripts/rede4g.mjs 4801 > "$O/celular-rede.log" 2>&1 &)
+      # A rede de mentira sobe a cada rodada: o `mata` de `sobe_pilha` chama mata9.ps1 -Rede, que
+      # a derruba junto. (Não usar `pgrep` para conferir: não existe neste Git Bash.)
+      node scripts/rede4g.mjs 4801 >> "$O/celular-rede.log" 2>&1 &
       sleep 3
       GW=$(cat $B/pilha9.pid)
       node scripts/medir4g.mjs "auto-$l" --ack --auto --cams=8 --portas=4907,4905,4901,4906,4902 --seg=60 --pid="$GW" --saida="$O/celular.jsonl"
@@ -153,8 +157,9 @@ if quer preset; then
     if sobe_pilha "$O/preset-pilha-$p.log" CENARIO=real8 DET=1,2,3,5,6,7 TETO=auto ZELO_DUAS_LENTES=6 ZELO_ECON_PRESET="$p"; then
       GW=$(cat $B/pilha9.pid)
       (sleep 6; powershell -NoProfile -File $B/recursos.ps1 "$GW" 5 6 | sed "s/^{/{\"rotulo\":\"$p\",/" >> "$O/preset.recursos.jsonl") &
+      rec=$!
       node --experimental-transform-types --no-warnings $B/fluidez.mjs "$p" --porta=4801 --seg=45 --h264 --saida="$O/preset.jsonl" > /dev/null 2>&1
-      wait
+      wait "$rec" # só o medidor de recursos: um `wait` pelado esperaria a própria pilha
     fi
   done > "$O/preset.log" 2>&1
   mata
