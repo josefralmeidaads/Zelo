@@ -19,6 +19,11 @@ from .model import Detection
 ENTRA = 0.35
 FICA = 0.20
 MESMO = 0.5
+# Previsão da caixa lembrada (ZELO_HISTERESE_ANDA): um salto grande no relógio (câmera reaberta,
+# pausa do teto) não vale como "andou" — a caixa iria parar do outro lado do quadro.
+PREVE_MAX_S = 1.0
+# Velocidade acima da qual a conta é ruído (atravessaria o quadro em menos de 0,3 s): não prevê.
+PREVE_V_MAX = 3.0
 
 
 def _iou(a: Detection, b: Detection) -> float:
@@ -28,30 +33,88 @@ def _iou(a: Detection, b: Detection) -> float:
     return i / (a.w * a.h + b.w * b.h - i + 1e-9)
 
 
+def _anda(d: Detection, dx: float, dy: float) -> Detection:
+    """A mesma caixa deslocada. Só para comparar: nada deste objeto sai do detector."""
+    return Detection(d.cls, d.conf, d.x + dx, d.y + dy, d.w, d.h, d.sub)
+
+
 class Histerese:
-    """Por câmera: lembra o que estava na tela na inferência anterior."""
+    """Por câmera: lembra o que estava na tela na inferência anterior.
 
-    def __init__(self) -> None:
+    `prevê` (ZELO_HISTERESE_ANDA, 18/10): antes de comparar, a caixa lembrada é andada pela
+    velocidade que ela vinha tendo. Sem isso, a conta é "IoU ≥ 0,5 com o lugar ANTIGO": um
+    veículo que anda meia caixa entre duas inferências já não casa, a detecção fraca dele é
+    descartada e a caixa some e volta — o "pulando / se perdendo" dos canais 1 e 2 à noite,
+    onde a confiança fica justamente na faixa fraca (0,20–0,35). Custo: duas somas por caixa.
+    """
+
+    def __init__(self, preve: bool = False) -> None:
         self._antes: list[Detection] = []
+        self._vel: list[tuple[float, float]] = []  # fração do quadro por segundo, por caixa de _antes
+        self._t = 0.0
+        self._preve = preve
 
-    def filtra(self, dets: list[Detection], lembra: bool = True) -> list[Detection]:
+    def filtra(self, dets: list[Detection], lembra: bool = True, agora: float = 0.0) -> list[Detection]:
         """dets inferidas com limiar FICA; devolve as que ficam na tela.
 
         lembra=False (inferência a mais, fora do ritmo regular): usa a memória sem trocá-la.
         Um objeto fraco só continua na tela se aparecer em TODA inferência seguida; cada
         inferência a mais era uma chance a mais de ele falhar uma vez e sumir (medido em
         12/10: −3 avisos de veículo em 78 com as adiantadas mexendo na memória)."""
-        fica = [
-            d
-            for d in dets
-            if d.conf >= ENTRA or any(a.cls == d.cls and _iou(a, d) >= MESMO for a in self._antes)
-        ]
+        dt = agora - self._t if (self._preve and self._t and agora) else 0.0
+        if dt > 0 and dt <= PREVE_MAX_S:
+            antes = [_anda(a, vx * dt, vy * dt) for a, (vx, vy) in zip(self._antes, self._vel)]
+        else:
+            antes = self._antes
+        fica = [d for d in dets if d.conf >= ENTRA or any(a.cls == d.cls and _iou(a, d) >= MESMO for a in antes)]
         if lembra:
+            if self._preve:
+                self._vel = self._velocidades(fica, antes, dt)
+                self._t = agora
             self._antes = fica
         return fica
 
+    def _velocidades(
+        self, fica: list[Detection], antes: list[Detection], dt: float
+    ) -> list[tuple[float, float]]:
+        """Velocidade de cada caixa que fica, pela do mesmo objeto na inferência anterior.
+
+        O par NÃO pode ser por IoU: é justamente o veículo rápido, que não sobrepõe a caixa de
+        200 ms antes, quem precisa da velocidade — com IoU ela nunca se estabeleceria. Vale o
+        centro mais perto da mesma classe, desde que ele tenha andado menos que o próprio
+        tamanho da caixa (critério de rastreador: além disso são objetos diferentes).
+
+        `antes` já vem previsto, então `d − a` é só a CORREÇÃO: soma-se à velocidade anterior.
+        Sem par, sem tempo medido ou com velocidade absurda, velocidade zero — caixa nova não é
+        empurrada para lugar nenhum."""
+        if dt <= 0:
+            return [(0.0, 0.0)] * len(fica)
+        out: list[tuple[float, float]] = []
+        for d in fica:
+            cx, cy = d.x + d.w / 2, d.y + d.h / 2
+            limite = max(d.w, d.h)
+            melhor = -1
+            melhor_dist = limite
+            for i, a in enumerate(antes):
+                if a.cls != d.cls:
+                    continue
+                dist = ((cx - a.x - a.w / 2) ** 2 + (cy - a.y - a.h / 2) ** 2) ** 0.5
+                if dist <= melhor_dist:
+                    melhor, melhor_dist = i, dist
+            if melhor < 0:
+                out.append((0.0, 0.0))
+                continue
+            a = antes[melhor]
+            vx0, vy0 = self._vel[melhor] if melhor < len(self._vel) else (0.0, 0.0)
+            vx = vx0 + (d.x - a.x) / dt
+            vy = vy0 + (d.y - a.y) / dt
+            out.append((vx, vy) if (vx * vx + vy * vy) ** 0.5 <= PREVE_V_MAX else (0.0, 0.0))
+        return out
+
     def reinicia(self) -> None:
         self._antes = []
+        self._vel = []
+        self._t = 0.0
 
 
 # Pessoa fraca que anda (canal 4: a segunda pessoa no fundo do corredor sai com 0,15–0,30).

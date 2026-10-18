@@ -234,6 +234,10 @@ class Config:
     movimento: bool  # portão de movimento (movimento.py)
     farol: bool  # heurística do farol nos canais em IR (farol.py)
     histerese: bool  # objeto confirmado não pisca (estabiliza.py)
+    # ZELO_HISTERESE_ANDA (18/10, padrão 0): a caixa lembrada pela histerese é andada pela
+    # velocidade que ela vinha tendo antes de ser comparada com a inferência nova. Sem isso a
+    # comparação é com o lugar ANTIGO e o veículo rápido perde a caixa (ver estabiliza.py).
+    histerese_anda: bool
     # ZELO_RAPIDO (padrão 1): nas câmeras que avisam, com a cena parada o movimento é olhado
     # entre as detecções e a inferência sai na hora; e quem acabou de aparecer é confirmado
     # na inferência seguinte logo depois, sem esperar o ritmo de 5/s. Ver camera.py.
@@ -503,6 +507,7 @@ def load_config() -> Config:
         movimento=_int("ZELO_MOVIMENTO", 1) == 1,
         farol=_int("ZELO_FAROL", 0) == 1,
         histerese=_int("ZELO_HISTERESE", 1) == 1,
+        histerese_anda=_int("ZELO_HISTERESE_ANDA", 0) == 1,
         rapido=_int("ZELO_RAPIDO", 1) == 1,
         zona_cedo=_int("ZELO_ZONA_CEDO", 1) == 1,
         foto_perto=max(0, _int("ZELO_FOTO_PERTO", 3)),

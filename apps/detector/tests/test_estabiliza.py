@@ -3,7 +3,7 @@
 Rodar (dentro de apps/detector): PYTHONPATH=. .venv/Scripts/python tests/test_estabiliza.py
 """
 
-from zelo_detector.estabiliza import SEGUIDAS, Andando
+from zelo_detector.estabiliza import SEGUIDAS, Andando, Histerese
 from zelo_detector.model import Detection
 
 
@@ -67,6 +67,69 @@ def test_dentro_de_caixa_na_tela_nao_duplica():
 def test_duas_fracas_independentes():
     seq = [[p(0.20 + 0.01 * k), p(0.70)] for k in range(6)]
     assert [len(s) for s in roda(seq)][-1] == 1
+
+
+
+
+# ── Histerese com previsão (ZELO_HISTERESE_ANDA, 18/10) ────────────────────────────────────
+# Relato do dono: nos canais 1 e 2, à noite, a caixa do veículo "fica pulando ou se perdendo".
+# A histerese casava a detecção fraca com o lugar ANTIGO da caixa (IoU >= 0,5); quem anda meia
+# caixa entre duas inferências já não casava e sumia.
+
+
+def v(x: float, conf: float, y: float = 0.5, w: float = 0.2, h: float = 0.2) -> Detection:
+    return Detection("CARRO", conf, x, y, w, h)
+
+
+def _corre(preve: bool, passo: float, confs, dt: float = 0.2):
+    h = Histerese(preve)
+    saidas = []
+    t = 100.0
+    for k, c in enumerate(confs):
+        t += dt
+        saidas.append(len(h.filtra([v(0.1 + passo * k, c)], True, t)))
+    return saidas
+
+
+def test_parado_continua_dos_dois_jeitos():
+    # objeto que não anda: o lugar antigo serve, com ou sem previsão
+    assert _corre(False, 0.0, [0.9, 0.25, 0.25, 0.25]) == [1, 1, 1, 1]
+    assert _corre(True, 0.0, [0.9, 0.25, 0.25, 0.25]) == [1, 1, 1, 1]
+
+
+def test_veiculo_rapido_perdia_a_caixa_e_agora_continua():
+    # anda 0,15 do quadro por inferência (caixa de 0,2): IoU com o lugar antigo fica < 0,5
+    confs = [0.9, 0.9, 0.25, 0.25, 0.25]
+    assert _corre(False, 0.15, confs) == [1, 1, 0, 0, 0]  # como era: some e não volta
+    assert _corre(True, 0.15, confs) == [1, 1, 1, 1, 1]  # com previsão: acompanha
+
+
+def test_previsao_nao_inventa_caixa_nova():
+    # nada antes: uma fraca sozinha não entra, com previsão ou sem
+    assert _corre(True, 0.0, [0.25, 0.25, 0.25]) == [0, 0, 0]
+
+
+def test_salto_do_relogio_nao_empurra_a_caixa():
+    # câmera reaberta/pausa do teto: dt > PREVE_MAX_S não vale como "andou"
+    h = Histerese(True)
+    assert len(h.filtra([v(0.1, 0.9)], True, 100.0)) == 1
+    assert len(h.filtra([v(0.25, 0.9)], True, 100.2)) == 1  # ganha velocidade 0,75/s
+    assert len(h.filtra([v(0.40, 0.25)], True, 160.0)) == 0  # 60 s depois: não prevê, não segura
+
+
+def test_velocidade_absurda_nao_e_usada():
+    h = Histerese(True)
+    h.filtra([v(0.05, 0.9)], True, 100.0)
+    h.filtra([v(0.95, 0.9)], True, 100.1)  # 9,0/s: acima de PREVE_V_MAX, velocidade zerada
+    assert len(h.filtra([v(0.95, 0.25)], True, 100.3)) == 1  # continua pelo lugar, não pelo salto
+
+
+def test_reinicia_limpa_a_velocidade():
+    h = Histerese(True)
+    h.filtra([v(0.1, 0.9)], True, 100.0)
+    h.filtra([v(0.25, 0.9)], True, 100.2)
+    h.reinicia()
+    assert len(h.filtra([v(0.40, 0.25)], True, 100.4)) == 0
 
 
 if __name__ == "__main__":

@@ -487,7 +487,7 @@ class Canal:
         self._farol = Farol() if cfg.farol else None
         # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
         self._porte = Porte(cfg.miudo) if cfg.porte else None
-        self._histerese = Histerese() if cfg.histerese else None
+        self._histerese = Histerese(cfg.histerese_anda) if cfg.histerese else None
         self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
         self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
         self._rapido = cfg.rapido and self._portao is not None
@@ -745,7 +745,7 @@ class Canal:
                         if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
                     ]
                     so_zona = forca and self._so_zona  # adiantada pela borda: não deixa rastro
-                    dets = self._histerese.filtra([d for d in todas if d.conf >= FICA], not so_zona)
+                    dets = self._histerese.filtra([d for d in todas if d.conf >= FICA], not so_zona, now)
                     if not so_zona:
                         self._fracas = [d for d in todas if d.conf < ENTRA]
                 if self._zoom is not None and mini is not None:

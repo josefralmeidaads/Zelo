@@ -568,12 +568,10 @@ export function App() {
                       { valor: "todas", texto: "Ao vivo", dica: "Todas as câmeras ao vivo" },
                     ]}
                   />
-                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={ativos || undefined}>
-                    <span className="sm:hidden">det.</span>
-                    <span className="hidden sm:inline">detecção</span> {detectamAgora}/{state.teto?.ativas ?? state.maxDeteccoes}
-                    {detectamAgora < detectar.size && (
-                      <span className="hidden sm:inline"> ({detectar.size - detectamAgora} em pausa)</span>
-                    )}
+                  {/* Tela larga: a legenda cabe ao lado dos botões, como sempre coube. */}
+                  <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:inline" title={ativos || undefined}>
+                    detecção {detectamAgora}/{state.teto?.ativas ?? state.maxDeteccoes}
+                    {detectamAgora < detectar.size && ` (${detectar.size - detectamAgora} em pausa)`}
                     <span className="hidden md:inline">{ativos && ` · ${ativos}`}</span>
                   </span>
                   {(vista === "todas" || vista === "escolhidas") && chipVideo}
@@ -588,6 +586,17 @@ export function App() {
                 </>
               )}
             </div>
+
+            {/* Celular (18/10): a legenda ganha a própria linha. Ao lado dos botões ela era cortada
+                ("de…") desde que a vista "Escolher" entrou, e o modelo e a GPU nunca apareciam aqui
+                — eram `hidden md:inline`. Uma linha de texto, sem caixa nem borda: zero custo. */}
+            {vista !== "camera" && (
+              <p className="truncate px-2 pt-1.5 text-xs text-muted-foreground sm:hidden" title={ativos || undefined}>
+                detecção {detectamAgora}/{state.teto?.ativas ?? state.maxDeteccoes}
+                {detectamAgora < detectar.size && ` (${detectar.size - detectamAgora} em pausa)`}
+                {ativos && ` · ${ativos}`}
+              </p>
+            )}
 
             {vista === "inicio" && (
               <main className={classeGrade}>

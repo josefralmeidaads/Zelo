@@ -196,6 +196,14 @@ def main() -> int:
         for nomev in ("hoje", "desloca", "campo"):
             ious, erros, fant, fant_zoom, mostradas_n = [], [], 0, 0, 0
             por_faixa: dict[str, list[float]] = {f[0]: [] for f in FAIXAS}
+            # Continuidade (18/10, relato do dono nos canais 1 e 2: "a caixa fica pulando ou se
+            # perdendo"). Acompanha cada objeto da VERDADE que anda, pelo centro mais perto da mesma
+            # classe, e conta quantas vezes ele PERDE a caixa de um quadro exibido para o outro
+            # (piscada) e em quantos quadros ele fica sem caixa nenhuma.
+            trilhas: list[dict] = []
+            piscadas = 0
+            sem_caixa = 0
+            acompanhados = 0
             j = -1
             for k, (t, verdade) in enumerate(exibidos):
                 while j + 1 < len(publicadas) and publicadas[j + 1][0] + lat <= t:
@@ -222,6 +230,7 @@ def main() -> int:
                             cx, cy = centro(b)
                             fant_zoom += zx <= cx <= zx + zw and zy <= cy <= zy + zh
                 ant = exibidos[k - JANELA][1] if k >= JANELA else []
+                neste_quadro: list[tuple[str, float, float, bool]] = []
                 for dv, (vx, vy) in zip(verdade, vel(ant, verdade, JANELA / EXIBE)):
                     if (vx * vx + vy * vy) ** 0.5 < ANDA or dv["w"] * dv["h"] < AREA_MIN:
                         continue
@@ -235,6 +244,30 @@ def main() -> int:
                     if m[1] is not None:
                         (cx, cy), (mx, my) = centro(caixa(dv)), centro(m[1])
                         erros.append(100 * ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5)
+                    vcx, vcy = centro(caixa(dv))
+                    neste_quadro.append((dv["cls"], vcx, vcy, m[0] > 0))
+                # Casa cada objeto deste quadro com a trilha da mesma classe de centro mais perto
+                # (até CASA, o mesmo critério do `vel`); o resto das trilhas é esquecido.
+                sobram = list(trilhas)
+                novas: list[dict] = []
+                for cls, vcx, vcy, tem in neste_quadro:
+                    perto = [
+                        (((vcx - t["cx"]) ** 2 + (vcy - t["cy"]) ** 2) ** 0.5, t) for t in sobram if t["cls"] == cls
+                    ]
+                    d_t = min(perto, default=None, key=lambda x: x[0])
+                    if d_t and d_t[0] <= CASA:
+                        t = d_t[1]
+                        sobram.remove(t)
+                        if t["tinha"] and not tem:
+                            piscadas += 1
+                        t.update(cx=vcx, cy=vcy, tinha=tem)
+                        novas.append(t)
+                    else:
+                        acompanhados += 1
+                        novas.append({"cls": cls, "cx": vcx, "cy": vcy, "tinha": tem})
+                    if not tem:
+                        sem_caixa += 1
+                trilhas = novas
             v, e = sorted(ious), sorted(erros)
             r = {
                 "casos": len(v),
@@ -246,6 +279,12 @@ def main() -> int:
                 "fantasmas": fant,
                 "fantasmas_zoom": fant_zoom,
                 "mostradas": mostradas_n,
+                # continuidade: quantas vezes um objeto que anda PERDEU a caixa de um quadro para o
+                # outro, e em que fração dos quadros ele ficou sem caixa nenhuma
+                "piscadas": piscadas,
+                "objetos": acompanhados,
+                "sem_caixa_pct": round(100 * sem_caixa / len(v), 1) if v else None,
+                "piscadas_por_objeto": round(piscadas / acompanhados, 2) if acompanhados else None,
             }
             for nome_f, vs in por_faixa.items():
                 r[f"perdeu_{nome_f}"] = round(100 * sum(x < 0.5 for x in vs) / len(vs), 1) if vs else None
