@@ -7,10 +7,12 @@
 #   1 quadro    A/B INTERCALADO (A·B·B·A) do "último quadro" no ECONÔMICO, num navegador de
 #               verdade (Edge, WebCodecs) contra a pilha: painel A = antes, B = agora.
 #   2 escolher  ganho real da vista "Escolher": 8 câmeras ao vivo × 3 (CPU, GPU, RAM, rede)
-#   3 grava10   10 minutos de gravação de cada câmera (produção, só lê). A Chácara (5) fica de
-#               fora: o CLAUDE.md proíbe gravá-la com o cliente usando — GRAVA_CAMS muda a lista.
+#   3 grava10   10 minutos de gravação de cada câmera (produção, só lê). A Chácara (5) é a última
+#               da fila (ver GRAVA_CAMS abaixo).
 #   4 deteccao  falsos positivos e 26s × 26n nas gravações da etapa 3 (recortes para olhar)
 #   5 celular   rede móvel de mentira (4G/5G), 8 câmeras, normal × econômico, painel A × B
+#   5b preset   A/B do preset do x264 do econômico (CPU do detector × bytes): veryfast × ultrafast
+#   5c lote     Garagem: 2 inferências de lote 1 × 1 de lote 2 (CPU, relógio, RAM) — decisão do dono
 #   6 quedas    queda e volta de câmera (4, 7 e 12 s)
 #   7 push      atraso do push com a conexão quente (push falso, nunca o celular do usuário)
 #   8 e2e       zonas-todas, licença (ponta a ponta e painel), abertura no PC
@@ -24,13 +26,15 @@ cd "$(dirname "$0")/../.."
 B=scripts/bateria
 O=$B/saida/build-final
 mkdir -p "$O"
-ETAPAS=",${1:-quadro,escolher,grava10,deteccao,celular,quedas,push,e2e,longa,fumaca},"
+ETAPAS=",${1:-quadro,escolher,celular,preset,lote,quedas,push,grava10,deteccao,e2e,longa,fumaca},"
 HORA_INICIO=${HORA_INICIO:-19}
 G=apps/detector/gravacoes
 PY=apps/detector/.venv/Scripts/python.exe
 PAINEL_A=$PWD/$B/saida/painel-A
 PAINEL_B=$PWD/$B/saida/painel-B
-GRAVA_CAMS=${GRAVA_CAMS:-1 2 3 4 6 7 8}
+# A Chácara (5) vai por ÚLTIMO: o CLAUDE.md pede não gravá-la com o cliente usando, e a gravação
+# cai perto da meia-noite. O dono liberou em 18/10; GRAVA_CAMS tira, se precisar.
+GRAVA_CAMS=${GRAVA_CAMS:-1 2 3 4 6 7 8 5}
 EDGE=${EDGE:-C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe}
 quer() { [[ "$ETAPAS" == *",$1,"* ]]; }
 hora() { date +%T; }
@@ -136,6 +140,30 @@ if quer celular; then
     fi
   done > "$O/celular.log" 2>&1
   mata
+fi
+
+# ── 5b. preset do x264 do econômico: CPU do detector × bytes ───────────────────────────────
+# O econômico custa +33,6 pontos de um núcleo no detector (linha de base de hoje) por recodificar
+# as três câmeras HEVC. Preset mais rápido = menos CPU e mais bytes; aqui se vê a troca.
+# PRESETS="veryfast ultrafast superfast" muda a lista.
+if quer preset; then
+  echo "== preset $(hora)"
+  : > "$O/preset.jsonl"; : > "$O/preset.recursos.jsonl"
+  for p in ${PRESETS:-veryfast ultrafast ultrafast veryfast}; do
+    if sobe_pilha "$O/preset-pilha-$p.log" CENARIO=real8 DET=1,2,3,5,6,7 TETO=auto ZELO_DUAS_LENTES=6 ZELO_ECON_PRESET="$p"; then
+      GW=$(cat $B/pilha9.pid)
+      (sleep 6; powershell -NoProfile -File $B/recursos.ps1 "$GW" 5 6 | sed "s/^{/{\"rotulo\":\"$p\",/" >> "$O/preset.recursos.jsonl") &
+      node --experimental-transform-types --no-warnings $B/fluidez.mjs "$p" --porta=4801 --seg=45 --h264 --saida="$O/preset.jsonl" > /dev/null 2>&1
+      wait
+    fi
+  done > "$O/preset.log" 2>&1
+  mata
+fi
+
+# ── 5c. lote 2 na Garagem (decisão do dono: CPU contra RAM) ────────────────────────────────
+if quer lote; then
+  echo "== lote $(hora)"
+  (cd apps/detector && .venv/Scripts/python.exe -I ../../$B/bench_lote.py) > "$O/lote.log" 2>&1
 fi
 
 # ── 6. queda e volta de câmera ─────────────────────────────────────────────────────────────
