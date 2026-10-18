@@ -173,9 +173,6 @@ export function CameraTile({
     const compasso = new Compasso(channel);
 
     type Pronto = { bmp: ImageBitmap | VideoFrame; boxes: Box[] };
-    // Ordem das cópias do último quadro: a cópia que termina depois de outra mais nova já ter
-    // entrado é jogada fora (senão o quadro guardado andaria para trás).
-    let seqUltimo = 0;
     const pinta = ({ bmp, boxes }: Pronto) => {
       if (!vivo) return bmp.close();
       if (canvasRef.current) desenha(canvasRef.current, bmp, boxes, camadasRef.current);
@@ -185,26 +182,19 @@ export function CameraTile({
         setTemQuadro(true);
         setDim(bmp instanceof ImageBitmap ? [bmp.width, bmp.height] : [bmp.displayWidth, bmp.displayHeight]);
       }
-      const meu = ++seqUltimo;
       if (bmp instanceof ImageBitmap) {
         ultimo.current?.bmp.close();
         ultimo.current = { bmp, boxes };
         return;
       }
-      // Econômico (18/10): este é um quadro do decodificador, e ele tem poucos quadros de saída
-      // — segurar um como "último quadro" tira um do rodízio e trava a decodificação (medido na
-      // linha de base: travadas de pintura 7 e 12 no econômico contra 0 e 3 no normal). Guarda
-      // uma cópia (~0,1 ms em 352×240) e devolve o quadro ao decodificador na hora.
-      createImageBitmap(bmp)
-        .then((copia) => {
-          if (!vivo || meu !== seqUltimo) return copia.close();
-          ultimo.current?.bmp.close();
-          ultimo.current = { bmp: copia, boxes };
-        })
-        .catch(() => {
-          /* sem cópia: o último quadro continua o anterior */
-        })
-        .finally(() => bmp.close());
+      // Econômico: quadro do decodificador. Ele tem poucos quadros de saída, então é devolvido
+      // na hora em vez de virar o "último quadro". Guardar uma CÓPIA foi medido em 18/10 e
+      // REJEITADO: no A/B intercalado não rendeu quadro pintado nenhum (54,1 → 55,0 q/s, dentro
+      // do ruído) e custou 13% de CPU na página. Sem último quadro guardado, mexer numa zona não
+      // repinta na hora — o próximo quadro ao vivo chega em ~70 ms e já vem com ela.
+      bmp.close();
+      ultimo.current?.bmp.close();
+      ultimo.current = null;
     };
     const agenda = new Agenda<Pronto>(pinta, (p) => p.bmp.close());
 
