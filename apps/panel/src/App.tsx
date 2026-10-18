@@ -910,6 +910,15 @@ export function App() {
                     }
                   : undefined
               }
+              recursos={
+                state.recursos
+                  ? {
+                      ...state.recursos,
+                      onModo: (modo) => send({ type: "recursosModo", modo }),
+                      onPreset: (preset) => send({ type: "recursosModo", preset }),
+                    }
+                  : undefined
+              }
               video={
                 state.h264Disponivel
                   ? { modo: modoVideo, emUso: economico, porRede, decodifica: decodifica && !semH264, onModo: trocaModoVideo }

@@ -1,8 +1,8 @@
 # Variáveis ZELO_* (gerado)
 
 Gerado por `node scripts/variaveis.mjs` a partir do código (nunca do `.env`). "Padrão" é o que o código usa
-quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 91 variáveis;
-35 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
+quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 92 variáveis;
+36 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
 `.env.example`; o que foi medido, em `docs/specs/orcamento-desempenho.md`.
 
 | variável | padrão | no .env.example | onde é lida |
@@ -78,6 +78,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_RAPIDO_SEGURA_S` | `1.0` | sim | `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py` |
 | `ZELO_RAPIDO_V` | `0.1` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_RAPIDO_V_CHEIO` | `0.0` | sim | `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py` |
+| `ZELO_RECURSOS` | — | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_REDE_LENTA` | `0.3` | sim | `apps/gateway/src/index.ts` |
 | `ZELO_RTSP` | — | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/sonda.py`, `apps/gateway/src/config.ts` |
 | `ZELO_RTSP_5` | — | sim | `apps/detector/zelo_detector/sonda.py` |

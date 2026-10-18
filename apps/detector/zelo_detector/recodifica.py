@@ -55,6 +55,15 @@ class Recodificador:
     def pede_chave(self) -> None:
         self._pedida = True
 
+    def define_preset(self, preset: str) -> bool:
+        """Troca o preset do x264 (modo de recursos). Devolve True se mudou; o codificador é
+        fechado e o próximo quadro reabre com o preset novo — custa um quadro-chave."""
+        if preset == self._preset:
+            return False
+        self._preset = preset
+        self.fecha()
+        return True
+
     def _abre(self, larg: int, alt: int) -> None:
         self.fecha()
         self._origem = (larg, alt)

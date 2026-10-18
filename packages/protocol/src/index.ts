@@ -214,6 +214,7 @@ export interface HelloMsg {
   h264?: boolean; // o ao vivo pode ir em H.264 (o stream de exibição é o substream do DVR)
   busca?: number[]; // câmeras que podem ser procuradas se mudarem de endereço (ZELO_BUSCA_<n>)
   fps?: VideoNormal; // vídeo normal: quadros por segundo e resolução, escolha e em vigor
+  recursos?: RecursosEstado; // modo de recursos e preset do econômico em vigor
   animais?: number[]; // câmeras que têm a opção "Cachorros" (ZELO_CACHORRO ou as fora do DVR)
 }
 
@@ -557,6 +558,38 @@ export interface AlertaMsg {
   objeto?: "cachorro";
 }
 
+/**
+ * Modo de recursos (18/10): quem decide as trocas de custo do ao vivo econômico, onde CPU e rede
+ * puxam para lados opostos — preset do x264 mais rápido gasta menos CPU e manda mais bytes.
+ *   manual      nada muda sozinho: vale o que o dono escolheu
+ *   hibrido     parte da escolha dele e só PROTEGE (desce no aperto, volta na folga)
+ *   automatico  anda pela escada inteira, buscando a melhor imagem por byte que a máquina aguenta
+ * Ver detector/recursos.py.
+ */
+export type ModoRecursos = "manual" | "hibrido" | "automatico";
+/** Escada do preset, de quem gasta menos rede a quem gasta menos CPU. */
+export const PRESETS_ECON = ["veryfast", "superfast", "ultrafast"] as const;
+export type PresetEcon = (typeof PRESETS_ECON)[number];
+
+export interface RecursosEstado {
+  modo: ModoRecursos;
+  preset: PresetEcon; // em vigor agora
+  escolha: PresetEcon; // o que o dono pôs (teto do híbrido)
+  motivo?: string; // por que está onde está ("CPU 92%", "rede perdendo 30%", "máquina folgada")
+}
+
+/** detector/gateway -> painéis: o modo de recursos e o preset em vigor. */
+export interface RecursosMsg extends RecursosEstado {
+  type: "recursos";
+}
+
+/** painel -> gateway: trocar o modo e/ou o preset de referência. */
+export interface RecursosModoMsg {
+  type: "recursosModo";
+  modo?: ModoRecursos;
+  preset?: PresetEcon;
+}
+
 export type ServerMsg =
   | FrameMsg
   | PhaseMsg
@@ -579,6 +612,7 @@ export type ServerMsg =
   | TetoMsg
   | SemH264Msg
   | IgnoradoMsg
+  | RecursosMsg
   | LicencaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
@@ -711,6 +745,7 @@ export type ClientMsg =
   | FpsVivoMsg
   | LicencaVerificarMsg
   | DiagMsg
+  | RecursosModoMsg
   | DiagSomMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────

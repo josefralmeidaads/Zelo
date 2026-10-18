@@ -14,6 +14,7 @@ from .camera import Canal, ChannelState, emit
 from .config import arquivo_enderecos, load_config
 from .dianoite import Dia, Seletor, SobDemanda
 from .fps import Regente
+from .recursos import Recursos
 from .model import MODELS_DIR
 from .teto import Teto
 
@@ -50,6 +51,13 @@ def _aplica_video(canais: dict[int, Canal], regente: Regente) -> None:
     emit({"type": "fps", "atual": hz, "menor": menor, "economia": economia})
 
 
+def _aplica_recursos(canais: dict[int, Canal], recursos: Recursos) -> None:
+    """Põe o preset nas câmeras e conta ao gateway (que conta aos painéis)."""
+    for canal in canais.values():
+        canal.define_preset_econ(recursos.preset)
+    emit({"type": "recursos", **recursos.estado()})
+
+
 def _prioridade(canais: dict[int, Canal], ordem: list[int]) -> list[int]:
     """Ordem em que as escolhidas ganham vaga no teto: primeiro as com zona ligada (uma zona
     pausada pararia de alertar sem ninguém saber), depois as que avisam no celular, depois as
@@ -81,6 +89,7 @@ def _vigia(
     regente: Regente | None = None,
     teto: Teto | None = None,
     ordem: list[int] | None = None,
+    recursos: Recursos | None = None,
 ) -> None:
     while True:
         if teto is not None and ordem is not None:
@@ -100,6 +109,12 @@ def _vigia(
                     f"{', JPEG mais comprimido' if economia else ''} (painéis perdendo {regente.descarte:.0%})",
                     file=sys.stderr,
                 )
+        if recursos is not None:
+            # Modo de recursos: só roda com alguma câmera recodificando (painel econômico vendo
+            # câmera HEVC); sem isso não há preset a ajustar e a conta nem é feita.
+            recodificando = any(c.recodificando for c in canais.values())
+            if recursos.decide(recodificando):
+                _aplica_recursos(canais, recursos)
         if arma and not any(c.travado(time.time(), limite) for c in canais.values()):
             # tudo andando: rearma (cada chamada troca o prazo anterior)
             faulthandler.dump_traceback_later(limite, exit=True, file=sys.stderr)
@@ -116,6 +131,7 @@ def _read_commands(
     regente: Regente | None = None,
     teto: Teto | None = None,
     ordem: list[int] | None = None,
+    recursos: Recursos | None = None,
 ) -> None:
     """Linhas JSON do stdin (do gateway): toggle, modo, detectar, assistir, avisos, zonas e buscar."""
     teto = teto or Teto()
@@ -187,8 +203,15 @@ def _read_commands(
             # ou "menor"). Cada mensagem pode trazer um, outro ou os dois (fps.Regente).
             regente.define(msg.get("modo"), msg.get("res"))
             _aplica_video(canais, regente)
-        elif tipo == "rede" and regente is not None:
-            regente.rede(msg.get("descarte"))
+        elif tipo == "rede":
+            if regente is not None:
+                regente.rede(msg.get("descarte"))
+            if recursos is not None:
+                recursos.rede(msg.get("descarte"))
+        elif tipo == "recursos" and recursos is not None:
+            recursos.define(msg.get("modo"), msg.get("preset"))
+            _aplica_recursos(canais, recursos)
+            print(f"[detector] recursos: {recursos.estado()}", file=sys.stderr)
         elif tipo == "buscar":
             # Botão do painel: procurar de novo a câmera que mudou de endereço (busca.py).
             busca.pede(msg.get("channel"), manual=True)
@@ -269,10 +292,11 @@ def main() -> int:
     # desliga a saída forçada daqui de dentro.
     arma = os.environ.get("ZELO_VIGIA_DETECTOR", "1") != "0"
     regente = Regente(cfg.display_fps, cfg.vivo_muitas)
+    recursos = Recursos(cfg.recursos_modo, cfg.econ_preset)
     teto = Teto()  # quantas câmeras detectam: 4, 6 ou automático (o painel escolhe)
     ordem: list[int] = []  # câmeras escolhidas para detectar, na ordem em que foram ligadas
-    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente, teto, ordem), daemon=True).start()
-    cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente, teto, ordem), daemon=True)
+    threading.Thread(target=_vigia, args=(canais, VIGIA_S, arma, regente, teto, ordem, recursos), daemon=True).start()
+    cmd = threading.Thread(target=_read_commands, args=(canais, noite, regente, teto, ordem, recursos), daemon=True)
     cmd.start()
     try:
         cmd.join()

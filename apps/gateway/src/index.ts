@@ -40,6 +40,10 @@ import {
   type TetoMsg,
   type RedeLentaMsg,
   type FpsMsg,
+  type ModoRecursos,
+  type PresetEcon,
+  type RecursosMsg,
+  PRESETS_ECON,
   type ResVivo,
   type LicencaMsg,
 } from "@zelo/protocol";
@@ -180,6 +184,8 @@ interface EstadoSalvo {
   fps?: FpsVivo; // teto do ao vivo normal: "auto" ou 11..15 (ausente = "auto")
   res?: ResVivo; // resolução do vídeo normal (ausente = "auto")
   teto?: TetoModo; // quantas câmeras detectam ao mesmo tempo (ausente = "auto")
+  recursos?: ModoRecursos; // modo de recursos (ausente = "hibrido"); ver detector/recursos.py
+  preset?: PresetEcon; // preset de referência do econômico (ausente = "veryfast")
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
 }
 
@@ -353,6 +359,8 @@ function carregaEstado(): EstadoSalvo {
       ignorar: validaIgnorar(s.ignorar),
       fps: fpsValido(s.fps) ? s.fps : "auto",
       res: resValida(s.res) ? s.res : "auto",
+      recursos: modoRecursosValido(s.recursos) ? s.recursos : "hibrido",
+      preset: presetValido(s.preset) ? s.preset : "veryfast",
     };
   } catch {
     return padrao;
@@ -366,6 +374,18 @@ let videoAgora = { menor: false, economia: false };
 // Teto de detecção em vigor (o detector avisa; ver detector/teto.py).
 let tetoAgora: TetoEstado = { modo: "auto", ativas: 6, pausadas: [] };
 const semH264 = new Set<number>(); // câmeras sem ao vivo econômico (HEVC): ver detector/camera.py
+const modoRecursosValido = (v: unknown): v is ModoRecursos =>
+  v === "manual" || v === "hibrido" || v === "automatico";
+const presetValido = (v: unknown): v is PresetEcon => PRESETS_ECON.includes(v as PresetEcon);
+// Preset em vigor agora (o detector avisa quando o modo de recursos troca; detector/recursos.py).
+let recursosAgora: { preset: PresetEcon; motivo?: string } = { preset: "veryfast" };
+const msgRecursos = (): RecursosMsg => ({
+  type: "recursos",
+  modo: estado.recursos ?? "hibrido",
+  escolha: estado.preset ?? "veryfast",
+  preset: recursosAgora.preset,
+  ...(recursosAgora.motivo ? { motivo: recursosAgora.motivo } : {}),
+});
 const tetoValido = (v: unknown): v is TetoModo => v === 4 || v === 5 || v === 6 || v === "auto";
 const msgVideo = (): FpsMsg => ({
   type: "fps",
@@ -461,6 +481,12 @@ const hello = (): HelloMsg => ({
   h264: h264Disponivel,
   busca: config.busca,
   animais: config.animais,
+  recursos: {
+    modo: estado.recursos ?? "hibrido",
+    escolha: estado.preset ?? "veryfast",
+    preset: recursosAgora.preset,
+    ...(recursosAgora.motivo ? { motivo: recursosAgora.motivo } : {}),
+  },
   fps: {
     modo: estado.fps ?? "auto",
     atual: fpsAtual,
@@ -996,6 +1022,13 @@ detector.on("message", (msg: ServerMsg) => {
     );
     return;
   }
+  if (msg.type === "recursos") {
+    // o detector diz o preset em vigor; a escolha (modo e preset de referência) é do estado salvo
+    recursosAgora = { preset: msg.preset, ...(msg.motivo ? { motivo: msg.motivo } : {}) };
+    broadcast(msgRecursos());
+    logHora(`[recursos] econômico no preset ${msg.preset} (${estado.recursos ?? "hibrido"}: ${msg.motivo ?? "-"})`);
+    return;
+  }
   if (msg.type === "busca") {
     const onde = msg.endereco ? ` em ${msg.endereco}` : "";
     logHora(`[busca] câmera ${msg.channel}: ${msg.estado}${onde}${msg.manual ? " (pelo painel)" : ""}`);
@@ -1019,6 +1052,7 @@ detector.on("message", (msg: ServerMsg) => {
 detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
+  detector.send({ type: "recursos", modo: estado.recursos ?? "hibrido", preset: estado.preset ?? "veryfast" });
   detector.send({ type: "teto", modo: estado.teto ?? "auto" });
   detector.send({ type: "detectar", channels: estado.detectar });
   mandaAvisar();
@@ -1311,7 +1345,17 @@ wss.on("connection", (ws, req) => {
           if (resValida(msg.res)) estado.res = msg.res;
           salvaEstado();
           detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
+  detector.send({ type: "recursos", modo: estado.recursos ?? "hibrido", preset: estado.preset ?? "veryfast" });
           logHora(`[painel] vídeo normal -> ${estado.fps ?? "auto"} quadros/s, resolução ${estado.res ?? "auto"}`);
+        }
+        break;
+      case "recursosModo":
+        if (modoRecursosValido(msg.modo) || presetValido(msg.preset)) {
+          if (modoRecursosValido(msg.modo)) estado.recursos = msg.modo;
+          if (presetValido(msg.preset)) estado.preset = msg.preset;
+          salvaEstado();
+          detector.send({ type: "recursos", modo: estado.recursos ?? "hibrido", preset: estado.preset ?? "veryfast" });
+          logHora(`[painel] recursos -> ${estado.recursos ?? "hibrido"}, preset ${estado.preset ?? "veryfast"}`);
         }
         break;
       case "tetoDeteccao":

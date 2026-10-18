@@ -306,6 +306,15 @@ class Config:
         return max(18, min(36, _int("ZELO_ECON_CRF", 27)))
 
     @property
+    def recursos_modo(self) -> str:
+        """Modo de recursos (recursos.py): "manual", "hibrido" (padrão) ou "automatico". Quem
+        decide as trocas de custo do econômico pela folga da máquina e da rede. O padrão híbrido
+        com o preset padrão é o comportamento de sempre enquanto a máquina não aperta."""
+        from .recursos import limpa_modo
+
+        return limpa_modo(os.environ.get("ZELO_RECURSOS"))
+
+    @property
     def econ_preset(self) -> str:
         """Preset do x264 do econômico recodificado. `veryfast` é o medido e o padrão; existe
         como variável só para o A/B intercalado (preset mais rápido = menos CPU e mais bytes).

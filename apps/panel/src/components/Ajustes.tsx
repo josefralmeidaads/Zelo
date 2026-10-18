@@ -1,4 +1,16 @@
-import type { DetectGroup, FpsVivo, GruposCanal, ModoModelo, ResVivo, VideoNormal , TetoEstado, TetoModo } from "@zelo/protocol";
+import type {
+  DetectGroup,
+  FpsVivo,
+  GruposCanal,
+  ModoModelo,
+  ModoRecursos,
+  PresetEcon,
+  RecursosEstado,
+  ResVivo,
+  TetoEstado,
+  TetoModo,
+  VideoNormal,
+} from "@zelo/protocol";
 import { Switch } from "@/components/ui/switch";
 import type { ModoVideo } from "@/lib/video";
 
@@ -23,6 +35,8 @@ interface Props {
   video?: { modo: ModoVideo; emUso: boolean; porRede?: boolean; decodifica: boolean; onModo: (m: ModoVideo) => void };
   // Quadros por segundo do ao vivo normal (vale para todos os aparelhos).
   fps?: VideoNormal & { onModo: (m: FpsVivo) => void; onRes: (r: ResVivo) => void };
+  // Modo de recursos: quem decide as trocas de custo do ao vivo econômico.
+  recursos?: RecursosEstado & { onModo: (m: ModoRecursos) => void; onPreset: (p: PresetEcon) => void };
   comAnimais?: number[]; // câmeras com a opção "Cachorros"
 }
 
@@ -30,6 +44,19 @@ const RESOLUCOES: { valor: ResVivo; texto: string }[] = [
   { valor: "auto", texto: "Automática" },
   { valor: "inteira", texto: "Inteira" },
   { valor: "menor", texto: "Menor" },
+];
+
+// Modo de recursos do ao vivo econômico (detector/recursos.py).
+const MODOS_RECURSOS: { valor: ModoRecursos; texto: string; dica: string }[] = [
+  { valor: "manual", texto: "Manual", dica: "Vale o ponto de partida escolhido; nada muda sozinho" },
+  { valor: "hibrido", texto: "Híbrido", dica: "Só protege a máquina no aperto e volta à sua escolha na folga" },
+  { valor: "automatico", texto: "Automático", dica: "Escolhe sozinho o melhor ponto para a máquina e a rede" },
+];
+// Do que gasta menos dados ao que gasta menos processador.
+const PRESETS: { valor: PresetEcon; texto: string }[] = [
+  { valor: "veryfast", texto: "Menos dados" },
+  { valor: "superfast", texto: "Meio-termo" },
+  { valor: "ultrafast", texto: "Menos CPU" },
 ];
 
 const VIDEOS: { valor: ModoVideo; texto: string }[] = [
@@ -68,6 +95,7 @@ export function Ajustes({
   onTodos,
   video,
   fps,
+  recursos,
   comAnimais = [],
 }: Props) {
   const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
@@ -171,6 +199,70 @@ export function Ajustes({
             {fps.economia ? ", com a imagem mais comprimida" : ""}. No automático, quando a máquina fica sem folga
             ou a rede de quem assiste não dá conta, o sistema baixa primeiro a resolução, depois os quadros (até
             12) e por último comprime mais a imagem; quando a folga volta, sobe de novo.
+          </p>
+        </section>
+      )}
+
+      {recursos && (
+        <section className="rounded-lg border p-3" aria-labelledby="aj-rec">
+          <h2 id="aj-rec" className="mb-2 font-semibold">
+            Quem decide o custo do ao vivo econômico
+          </h2>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-labelledby="aj-rec">
+            {MODOS_RECURSOS.map((m) => {
+              const ativo = recursos.modo === m.valor;
+              return (
+                <button
+                  key={m.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={!conectado}
+                  title={m.dica}
+                  onClick={() => !ativo && recursos.onModo(m.valor)}
+                  className={`min-h-11 rounded-md px-1 md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {m.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            No econômico as câmeras sem H.264 são recodificadas aqui, e isso é o maior gasto de processador do
+            Zelo. Processador e rede puxam para lados opostos: codificar mais rápido gasta menos processador e
+            manda mais dados. <strong>Manual</strong> mantém o que você escolheu abaixo, aconteça o que
+            acontecer. <strong>Híbrido</strong> parte da sua escolha e só protege a máquina quando ela aperta,
+            voltando à sua escolha quando sobra folga. <strong>Automático</strong> escolhe sozinho o melhor ponto
+            para a máquina e a rede do momento.
+          </p>
+          <h3 id="aj-preset" className="mb-2 mt-3 font-medium">
+            Ponto de partida
+          </h3>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-labelledby="aj-preset">
+            {PRESETS.map((p) => {
+              const ativo = recursos.escolha === p.valor;
+              return (
+                <button
+                  key={p.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={!conectado}
+                  onClick={() => !ativo && recursos.onPreset(p.valor)}
+                  className={`min-h-11 rounded-md px-1 text-sm md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {p.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Em uso agora: {PRESETS.find((p) => p.valor === recursos.preset)?.texto ?? recursos.preset}
+            {recursos.motivo ? ` (${recursos.motivo})` : ""}.
           </p>
         </section>
       )}

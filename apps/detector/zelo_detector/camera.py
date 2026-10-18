@@ -487,6 +487,7 @@ class Canal:
         self._farol = Farol() if cfg.farol else None
         # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
         self._porte = Porte(cfg.miudo) if cfg.porte else None
+        self._preset_econ = cfg.econ_preset  # modo de recursos troca este (recursos.py)
         self._histerese = Histerese(cfg.histerese_anda) if cfg.histerese else None
         self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
         self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
@@ -900,11 +901,22 @@ class Canal:
         if recod is not None:
             recod.pede_chave()
 
+    @property
+    def recodificando(self) -> bool:
+        """Esta câmera está recodificando H.264 agora (painel econômico vendo câmera HEVC)."""
+        return self._recod is not None
+
+    def define_preset_econ(self, preset: str) -> None:
+        """Modo de recursos (recursos.py): preset do x264 desta câmera, agora e nas próximas."""
+        self._preset_econ = preset
+        if self._recod is not None:
+            self._recod.define_preset(preset)
+
     def _recodifica(self, frame: av.VideoFrame, now: float) -> None:
         try:
             if self._recod is None:
                 self._recod = Recodificador(
-                    self._larg_menor, self.cfg.econ_crf, self.cfg.econ_chave_s, self.cfg.econ_preset
+                    self._larg_menor, self.cfg.econ_crf, self.cfg.econ_chave_s, self._preset_econ
                 )
                 self._codec_str = ""
             recod = self._recod

@@ -7,6 +7,7 @@ import {
   type AlarmeMsg,
   type ChannelPhase,
   type BuscaMsg,
+  type RecursosEstado,
   type VideoNormal,
   type ChannelStats,
   type ClientMsg,
@@ -52,6 +53,7 @@ export interface ZeloState {
   redeLenta: RedeLenta; // o gateway mediu o caminho deste painel e sugeriu o econômico (video.ts)
   // Quadros por segundo do ao vivo normal: a escolha (auto ou fixo) e o teto de agora.
   fps: VideoNormal | null;
+  recursos: RecursosEstado | null;
   ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
   busca: Record<number, BuscaMsg>; // último estado da busca de cada uma
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
@@ -104,6 +106,7 @@ export function useZeloSocket() {
     redeLenta: lembraRedeLenta(),
     busca: {},
     fps: null,
+    recursos: null,
     ignorado: null,
     alarmeDisponivel: false,
     h264Disponivel: false,
@@ -224,6 +227,7 @@ export function useZeloSocket() {
                 comBusca: msg.busca ?? [],
                 comAnimais: msg.animais ?? [],
                 fps: msg.fps ?? null,
+                recursos: msg.recursos ?? null,
               };
             case "fps":
               return s.fps
@@ -239,6 +243,8 @@ export function useZeloSocket() {
                     },
                   }
                 : s;
+            case "recursos":
+              return { ...s, recursos: { modo: msg.modo, preset: msg.preset, escolha: msg.escolha, motivo: msg.motivo } };
             case "ignorado":
               return { ...s, ignorado: { evento: msg.evento, ok: msg.ok } };
             case "teto":
