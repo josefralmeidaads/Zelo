@@ -94,7 +94,9 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
 - [x] **Som na ordem de criação do alerta:** fila ordenada pelo `ts` do alerta. A janela de espera de
   150 ms foi medida e rejeitada (atrasava a zona e quebrava o som do iPhone).
 - [x] **Máscara da credencial Xiongmai cobre `user=`**, não só `password=`.
-- [ ] **PENDENTE COM O DONO — início automático ao LIGAR a máquina.** O dono vai aplicar e testar
+- [x] **RESOLVIDO em 18/10: o dono decidiu NÃO usar gatilho de boot — fica ao logar.** O que
+  está abaixo vale só se ele mudar de ideia um dia.
+  ~~PENDENTE COM O DONO — início automático ao LIGAR a máquina.~~ O dono vai aplicar e testar
   ele mesmo (17/10). Hoje a tarefa "Zelo" tem só gatilho de **logon**: se o PC do cliente reiniciar
   (falta de luz) e parar na tela de bloqueio, o Zelo **não sobe**. Em 17/10 o aviso de elevação do
   Windows foi cancelado e **a tarefa ficou exatamente como estava** (logon, usuário ilumi,
