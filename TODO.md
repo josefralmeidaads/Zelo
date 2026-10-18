@@ -42,6 +42,20 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
 - [x] **DONO decidiu em 18/10: a partida continua AO LOGAR.** Nada de gatilho de boot; o Zelo
   sobe quando o usuário entra no Windows, como é hoje. O item "início ao LIGAR a máquina" sai
   da lista.
+- [ ] **PRÓXIMO PASSO, o mais promissor do celular: dar folga ao quadro-chave que tira a câmera
+  do escuro.** Medido em 18/10 na etapa `celular`: na rede **"4G médio e nervoso" (2–8 Mbps)**
+  aparecem buracos de **1,8 a 3,6 s sem imagem** (e 46–101 s abaixo de 11 q/s). O mecanismo está
+  em `apps/gateway/src/fluxo.ts`, no `passa()`: quando um pacote é descartado, a câmera entra em
+  `esperaChave` e fica SEM IMAGEM, sem gastar byte nenhum. O que a tira do escuro é o
+  quadro-chave — que é o MAIOR quadro e chega justo quando a janela está no MENOR, então é
+  descartado de novo, e o seguinte só vem 2 s (DVR) ou 0,5 s (recodificada) depois. É assim que
+  um engasgo vira 3,6 s de tela parada.
+  **Correção proposta:** o quadro-chave de câmera em `esperaChave` passa com folga de janela
+  (`ZELO_CHAVE_FOLGA`, 1 = como é hoje), mantendo o corte quando a fila do próprio Node estoura,
+  que é contrapressão de verdade. Escrita e **revertida** em 18/10 por honestidade: ela reprova
+  dois testes que codificam o comportamento antigo (28 e 30 de `apps/gateway/test`), e trocar o
+  comportamento exige atualizar esses testes **e** o A/B na rede de mentira. Fazer os dois juntos.
+
 - [ ] **Devolver RAM (novo alvo do dono, 18/10).** Hoje o detector compromete 684–701 MB (working
   set 181–204: o Windows está paginando) e a máquina vive com 579–661 MB livres. Já feito e
   medido nesta rodada: a vista "Escolher" tira o navegador de 8 para 3 câmeras, e a cópia do
