@@ -1,5 +1,28 @@
 # TODO
 
+## Rodada build_final (18/10/2026) — relatório em docs/relatorio-2026-10-18-build-final.md
+
+Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-final`.
+
+- [x] **Linha de base** da produção (`medicoes/2026-10-18_1745_antes-build-final`): o econômico
+  custa **+33,6 pontos de um núcleo** no detector e 15× menos rede (1,4 contra 20,3 Mbps), e as
+  travadas de pintura **dobram** nele (7,0 contra 3,0) — o sintoma do celular aparece no PC.
+- [x] **FPS das câmeras 6, 7 e 8: o limite é delas** (83 ms entre pacotes na origem = 12 q/s).
+  O Zelo entrega tudo o que elas mandam. Fecha a pendência de 17/10. Subir para 15 é mexer na
+  configuração das Xiongmai (ONVIF/app do fabricante) — equipamento do cliente.
+- [x] **Vista "Escolher"** no painel: só as câmeras marcadas correm ao vivo (menos rede, menos CPU
+  dos dois lados, porque o detector só abre o ao vivo do que alguém pede). 10 testes novos.
+- [x] **Congelamento do econômico**: o painel segurava um `VideoFrame` do decodificador como
+  "último quadro"; agora guarda uma cópia e devolve o quadro na hora.
+- [x] **Dois atalhos** na Área de Trabalho; o do painel confere `/saude`, sobe o Zelo se precisar
+  e só então abre a janela (o antigo abria o Edge direto e dava janela de erro).
+- [ ] **Bateria da noite** (`scripts/bateria/roda-build-final.sh`, começa às 19h): quadro,
+  escolher, celular, preset, lote, quedas, push, grava10, deteccao, e2e, longa, fumaça.
+- [ ] **DONO, depois da bateria:** decidir o preset do x264 do econômico (CPU × bytes) e a
+  inferência de lote 2 na Garagem (CPU × RAM).
+- [ ] **Produção já serve o painel novo** (o gateway lê `apps/panel/dist` do disco), mas **sem o
+  reinício formal** (`scripts/reinicia-producao.ps1`). Rodar quando o dono quiser.
+
 ## Otimização final (17/10/2026, tarde) — relatório em docs/relatorio-2026-10-17-otimizacao-final.md
 
 - [x] **Sirene nunca sai por cima da campainha** (defeito real; teste validado dos dois lados).
