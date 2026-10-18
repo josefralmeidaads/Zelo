@@ -1,32 +1,32 @@
 serviço falso h2 em 8443, atraso de conexão 0 ms
 central de mentira em 127.0.0.1:9915
-[rtsp-teste] 8660: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-manha.mkv
 [rtsp-teste] 8650: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam5-1310-manha.mkv
+[rtsp-teste] 8660: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-manha.mkv
 [rtsp-teste] 8670: hevc 800x448 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam7-1310-manha.mkv
 [alarme] TESTE: central de mentira em 127.0.0.1:9915
-[17:55:00] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5); aviso depois de 300 s fora
+[18:10:19] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5); aviso depois de 300 s fora
 Zelo gateway em http://127.0.0.1:4801
   canais=7 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
-[painel] modo -> auto
-[17:55:01] [painel] detecção ao mesmo tempo -> auto
-[17:55:01] [painel] detecção -> câmeras 2,3,4,5,6
-[17:55:01] [painel] detecção -> câmeras 3,4,5,6
-[17:55:01] [painel] detecção -> câmeras 4,5,6
-[17:55:01] [painel] detecção -> câmeras 5,6
-[17:55:01] [painel] detecção -> câmeras 6
-[17:55:01] [alarme] vigia: lê a central a cada 30 s
-(node:3920) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
-(Use `node --trace-warnings ...` to show where the warning was created)
-(node:3920) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
-CONEXAO 1 20:55:01.370
-PILHA9 NO AR: 7 câmeras, dia, porta 4801
 [detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=7
-[17:55:02] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[18:10:20] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[painel] modo -> auto
+[18:10:20] [painel] detecção ao mesmo tempo -> auto
+[18:10:20] [painel] detecção -> câmeras 2,3,4,5,6
+[18:10:20] [painel] detecção -> câmeras 3,4,5,6
+[18:10:20] [painel] detecção -> câmeras 4,5,6
+[18:10:20] [painel] detecção -> câmeras 5,6
+[18:10:20] [painel] detecção -> câmeras 6
 [detector] yolo26n_640x384 liberado (modo 26s)
-[detector] yolo26s_int8_640x384 carregado (801 ms)
-[17:55:22] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
-[detector] vídeo normal: 15 quadros/s, resolução menor (painéis perdendo 0%)
-[17:55:27] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
-[17:55:38] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
-[detector] vídeo normal: 15 quadros/s, resolução inteira (painéis perdendo 0%)
-[17:55:42] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[18:10:20] [alarme] vigia: lê a central a cada 30 s
+(node:6940) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:6940) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
+CONEXAO 1 21:10:20.762
+[detector] yolo26s_int8_640x384 carregado (316 ms)
+PILHA9 NO AR: 7 câmeras, dia, porta 4801
+[18:10:42] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[18:10:45] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[18:10:57] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[18:11:00] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)

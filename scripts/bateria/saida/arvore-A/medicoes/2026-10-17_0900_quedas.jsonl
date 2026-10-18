@@ -1,0 +1,36 @@
+{"t":1792238467503,"hora":"09:01:07","canal":1,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467545,"hora":"09:01:07","canal":2,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467547,"hora":"09:01:07","canal":3,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467549,"hora":"09:01:07","canal":4,"stream":"deteccao","fase":"parado"}
+{"t":1792238467549,"hora":"09:01:07","canal":5,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467550,"hora":"09:01:07","canal":5,"stream":"video","fase":"streaming"}
+{"t":1792238467552,"hora":"09:01:07","canal":6,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467553,"hora":"09:01:07","canal":6,"stream":"video","fase":"streaming"}
+{"t":1792238467554,"hora":"09:01:07","canal":8,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467556,"hora":"09:01:07","canal":8,"stream":"video","fase":"streaming"}
+{"t":1792238467557,"hora":"09:01:07","canal":1,"stream":"video","fase":"streaming"}
+{"t":1792238467557,"hora":"09:01:07","canal":2,"stream":"video","fase":"streaming"}
+{"t":1792238467558,"hora":"09:01:07","canal":3,"stream":"video","fase":"streaming"}
+{"t":1792238467559,"hora":"09:01:07","canal":4,"stream":"video","fase":"streaming"}
+{"t":1792238467560,"hora":"09:01:07","canal":7,"stream":"deteccao","fase":"streaming"}
+{"t":1792238467560,"hora":"09:01:07","canal":7,"stream":"video","fase":"streaming"}
+{"t":1792238592491,"hora":"09:03:12","canal":3,"stream":"deteccao","fase":"parado","detalhe":""}
+{"t":1792238672536,"hora":"09:04:32","canal":3,"stream":"deteccao","fase":"conectando","detalhe":""}
+{"t":1792238674230,"hora":"09:04:34","canal":3,"stream":"deteccao","fase":"autenticando","detalhe":""}
+{"t":1792238674232,"hora":"09:04:34","canal":3,"stream":"deteccao","fase":"streaming","detalhe":""}
+{"t":1792239372058,"hora":"09:16:12","canal":6,"stream":"deteccao","fase":"erro","detalhe":"[Errno 1414092869] Immediate exit requested: 'rtsp://192.168.1.104:554/user=***_password=***_channel=0_stream=1&onvif=0"}
+{"t":1792239372061,"hora":"09:16:12","canal":6,"stream":"video","fase":"erro","detalhe":"[Errno 1414092869] Immediate exit requested: 'rtsp://192.168.1.104:554/user=***_password=***_channel=0_stream=1&onvif=0"}
+{"t":1792239372119,"hora":"09:16:12","canal":6,"stream":"deteccao","fase":"conectando","detalhe":""}
+{"t":1792239372120,"hora":"09:16:12","canal":6,"stream":"video","fase":"conectando","detalhe":""}
+{"t":1792239375311,"hora":"09:16:15","canal":6,"stream":"deteccao","fase":"autenticando","detalhe":""}
+{"t":1792239375313,"hora":"09:16:15","canal":6,"stream":"video","fase":"autenticando","detalhe":""}
+{"t":1792239375314,"hora":"09:16:15","canal":6,"stream":"deteccao","fase":"streaming","detalhe":""}
+{"t":1792239375315,"hora":"09:16:15","canal":6,"stream":"video","fase":"streaming","detalhe":""}
+{"t":1792239375998,"hora":"09:16:15","canal":7,"stream":"deteccao","fase":"erro","detalhe":"[Errno 1414092869] Immediate exit requested: 'rtsp://192.168.1.103:554/user=***_password=***_channel=0_stream=1&onvif=0"}
+{"t":1792239375999,"hora":"09:16:15","canal":7,"stream":"video","fase":"erro","detalhe":"[Errno 1414092869] Immediate exit requested: 'rtsp://192.168.1.103:554/user=***_password=***_channel=0_stream=1&onvif=0"}
+{"t":1792239376050,"hora":"09:16:16","canal":7,"stream":"deteccao","fase":"conectando","detalhe":""}
+{"t":1792239376052,"hora":"09:16:16","canal":7,"stream":"video","fase":"conectando","detalhe":""}
+{"t":1792239376731,"hora":"09:16:16","canal":7,"stream":"deteccao","fase":"autenticando","detalhe":""}
+{"t":1792239376732,"hora":"09:16:16","canal":7,"stream":"video","fase":"autenticando","detalhe":""}
+{"t":1792239376733,"hora":"09:16:16","canal":7,"stream":"deteccao","fase":"streaming","detalhe":""}
+{"t":1792239376734,"hora":"09:16:16","canal":7,"stream":"video","fase":"streaming","detalhe":""}

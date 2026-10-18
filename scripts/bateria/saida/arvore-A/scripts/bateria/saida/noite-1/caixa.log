@@ -1,0 +1,18 @@
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (666 ms)
+canal1-20261016-1227.mkv: 17973 quadros exibidos, 5991 inferências, canal 1
+  lat 40 ms hoje    : 4049 casos em movimento · IoU mediana 0.57 p10 0.09 · perdeu o enquadramento (IoU<0,5) 41% · erro do centro mediana 3.4% p90 9.7% · fantasmas 2014 de 37812 caixas mostradas
+  lat 40 ms desloca : 4049 casos em movimento · IoU mediana 0.71 p10 0.09 · perdeu o enquadramento (IoU<0,5) 32% · erro do centro mediana 1.9% p90 8.1% · fantasmas 2022 de 37812 caixas mostradas
+  lat 120 ms hoje    : 4049 casos em movimento · IoU mediana 0.43 p10 0.00 · perdeu o enquadramento (IoU<0,5) 58% · erro do centro mediana 5.2% p90 14.3% · fantasmas 2754 de 37814 caixas mostradas
+  lat 120 ms desloca : 4049 casos em movimento · IoU mediana 0.63 p10 0.00 · perdeu o enquadramento (IoU<0,5) 40% · erro do centro mediana 2.9% p90 12.4% · fantasmas 2759 de 37814 caixas mostradas
+  lat 300 ms hoje    : 4049 casos em movimento · IoU mediana 0.18 p10 0.00 · perdeu o enquadramento (IoU<0,5) 81% · erro do centro mediana 10.7% p90 34.4% · fantasmas 4548 de 37804 caixas mostradas
+  lat 300 ms desloca : 4049 casos em movimento · IoU mediana 0.43 p10 0.00 · perdeu o enquadramento (IoU<0,5) 59% · erro do centro mediana 5.6% p90 33.9% · fantasmas 4222 de 37804 caixas mostradas
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (1335 ms)
+canal2-20261016-1227.mkv: 17973 quadros exibidos, 5991 inferências, canal 2
+  lat 40 ms hoje    : 3785 casos em movimento · IoU mediana 0.53 p10 0.08 · perdeu o enquadramento (IoU<0,5) 45% · erro do centro mediana 5.0% p90 15.6% · fantasmas 1194 de 15095 caixas mostradas
+  lat 40 ms desloca : 3785 casos em movimento · IoU mediana 0.66 p10 0.08 · perdeu o enquadramento (IoU<0,5) 35% · erro do centro mediana 2.8% p90 13.5% · fantasmas 1195 de 15095 caixas mostradas
+  lat 120 ms hoje    : 3785 casos em movimento · IoU mediana 0.38 p10 0.00 · perdeu o enquadramento (IoU<0,5) 65% · erro do centro mediana 7.8% p90 22.0% · fantasmas 1718 de 15094 caixas mostradas
+  lat 120 ms desloca : 3785 casos em movimento · IoU mediana 0.54 p10 0.00 · perdeu o enquadramento (IoU<0,5) 47% · erro do centro mediana 4.4% p90 19.5% · fantasmas 1725 de 15094 caixas mostradas
+  lat 300 ms hoje    : 3784 casos em movimento · IoU mediana 0.13 p10 0.00 · perdeu o enquadramento (IoU<0,5) 86% · erro do centro mediana 15.4% p90 43.4% · fantasmas 2853 de 15089 caixas mostradas
+  lat 300 ms desloca : 3784 casos em movimento · IoU mediana 0.31 p10 0.00 · perdeu o enquadramento (IoU<0,5) 71% · erro do centro mediana 8.9% p90 41.2% · fantasmas 2601 de 15089 caixas mostradas

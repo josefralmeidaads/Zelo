@@ -238,6 +238,12 @@ class Config:
     # velocidade que ela vinha tendo antes de ser comparada com a inferência nova. Sem isso a
     # comparação é com o lugar ANTIGO e o veículo rápido perde a caixa (ver estabiliza.py).
     histerese_anda: bool
+    # ZELO_HISTERESE_FICA (padrão 0,20, o de hoje): confiança mínima para um objeto JÁ confirmado
+    # continuar na tela. Medido em 18/10 no canal 2: o caminhão encostado na câmera cai a 0,08–0,12
+    # em 38% dos quadros e a caixa pisca. ZELO_HISTERESE_FALHAS (padrão 0): inferências que um
+    # VEÍCULO confirmado continua na tela sem ser visto (o "max_age" dos rastreadores).
+    histerese_fica: float
+    histerese_falhas: int
     # ZELO_RAPIDO (padrão 1): nas câmeras que avisam, com a cena parada o movimento é olhado
     # entre as detecções e a inferência sai na hora; e quem acabou de aparecer é confirmado
     # na inferência seguinte logo depois, sem esperar o ritmo de 5/s. Ver camera.py.
@@ -517,6 +523,8 @@ def load_config() -> Config:
         farol=_int("ZELO_FAROL", 0) == 1,
         histerese=_int("ZELO_HISTERESE", 1) == 1,
         histerese_anda=_int("ZELO_HISTERESE_ANDA", 0) == 1,
+        histerese_fica=max(0.05, min(0.35, _float("ZELO_HISTERESE_FICA", 0.20))),
+        histerese_falhas=max(0, min(10, _int("ZELO_HISTERESE_FALHAS", 0))),
         rapido=_int("ZELO_RAPIDO", 1) == 1,
         zona_cedo=_int("ZELO_ZONA_CEDO", 1) == 1,
         foto_perto=max(0, _int("ZELO_FOTO_PERTO", 3)),

@@ -1,0 +1,3 @@
+"fase","maquina_cpu","detector_cpu","detector_mb","gateway_cpu","gateway_mb","edge_mb","ram_livre_mb","gpu_detector","rede_mbps"
+"parado","14","2.7","279","0","55","0","1139","0","2.5"
+"vivo","17","3.8","289","0.2","57","0","1104","10","3.43"

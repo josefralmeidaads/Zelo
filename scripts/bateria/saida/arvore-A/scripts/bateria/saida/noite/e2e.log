@@ -1,0 +1,30 @@
+FALHOU [celular] câmera 1: testar campainha toca no toque — 938 ms
+FALHOU [celular] câmera 3: testar invasão toca no toque — 1034 ms
+FALHOU [celular] câmera 3: testar invasão toca uma vez — 2/1
+[17:45:38] estresse: abre celular
+[17:45:40] estresse: abre celular2
+[17:45:43] estresse: abre pc
+[17:45:53] estresse: medindo 180 s
+[17:48:56] estresse: lê celular
+[celular] faltaram: [{"visita":"5-c-1792270142860","ch":5,"zona":"campainha","em":"20:49:02.996"},{"visita":"5-i-1792270143612","ch":5,"zona":"invasao","em":"20:49:03.825"}]
+FALHOU [celular] estresse: recebeu todos os alertas do gateway — 7/7
+[17:49:15] estresse: lê celular2
+[17:49:17] estresse: lê pc
+estresse: {"segundos":180,"alertas_gateway":7,"por_camera":{"1":3,"2":2,"3":1,"5":1},"pushes":7,"push_ms_mediana":178,"push_ms_p95":256,"celular":{"recebidos":7,"sons_esperados":16,"sons_tocados":20,"atraso_ms_mediana":185,"atraso_ms_p95":268},"celular2":{"recebidos":9,"sons_esperados":21,"sons_tocados":22,"atraso_ms_mediana":172,"atraso_ms_p95":316},"pc":{"recebidos":10,"sons_esperados":22,"sons_tocados":23,"atraso_ms_mediana":185,"atraso_ms_p95":268},"enviados_observador":10}
+181 de 185 passaram
+[17:49:30] [painel] outro cliente (nesta máquina) assiste em normal (JPEG)
+[17:49:35] [licença] licença l_S_ILYr0vYLjR aceita: mensal, até 2026-09-13T02:59:59.000Z
+[17:49:35] [licença] estado suspensa -> suspensa (suspenso: video_remoto, avisos_objeto, fotos_remotas, ajustes)
+[17:49:35] [licença] ajuste "detectar" recusado: ajustes suspensos pela licença
+
+ok   PC: "verificar agora" reconhece a renovação e mostra "Licença renovada"
+ok   mesma data na seção (17/11/2026) e na mensagem ("Licença ativa até 17/11/2026.")
+ok   celular voltou a receber vídeo sem recarregar (216 quadros em 2 s)
+fotos em C:\Users\ilumi\AppData\Local\Temp\zelo-fotos-lo9HQ3
+TUDO OK
+ABERTURA {"vez":1,"congeladas":[],"abrindo_preso":[],"imagem_ms":[908,908,908,908,908,1656,1656,1656],"sem_abrindo_ms":[1057,1057,1057,1057,1057,1656,1656,1656],"maior_parada_ms":[301,301,301,301,455,182,182,182]}
+ABERTURA {"vez":2,"congeladas":[],"abrindo_preso":[],"imagem_ms":[355,355,355,355,355,355,480,480],"sem_abrindo_ms":[355,355,355,355,355,355,480,480],"maior_parada_ms":[166,166,166,166,166,166,166,166]}
+ABERTURA {"vez":3,"congeladas":[],"abrindo_preso":[],"imagem_ms":[329,329,329,329,329,329,468,468],"sem_abrindo_ms":[329,329,329,329,329,329,468,468],"maior_parada_ms":[168,168,168,168,168,168,168,168]}
+ABERTURA {"vez":4,"congeladas":[],"abrindo_preso":[],"imagem_ms":[637,637,637,637,637,637,825,825],"sem_abrindo_ms":[637,637,637,637,637,637,825,825],"maior_parada_ms":[195,195,195,195,195,195,195,195]}
+ABERTURA {"vez":5,"congeladas":[],"abrindo_preso":[],"imagem_ms":[336,336,336,336,336,336,474,474],"sem_abrindo_ms":[336,336,336,336,336,336,474,474],"maior_parada_ms":[218,218,218,218,218,218,218,218]}
+TUDO OK: 5 aberturas sem câmera congelada

@@ -46,13 +46,27 @@ class Histerese:
     veículo que anda meia caixa entre duas inferências já não casa, a detecção fraca dele é
     descartada e a caixa some e volta — o "pulando / se perdendo" dos canais 1 e 2 à noite,
     onde a confiança fica justamente na faixa fraca (0,20–0,35). Custo: duas somas por caixa.
+
+    `fica` (ZELO_HISTERESE_FICA) e `falhas` (ZELO_HISTERESE_FALHAS), medidos em 18/10 no canal 2:
+    o caminhão encostado na câmera (baú chapado, cortado pela borda, no IR) é visto como CARRO com
+    confiança MEDIANA de 0,495, mas despenca para 0,08–0,12 em 170 dos 448 quadros e some de todo
+    em 71. Com `fica` 0,20 e nenhuma falha tolerada, a memória é jogada fora no primeiro quadro
+    ruim e a caixa pisca. `falhas` é o "max_age" dos rastreadores (SORT/ByteTrack): o objeto já
+    CONFIRMADO (passou de ENTRA) continua na tela por algumas inferências sem ser visto.
+
+    Risco de `falhas`: a caixa continua sem objeto embaixo ("fantasma") — por isso vale só para
+    VEÍCULO, nunca para pessoa ou cachorro, que são quem dispara zona. Os dois padrões são os de
+    hoje (0,20 e 0 falhas): só mudam se a medida nas gravações mandar.
     """
 
-    def __init__(self, preve: bool = False) -> None:
+    def __init__(self, preve: bool = False, fica: float = FICA, falhas: int = 0) -> None:
         self._antes: list[Detection] = []
         self._vel: list[tuple[float, float]] = []  # fração do quadro por segundo, por caixa de _antes
+        self._idade: list[int] = []  # inferências seguidas sem ver esta caixa
         self._t = 0.0
         self._preve = preve
+        self._fica = fica
+        self._falhas = max(0, falhas)
 
     def filtra(self, dets: list[Detection], lembra: bool = True, agora: float = 0.0) -> list[Detection]:
         """dets inferidas com limiar FICA; devolve as que ficam na tela.
@@ -66,12 +80,35 @@ class Histerese:
             antes = [_anda(a, vx * dt, vy * dt) for a, (vx, vy) in zip(self._antes, self._vel)]
         else:
             antes = self._antes
-        fica = [d for d in dets if d.conf >= ENTRA or any(a.cls == d.cls and _iou(a, d) >= MESMO for a in antes)]
+        fica: list[Detection] = []
+        usados: set[int] = set()
+        for d in dets:
+            if d.conf < self._fica:
+                continue
+            par = next(
+                (i for i, a in enumerate(antes) if a.cls == d.cls and _iou(a, d) >= MESMO), None
+            )
+            if d.conf >= ENTRA or par is not None:
+                fica.append(d)
+                if par is not None:
+                    usados.add(par)
+        idades = [0] * len(fica)
+        if self._falhas:
+            # Veículo confirmado que sumiu desta inferência: continua na tela por até `falhas`
+            # inferências, com a última caixa conhecida. Pessoa e cachorro nunca (zona).
+            for i, a in enumerate(antes):
+                if i in usados or a.cls not in ("CARRO", "MOTO"):
+                    continue
+                idade = (self._idade[i] if i < len(self._idade) else 0) + 1
+                if idade <= self._falhas:
+                    fica.append(a)
+                    idades.append(idade)
         if lembra:
             if self._preve:
                 self._vel = self._velocidades(fica, antes, dt)
                 self._t = agora
             self._antes = fica
+            self._idade = idades
         return fica
 
     def _velocidades(
@@ -114,6 +151,7 @@ class Histerese:
     def reinicia(self) -> None:
         self._antes = []
         self._vel = []
+        self._idade = []
         self._t = 0.0
 
 

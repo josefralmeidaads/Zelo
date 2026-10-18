@@ -1,0 +1,33 @@
+{
+  "name": "@zelo/panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "echo 'no lint'",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --no-warnings --test test/som.test.ts test/video.test.ts test/sw.test.ts test/compasso.test.ts test/diag.test.ts test/caixas.test.ts"
+  },
+  "dependencies": {
+    "@zelo/protocol": "workspace:*",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "preact": "^11.0.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

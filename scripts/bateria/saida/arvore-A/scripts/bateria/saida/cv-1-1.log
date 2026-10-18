@@ -1,0 +1,504 @@
+serviço falso h2 em 8443, atraso de conexão 0 ms
+central de mentira em 127.0.0.1:9915
+[rtsp-teste] 8611: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-m1310-canal1.dav
+[rtsp-teste] 8621: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-m1310-canal2.dav
+[rtsp-teste] 8631: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-m1310-canal3.dav
+[rtsp-teste] 8641: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-dia4-canal4.dav
+[rtsp-teste] 8622: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-m1310-canal2.mkv
+[rtsp-teste] 8612: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-m1310-canal1.mkv
+[rtsp-teste] 8660: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-manha.mkv
+[rtsp-teste] 8680: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-tarde.mkv
+[rtsp-teste] 8650: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam5-1310-manha.mkv
+[rtsp-teste] 8670: hevc 800x448 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam7-1310-manha.mkv
+[rtsp-teste] 8632: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-m1310-canal3.mkv
+[rtsp-teste] 8642: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-dia4-canal4.mkv
+[alarme] TESTE: central de mentira em 127.0.0.1:9915
+Zelo gateway em http://127.0.0.1:4801
+  canais=8 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[painel] modo -> auto
+[23:27:36] [painel] detecção ao mesmo tempo -> 6
+[perfil] ligado: relat�rio a cada 20 s
+[painel] detecção -> câmeras 2,3,4,5,6,1
+[painel] detecção -> câmeras 3,4,5,6,1,2
+[painel] detecção -> câmeras 4,5,6,1,2,3
+[painel] detecção -> câmeras 5,6,1,2,3,4
+[painel] detecção -> câmeras 6,1,2,3,4,5
+[painel] detecção -> câmeras 1,2,3,4,5,6
+[23:27:37] [alarme] vigia: lê a central a cada 30 s
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=8
+[23:27:37] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[detector] yolo26n_640x384 liberado (modo 26s)
+PILHA9 NO AR: 8 câmeras, dia, porta 4801
+[detector] yolo26s_int8_640x384 carregado (710 ms)
+(node:7932) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:7932) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
+CONEXAO 1 02:27:39.001
+[23:27:39] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 23:27)
+[23:27:39] [avisos] Pessoa em Canal 3 (1 pessoa · 23:27) caixa=0.6041,0.2285,0.0793,0.5493
+LAT 235 322 campainha h1.1 c1
+[23:27:39] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 23:27)
+[23:27:39] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:27) caixa=0.1074,0.6035,0.1141,0.2583
+LAT 220 337 invasao h1.1 c1
+CONEXAO 2 02:27:39.261
+LAT 277 283 aviso h1.1 c2
+CONEXAO 3 02:27:39.269
+LAT 234 291 aviso h1.1 c3
+[23:27:41] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 23:27)
+[23:27:41] [avisos] Pessoa em Canal 1 (1 pessoa · 23:27) caixa=0.1596,0.7649,0.0895,0.234
+LAT 88 329 invasao h1.1 c2
+LAT 94 283 aviso h1.1 c1
+[23:27:42] [zona] 🔔 Campainha — Canal 4 (Pessoa na entrada · 23:27)
+[23:27:42] [avisos] Pessoa em Canal 4 (1 pessoa · 23:27) caixa=0.5367,0.291,0.0688,0.2951
+LAT 55 322 campainha h1.1 c1
+LAT 61 283 aviso h1.1 c2
+[23:27:44] [avisos] Veículo em Canal 2 (1 carro · 23:27) caixa=0.4445,0.0663,0.1758,0.1927
+LAT 38 284 aviso h1.1 c2
+[23:27:45] [avisos] Veículo em Canal 1 (1 carro · 23:27) caixa=0.7215,0.2987,0.2789,0.3089
+LAT 92 284 aviso h1.1 c2
+[23:27:46] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 23:27)
+[23:27:46] [avisos] Pessoa em Canal 2 (1 pessoa · 23:27) caixa=0.649,0.7903,0.1301,0.2125
+LAT 64 322 campainha h1.1 c2
+LAT 72 283 aviso h1.1 c1
+LAT 15522 326 silencioso h1.1 c1
+[perfil] 23:27:57 20 s: processo 77.9% de um n�cleo; medido 56.9%
+[perfil]    34.3%  decodificar detec��o  (110/s, 3.11 ms)
+[perfil]    14.7%  inferir (pr� + modelo + p�s)  (16/s, 9.07 ms)
+[perfil]     3.4%  decodificar (um stream)  (26/s, 1.29 ms)
+[perfil]     2.7%  converter para BGR  (12/s, 2.31 ms)
+[perfil]     1.3%  movimento (miniatura)  (31/s, 0.43 ms)
+[perfil]     0.5%  avisos e zonas  (28/s, 0.17 ms)
+[perfil]     0.0%  repassar H.264  (14/s, 0.00 ms)
+[perfil]    21.0%  fora das etapas (threads do OpenVINO/PyAV, resto)
+LAT 21218 314 silencioso h1.1 c1
+LAT 16554 319 silencioso h1.1 c1
+LAT 15299 314 silencioso h1.1 c1
+[23:28:04] [avisos] Pessoa em Canal 1 (1 pessoa · 23:28) caixa=0.1333,0.2904,0.0627,0.304
+LAT 48 283 aviso h1.1 c1
+[23:28:04] [avisos] Veículo em Canal 3 (1 carro · 23:28) caixa=0.6639,0.0557,0.2941,0.217
+LAT 26 284 aviso h1.1 c1
+LAT 23202 318 silencioso h1.1 c1
+[23:28:05] [avisos] Veículo em Canal 2 (1 carro · 23:28) caixa=0,0.304,0.4207,0.4698
+LAT 71 284 aviso h1.1 c1
+[23:28:05] [avisos] Pessoa em Canal 2 (1 pessoa · 23:28) caixa=0.3132,0.1028,0.0658,0.2056
+LAT 62 283 aviso h1.1 c1
+[23:28:06] [avisos] Veículo em Canal 1 (1 carro · 23:28) caixa=0.2412,0.1569,0.0586,0.0891
+LAT 81 284 aviso h1.1 c1
+[23:28:08] [avisos] Pessoa em Canal 1 (1 pessoa · 23:28) caixa=0.5037,0.1638,0.0473,0.0845
+LAT 50 283 aviso h1.1 c1
+LAT 23812 315 silencioso h1.1 c1
+[23:28:09] [avisos] Veículo em Canal 3 (1 carro · 23:28) caixa=0.6188,0.0568,0.2766,0.2236
+LAT 29 284 aviso h1.1 c1
+[23:28:11] [avisos] Veículo em Canal 2 (1 carro · 23:28) caixa=0,0.3556,0.39,0.5875
+LAT 33 284 aviso h1.1 c1
+[23:28:12] [avisos] Veículo em Canal 1 (1 carro · 23:28) caixa=0.2363,0.162,0.0664,0.0926
+LAT 40 284 aviso h1.1 c1
+LAT 30854 315 silencioso h1.1 c1
+[perfil] 23:28:17 20 s: processo 63.1% de um n�cleo; medido 50.9%
+[perfil]    33.7%  decodificar detec��o  (118/s, 2.86 ms)
+[perfil]    12.0%  inferir (pr� + modelo + p�s)  (16/s, 7.59 ms)
+[perfil]     2.1%  decodificar (um stream)  (27/s, 0.79 ms)
+[perfil]     1.6%  converter para BGR  (11/s, 1.53 ms)
+[perfil]     1.1%  movimento (miniatura)  (36/s, 0.30 ms)
+[perfil]     0.5%  avisos e zonas  (29/s, 0.16 ms)
+[perfil]     0.0%  repassar H.264  (15/s, 0.00 ms)
+[perfil]    12.2%  fora das etapas (threads do OpenVINO/PyAV, resto)
+LAT 15220 315 silencioso h1.1 c1
+LAT 15101 314 silencioso h1.1 c1
+LAT 16694 315 silencioso h1.1 c1
+[23:28:24] [avisos] Pessoa em Canal 4 (1 pessoa · 23:28) caixa=0.5391,0.2726,0.0617,0.3076
+LAT 24 283 aviso h1.1 c1
+LAT 15671 318 silencioso h1.1 c1
+LAT 17880 319 silencioso h1.1 c1
+LAT 15400 315 silencioso h1.1 c1
+LAT 16471 315 silencioso h1.1 c1
+[23:28:29] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 23:28)
+LAT 48 329 invasao h1.1 c1
+[23:28:29] [avisos] Pessoa em Canal 3 (1 pessoa · 23:28) caixa=0.2251,0.7733,0.1436,0.2285
+LAT 53 283 aviso h1.1 c2
+LAT 18879 319 silencioso h1.1 c2
+[23:28:31] [avisos] Pessoa em Canal 2 (1 pessoa · 23:28) caixa=0.5092,0.1405,0.0738,0.3196
+LAT 78 283 aviso h1.1 c2
+[23:28:34] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:28) caixa=0.1618,0.0778,0.053,0.1205
+LAT 49 291 aviso h1.1 c2
+[23:28:34] [zona] 🔔 Campainha — Garagem (teste) (Pessoa na entrada · 23:28)
+LAT 87 330 campainha h1.1 c2
+[perfil] 23:28:37 20 s: processo 75.6% de um n�cleo; medido 63.4%
+[perfil]    44.5%  decodificar detec��o  (149/s, 2.99 ms)
+[perfil]    13.9%  inferir (pr� + modelo + p�s)  (15/s, 9.12 ms)
+[perfil]     1.9%  decodificar (um stream)  (27/s, 0.69 ms)
+[perfil]     1.7%  converter para BGR  (11/s, 1.61 ms)
+[perfil]     0.9%  movimento (miniatura)  (36/s, 0.24 ms)
+[perfil]     0.5%  avisos e zonas  (29/s, 0.16 ms)
+[perfil]     0.0%  repassar H.264  (15/s, 0.00 ms)
+[perfil]    12.3%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:28:40] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 23:28)
+LAT 87 337 invasao h1.1 c2
+[23:28:40] [avisos] Pessoa em Canal 1 (1 pessoa · 23:28) caixa=0.2429,0.1559,0.0197,0.1018
+LAT 63 283 aviso h1.1 c2
+[23:28:40] [avisos] Pessoa em Canal 3 (1 pessoa · 23:28) caixa=0.691,0.0365,0.0602,0.2361
+LAT 42 283 aviso h1.1 c2
+[23:28:42] [zona] 🔔 Campainha — Canal 4 (Pessoa na entrada · 23:28)
+LAT 60 322 campainha h1.1 c2
+[23:28:45] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 23:28)
+LAT 83 329 invasao h1.1 c2
+[23:28:45] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 23:28)
+LAT 135 322 campainha h1.1 c2
+LAT 15528 314 silencioso h1.1 c2
+[23:28:47] [avisos] Veículo em Canal 2 (1 moto · 23:28) caixa=0.4533,0.1343,0.0777,0.1849
+LAT 26 283 aviso h1.1 c2
+[23:28:47] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 23:28)
+LAT 33 329 invasao h1.1 c2
+[23:28:48] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 23:28)
+LAT 59 331 campainha h1.1 c2
+[23:28:48] [avisos] Pessoa em Chácara (teste) (1 pessoa · 23:28) caixa=0.6391,0.7837,0.1477,0.216
+LAT 65 292 aviso h1.1 c1
+[23:28:48] [avisos] Pessoa em Canal 2 (1 pessoa · 23:28) caixa=0.0383,0.2681,0.0619,0.3521
+LAT 88 283 aviso h1.1 c1
+[23:28:52] [avisos] Veículo em Canal 2 (1 carro · 23:28) caixa=0.5322,0.0398,0.1012,0.1806
+LAT 30 284 aviso h1.1 c1
+[23:28:55] [avisos] Pessoa em Canal 3 (1 pessoa · 23:28) caixa=0.6389,0.1024,0.077,0.3941
+LAT 59 283 aviso h1.1 c1
+[23:28:56] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 23:28)
+LAT 93 322 campainha h1.1 c1
+LAT 15653 314 silencioso h1.1 c1
+[perfil] 23:28:57 20 s: processo 89.7% de um n�cleo; medido 75.1%
+[perfil]    41.6%  decodificar detec��o  (120/s, 3.46 ms)
+[perfil]    26.0%  inferir (pr� + modelo + p�s)  (26/s, 10.14 ms)
+[perfil]     2.7%  decodificar (um stream)  (27/s, 1.01 ms)
+[perfil]     2.6%  converter para BGR  (16/s, 1.60 ms)
+[perfil]     1.3%  movimento (miniatura)  (34/s, 0.40 ms)
+[perfil]     0.9%  avisos e zonas  (31/s, 0.31 ms)
+[perfil]     0.0%  repassar H.264  (15/s, 0.00 ms)
+[perfil]    14.5%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:29:00] [avisos] Pessoa em Canal 1 (1 pessoa · 23:29) caixa=0,0.7347,0.0716,0.2625
+LAT 65 283 aviso h1.1 c1
+LAT 20968 318 silencioso h1.1 c1
+LAT 15742 318 silencioso h1.1 c1
+LAT 15175 314 silencioso h1.1 c2
+LAT 16521 327 silencioso h1.1 c2
+[23:29:04] [avisos] Veículo em Canal 3 (1 carro · 23:29) caixa=0.6178,0,0.2785,0.2424
+LAT 43 284 aviso h1.1 c2
+[23:29:05] [avisos] Pessoa em Canal 1 (1 pessoa · 23:29) caixa=0.8758,0.2917,0.0922,0.2924
+LAT 67 283 aviso h1.1 c2
+[23:29:05] [avisos] Veículo em Canal 1 (1 moto · 23:29) caixa=0.6803,0.3177,0.1035,0.1979
+LAT 103 283 aviso h1.1 c2
+[23:29:08] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:29) caixa=0.0006,0.1727,0.0633,0.1276
+LAT 68 291 aviso h1.1 c2
+LAT 16384 319 silencioso h1.1 c2
+[23:29:09] [avisos] Pessoa em Canal 2 (1 pessoa · 23:29) caixa=0.4732,0.0573,0.0441,0.1558
+[23:29:09] [avisos] Veículo em Canal 2 (1 moto · 23:29) caixa=0.4535,0.116,0.0758,0.1601
+LAT 61 283 aviso h1.1 c2
+LAT 66 283 aviso h1.1 c1
+[23:29:10] [avisos] Veículo em Canal 1 (1 carro · 23:29) caixa=0.6883,0.2653,0.3109,0.3875
+LAT 33 284 aviso h1.1 c1
+LAT 44367 319 silencioso h1.1 c1
+[23:29:14] [avisos] Pessoa em Canal 4 (1 pessoa · 23:29) caixa=0.5449,0.2446,0.0539,0.3163
+LAT 174 283 aviso h1.1 c1
+[23:29:15] [avisos] Pessoa em Canal 3 (1 pessoa · 23:29) caixa=0.0746,0.7043,0.1574,0.2969
+LAT 162 283 aviso h1.1 c1
+LAT 51470 319 silencioso h1.1 c1
+[perfil] 23:29:17 20 s: processo 100.2% de um n�cleo; medido 87.9%
+[perfil]    41.9%  decodificar detec��o  (115/s, 3.66 ms)
+[perfil]    37.3%  inferir (pr� + modelo + p�s)  (29/s, 13.03 ms)
+[perfil]     3.9%  decodificar (um stream)  (26/s, 1.48 ms)
+[perfil]     2.8%  converter para BGR  (19/s, 1.47 ms)
+[perfil]     1.0%  movimento (miniatura)  (34/s, 0.30 ms)
+[perfil]     0.9%  avisos e zonas  (30/s, 0.32 ms)
+[perfil]     0.0%  repassar H.264  (15/s, 0.00 ms)
+[perfil]    12.3%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:29:17] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 23:29)
+LAT 99 322 campainha h1.1 c1
+[23:29:17] [avisos] Veículo em Canal 2 (1 moto · 23:29) caixa=0.4764,0.5203,0.2816,0.4663
+LAT 108 283 aviso h1.1 c2
+[23:29:17] [avisos] Pessoa em Canal 2 (1 pessoa · 23:29) caixa=0.498,0.4118,0.1562,0.5479
+LAT 143 283 aviso h1.1 c2
+LAT 17531 318 silencioso h1.1 c2
+LAT 23495 318 silencioso h1.1 c2
+LAT 15378 315 silencioso h1.1 c2
+LAT 15904 314 silencioso h1.1 c2
+[23:29:21] [avisos] Veículo em Canal 3 (1 carro · 23:29) caixa=0.8203,0.0691,0.1453,0.2125
+LAT 76 284 aviso h1.1 c2
+[23:29:22] [painel] outro cliente assiste em normal (JPEG)
+[23:29:22] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:29) caixa=0.9125,0.5092,0.0703,0.0741
+LAT 116 291 aviso h1.1 c2
+[23:29:24] [avisos] Veículo em Canal 1 (1 carro · 23:29) caixa=0.2359,0.1546,0.0555,0.0848
+LAT 252 284 aviso h1.1 c2
+LAT 19662 314 silencioso h1.1 c2
+LAT 52560 327 silencioso h1.1 c2
+[painel] detecção -> câmeras 2,3,4,5,6,1
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[23:29:27] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+LAT 18498 318 silencioso h1.1 c2
+LAT 18807 318 silencioso h1.1 c2
+[23:29:29] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:29) caixa=0.1263,0.0939,0.0802,0.117
+LAT 284 291 aviso h1.1 c2
+[23:29:30] [avisos] Veículo em Canal 1 (1 carro · 23:29) caixa=0.2357,0.1407,0.0199,0.0822
+LAT 260 284 aviso h1.1 c2
+[23:29:31] [avisos] Pessoa em Canal 1 (1 pessoa · 23:29) caixa=0.2419,0.1489,0.0186,0.0745
+LAT 140 283 aviso h1.1 c2
+[23:29:32] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 23:29)
+LAT 124 338 invasao h1.1 c2
+LAT 21981 315 silencioso h1.1 c2
+[23:29:32] [avisos] Pessoa em Chácara (teste) (1 pessoa · 23:29) caixa=0.3742,0.8337,0.1055,0.166
+LAT 118 292 aviso h1.1 c2
+LAT 16053 318 silencioso h1.1 c2
+LAT 16456 318 silencioso h1.1 c2
+[23:29:36] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:29) caixa=0.2488,0.5457,0.125,0.1604
+[23:29:36] [avisos] Veículo em Garagem (teste) (1 moto · 23:29) caixa=0.1698,0.6407,0.1236,0.1596
+LAT 211 291 aviso h1.1 c2
+LAT 219 291 aviso h1.1 c1
+[perfil] 23:29:37 20 s: processo 199.3% de um n�cleo; medido 177.5%
+[perfil]    57.3%  decodificar detec��o  (108/s, 5.29 ms)
+[perfil]    55.8%  inferir (pr� + modelo + p�s)  (31/s, 18.17 ms)
+[perfil]    23.9%  JPEG do ao vivo  (71/s, 3.39 ms)
+[perfil]    18.0%  decodificar (um stream)  (41/s, 4.36 ms)
+[perfil]    10.6%  converter para BGR  (86/s, 1.23 ms)
+[perfil]     4.4%  ponte  (2/s, 19.89 ms)
+[perfil]     4.1%  decodificar ao vivo  (42/s, 0.97 ms)
+[perfil]     1.9%  avisos e zonas  (30/s, 0.62 ms)
+[perfil]     1.5%  movimento (miniatura)  (32/s, 0.46 ms)
+[perfil]     0.0%  repassar H.264  (57/s, 0.00 ms)
+[perfil]    21.8%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:29:40] [avisos] Pessoa em Canal 1 (1 pessoa · 23:29) caixa=0.9051,0.2799,0.0773,0.2616
+LAT 289 283 aviso h1.1 c1
+[23:29:40] [avisos] Veículo em Canal 2 (1 moto · 23:29) caixa=0.508,0.0965,0.059,0.1553
+LAT 116 283 aviso h1.1 c1
+[23:29:40] [avisos] Pessoa em Canal 2 (1 pessoa · 23:29) caixa=0.4402,0.0686,0.0602,0.2071
+LAT 161 283 aviso h1.1 c1
+[23:29:42] [avisos] Veículo em Canal 1 (2 motos · 23:29) caixa=0.4744,0.2858,0.0824,0.2264;0.582,0.2695,0.0719,0.1332
+LAT 208 284 aviso h1.1 c1
+LAT 28518 319 silencioso h1.1 c1
+LAT 22680 319 silencioso h1.1 c1
+LAT 15020 322 silencioso h1.1 c1
+[23:29:44] [avisos] Pessoa em Canal 1 (1 pessoa · 23:29) caixa=0.5773,0.8059,0.1547,0.1938
+LAT 129 283 aviso h1.1 c1
+[23:29:45] [avisos] Pessoa em Canal 3 (1 pessoa · 23:29) caixa=0.7227,0,0.0688,0.1851
+LAT 62 283 aviso h1.1 c1
+LAT 40477 327 silencioso h1.1 c1
+LAT 16476 323 silencioso h1.1 c1
+LAT 26881 327 silencioso h1.1 c1
+[23:29:50] [avisos] Pessoa em Chácara (teste) (1 pessoa · 23:29) caixa=0.2175,0.8507,0.0916,0.1486
+LAT 117 292 aviso h1.1 c1
+LAT 17266 326 silencioso h1.1 c1
+LAT 19509 326 silencioso h1.1 c1
+LAT 15540 318 silencioso h1.1 c1
+LAT 15974 318 silencioso h1.1 c1
+[perfil] 23:29:57 20 s: processo 186.2% de um n�cleo; medido 163.7%
+[perfil]    60.5%  decodificar detec��o  (134/s, 4.52 ms)
+[perfil]    38.2%  inferir (pr� + modelo + p�s)  (23/s, 16.47 ms)
+[perfil]    25.0%  JPEG do ao vivo  (109/s, 2.29 ms)
+[perfil]    22.3%  decodificar (um stream)  (53/s, 4.22 ms)
+[perfil]    10.9%  converter para BGR  (119/s, 0.92 ms)
+[perfil]     3.9%  decodificar ao vivo  (60/s, 0.65 ms)
+[perfil]     1.5%  avisos e zonas  (31/s, 0.48 ms)
+[perfil]     1.4%  movimento (miniatura)  (36/s, 0.39 ms)
+[perfil]     0.0%  repassar H.264  (75/s, 0.00 ms)
+[perfil]    22.4%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:29:57] [avisos] Pessoa em Chácara (teste) (1 pessoa · 23:29) caixa=0.7361,0.152,0.0105,0.0395
+LAT 33 292 aviso h1.1 c1
+LAT 33582 320 silencioso h1.1 c1
+LAT 26938 320 silencioso h1.1 c2
+CONEXAO 4 02:29:57.641
+LAT 26077 319 silencioso h1.1 c4
+LAT 18224 318 silencioso h1.1 c2
+[23:29:58] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 23:29)
+LAT 70 322 campainha h1.1 c2
+[23:29:58] [avisos] Pessoa em Canal 1 (1 pessoa · 23:29) caixa=0.8516,0.2554,0.0656,0.2573
+LAT 78 283 aviso h1.1 c1
+[23:29:58] [avisos] Veículo em Canal 1 (1 moto · 23:29) caixa=0.6719,0.2885,0.0922,0.1625
+LAT 142 283 aviso h1.1 c1
+LAT 45907 319 silencioso h1.1 c1
+LAT 15238 314 silencioso h1.1 c1
+LAT 19842 319 silencioso h1.1 c1
+[23:30:02] [avisos] Veículo em Chácara (teste) (1 moto · 23:30) caixa=0.5889,0.3024,0.0316,0.1028
+LAT 67 292 aviso h1.1 c1
+LAT 18649 318 silencioso h1.1 c1
+[23:30:02] [avisos] Veículo em Canal 2 (1 carro · 23:30) caixa=0,0.3014,0.4211,0.5625
+LAT 190 284 aviso h1.1 c1
+[23:30:03] [avisos] Pessoa em Chácara (teste) (1 pessoa · 23:30) caixa=0.5713,0.2638,0.0402,0.1398
+LAT 124 292 aviso h1.1 c1
+[23:30:04] [avisos] Veículo em Canal 3 (1 carro · 23:30) caixa=0.6148,0.0354,0.3523,0.2455
+LAT 177 284 aviso h1.1 c1
+[23:30:07] [avisos] Pessoa em Canal 3 (1 pessoa · 23:30) caixa=0.6201,0.1223,0.0566,0.3429
+LAT 153 283 aviso h1.1 c1
+[23:30:08] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 23:30)
+LAT 252 329 invasao h1.1 c1
+[23:30:12] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 23:30)
+LAT 106 331 campainha h1.1 c1
+[23:30:13] [avisos] Pessoa em Canal 4 (1 pessoa · 23:30) caixa=0.5585,0,0.0494,0.2059
+LAT 206 283 aviso h1.1 c1
+LAT 16603 327 silencioso h1.1 c1
+[23:30:14] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 23:30)
+LAT 76 322 campainha h1.1 c1
+LAT 17721 314 silencioso h1.1 c1
+[23:30:16] [avisos] Veículo em Canal 1 (1 carro · 23:30) caixa=0.2393,0.1587,0.0738,0.103
+LAT 190 284 aviso h1.1 c1
+[perfil] 23:30:17 20 s: processo 221.5% de um n�cleo; medido 199.8%
+[perfil]    68.4%  decodificar detec��o  (117/s, 5.83 ms)
+[perfil]    50.3%  inferir (pr� + modelo + p�s)  (26/s, 19.69 ms)
+[perfil]    34.5%  JPEG do ao vivo  (109/s, 3.18 ms)
+[perfil]    21.2%  decodificar (um stream)  (51/s, 4.12 ms)
+[perfil]    15.9%  converter para BGR  (122/s, 1.31 ms)
+[perfil]     5.6%  decodificar ao vivo  (60/s, 0.94 ms)
+[perfil]     2.3%  movimento (miniatura)  (36/s, 0.65 ms)
+[perfil]     1.3%  avisos e zonas  (31/s, 0.43 ms)
+[perfil]     0.2%  repassar H.264  (75/s, 0.02 ms)
+[perfil]    21.8%  fora das etapas (threads do OpenVINO/PyAV, resto)
+LAT 16473 315 silencioso h1.1 c1
+[23:30:19] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 23:30)
+LAT 164 329 invasao h1.1 c1
+LAT 15472 315 silencioso h1.1 c1
+[detector] v�deo normal: 13 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[23:30:22] [fps] vídeo normal: 13 quadros/s (auto), resolução menor (auto)
+LAT 25298 315 silencioso h1.1 c1
+[23:30:26] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 23:30)
+[23:30:26] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:30) caixa=0.099,0.6438,0.0824,0.179
+LAT 129 337 invasao h1.1 c1
+LAT 136 291 aviso h1.1 c2
+LAT 15668 318 silencioso h1.1 c2
+[23:30:32] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 23:30)
+LAT 47 338 invasao h1.1 c2
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[23:30:32] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[23:30:34] [painel] outro cliente assiste em econômico (H.264)
+LAT 26810 319 silencioso h1.1 c2
+LAT 18474 319 silencioso h1.1 c2
+[23:30:36] [zona] 🔔 Campainha — Garagem (teste) (Pessoa na entrada · 23:30)
+LAT 112 330 campainha h1.1 c2
+[23:30:36] [avisos] Pessoa em Garagem (teste) (1 pessoa · 23:30) caixa=0.0276,0.1344,0.0505,0.1538
+LAT 102 291 aviso h1.1 c2
+[perfil] 23:30:37 20 s: processo 190.5% de um n�cleo; medido 166.5%
+[perfil]    60.2%  decodificar detec��o  (118/s, 5.09 ms)
+[perfil]    40.9%  inferir (pr� + modelo + p�s)  (23/s, 17.65 ms)
+[perfil]    20.5%  JPEG do ao vivo  (72/s, 2.83 ms)
+[perfil]    18.5%  decodificar (um stream)  (51/s, 3.60 ms)
+[perfil]    11.7%  converter para BGR  (85/s, 1.38 ms)
+[perfil]     5.1%  decodificar ao vivo  (60/s, 0.85 ms)
+[perfil]     4.7%  foto ao fechar  (0/s, 117.19 ms)
+[perfil]     2.1%  recodificar H.264  (3/s, 7.15 ms)
+[perfil]     1.8%  movimento (miniatura)  (35/s, 0.51 ms)
+[perfil]     1.0%  avisos e zonas  (30/s, 0.34 ms)
+[perfil]     0.0%  repassar H.264  (75/s, 0.00 ms)
+[perfil]    24.1%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:30:37] [avisos] Veículo em Canal 3 (1 carro · 23:30) caixa=0.6746,0,0.2852,0.2641
+LAT 110 284 aviso h1.1 c2
+LAT 153953 325 silencioso h1.1 c2
+[23:30:40] [avisos] Veículo em Canal 1 (1 carro · 23:30) caixa=0.2348,0.1259,0.0719,0.1302
+LAT 57 284 aviso h1.1 c2
+[23:30:42] [avisos] Veículo em Canal 2 (1 carro · 23:30) caixa=0,0.2214,0.3783,0.617
+LAT 39 284 aviso h1.1 c2
+LAT 15335 315 silencioso h1.1 c2
+[23:30:54] [avisos] Pessoa em Canal 2 (1 pessoa · 23:30) caixa=0.583,0.0356,0.0355,0.1375
+LAT 37 283 aviso h1.1 c2
+[23:30:55] [avisos] Veículo em Canal 2 (1 moto · 23:30) caixa=0.5268,0.1014,0.0496,0.1295
+LAT 32 283 aviso h1.1 c2
+[23:30:56] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 23:30)
+LAT 40 329 invasao h1.1 c2
+[perfil] 23:30:57 20 s: processo 125.1% de um n�cleo; medido 97.2%
+[perfil]    42.7%  decodificar detec��o  (118/s, 3.62 ms)
+[perfil]    22.6%  inferir (pr� + modelo + p�s)  (21/s, 10.91 ms)
+[perfil]    13.3%  recodificar H.264  (36/s, 3.64 ms)
+[perfil]    11.8%  decodificar (um stream)  (51/s, 2.29 ms)
+[perfil]     2.4%  decodificar ao vivo  (60/s, 0.40 ms)
+[perfil]     2.4%  converter para BGR  (16/s, 1.54 ms)
+[perfil]     1.5%  movimento (miniatura)  (35/s, 0.42 ms)
+[perfil]     0.3%  repassar H.264  (75/s, 0.04 ms)
+[perfil]     0.2%  avisos e zonas  (30/s, 0.08 ms)
+[perfil]    28.0%  fora das etapas (threads do OpenVINO/PyAV, resto)
+LAT 16124 315 silencioso h1.1 c2
+LAT 18583 319 silencioso h1.1 c2
+[23:30:59] [avisos] Pessoa em Canal 1 (1 pessoa · 23:30) caixa=0.7424,0.239,0.073,0.245
+LAT 44 283 aviso h1.1 c2
+[23:30:59] [avisos] Veículo em Canal 1 (1 moto · 23:30) caixa=0.6611,0.2887,0.0902,0.1684
+LAT 47 283 aviso h1.1 c2
+LAT 26257 327 silencioso h1.1 c2
+[23:31:09] [avisos] Veículo em Canal 3 (1 carro · 23:31) caixa=0.6154,0.0003,0.2738,0.2288
+LAT 67 284 aviso h1.1 c2
+LAT 17336 318 silencioso h1.1 c2
+LAT 16943 318 silencioso h1.1 c1
+LAT 46935 327 silencioso h1.1 c1
+[23:31:14] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 23:31)
+LAT 34 331 campainha h1.1 c1
+LAT 17003 314 silencioso h1.1 c1
+[perfil] 23:31:17 20 s: processo 134.9% de um n�cleo; medido 109.5%
+[perfil]    47.9%  decodificar detec��o  (118/s, 4.04 ms)
+[perfil]    20.2%  inferir (pr� + modelo + p�s)  (17/s, 11.96 ms)
+[perfil]    19.5%  decodificar (um stream)  (51/s, 3.78 ms)
+[perfil]    13.7%  recodificar H.264  (36/s, 3.79 ms)
+[perfil]     2.8%  decodificar ao vivo  (60/s, 0.47 ms)
+[perfil]     2.4%  converter para BGR  (13/s, 1.82 ms)
+[perfil]     1.6%  movimento (miniatura)  (36/s, 0.45 ms)
+[perfil]     1.0%  repassar H.264  (75/s, 0.14 ms)
+[perfil]     0.4%  avisos e zonas  (30/s, 0.13 ms)
+[perfil]    25.4%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:31:18] [avisos] Pessoa em Canal 1 (1 pessoa · 23:31) caixa=0.2605,0.1836,0.0355,0.1203
+LAT 70 283 aviso h1.1 c1
+[23:31:19] [avisos] Veículo em Canal 1 (1 moto · 23:31) caixa=0.2687,0.2272,0.0338,0.0859
+LAT 99 283 aviso h1.1 c1
+[23:31:20] [avisos] Pessoa em Canal 2 (1 pessoa · 23:31) caixa=0.0785,0.3889,0.1516,0.4167
+LAT 92 283 aviso h1.1 c1
+[23:31:20] [avisos] Veículo em Canal 2 (1 moto · 23:31) caixa=0.0422,0.4738,0.234,0.4483
+LAT 100 283 aviso h1.1 c2
+[23:31:20] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 23:31)
+LAT 115 322 campainha h1.1 c2
+[23:31:22] [avisos] Pessoa em Canal 1 (1 pessoa · 23:31) caixa=0.6355,0.3262,0.0414,0.3198
+LAT 157 283 aviso h1.1 c2
+LAT 15173 315 silencioso h1.1 c2
+LAT 26809 315 silencioso h1.1 c2
+[23:31:27] [avisos] Veículo em Canal 1 (1 moto · 23:31) caixa=0.2442,0.191,0.0232,0.0639
+LAT 51 283 aviso h1.1 c2
+[23:31:27] [avisos] Pessoa em Canal 1 (1 pessoa · 23:31) caixa=0.2538,0.1683,0.026,0.0953
+LAT 60 283 aviso h1.1 c2
+[23:31:29] [avisos] Pessoa em Canal 2 (1 pessoa · 23:31) caixa=0.3535,0.2125,0.0961,0.3486
+LAT 41 283 aviso h1.1 c2
+[23:31:29] [avisos] Veículo em Canal 2 (1 moto · 23:31) caixa=0.3403,0.3043,0.1303,0.2858
+LAT 47 283 aviso h1.1 c1
+[23:31:32] [avisos] Veículo em Canal 3 (1 carro · 23:31) caixa=0.6164,0.0316,0.268,0.2035
+LAT 48 284 aviso h1.1 c1
+[23:31:33] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 23:31)
+LAT 28 338 invasao h1.1 c1
+LAT 15423 314 silencioso h1.1 c1
+[perfil] 23:31:37 20 s: processo 123.6% de um n�cleo; medido 99.9%
+[perfil]    42.2%  decodificar detec��o  (116/s, 3.64 ms)
+[perfil]    20.5%  inferir (pr� + modelo + p�s)  (18/s, 11.31 ms)
+[perfil]    18.5%  decodificar (um stream)  (51/s, 3.63 ms)
+[perfil]    10.2%  recodificar H.264  (36/s, 2.85 ms)
+[perfil]     3.0%  converter para BGR  (14/s, 2.21 ms)
+[perfil]     2.7%  decodificar ao vivo  (60/s, 0.46 ms)
+[perfil]     1.3%  movimento (miniatura)  (34/s, 0.39 ms)
+[perfil]     0.9%  avisos e zonas  (30/s, 0.29 ms)
+[perfil]     0.5%  repassar H.264  (75/s, 0.07 ms)
+[perfil]    23.7%  fora das etapas (threads do OpenVINO/PyAV, resto)
+[23:31:37] [avisos] Veículo em Canal 2 (1 moto · 23:31) caixa=0.517,0.0521,0.0551,0.1839
+LAT 25 283 aviso h1.1 c1
+[23:31:37] [avisos] Pessoa em Canal 2 (1 pessoa · 23:31) caixa=0.4592,0.0801,0.0457,0.1711
+LAT 29 283 aviso h1.1 c1
+[23:31:38] [avisos] Pessoa em Chácara (teste) (1 pessoa · 23:31) caixa=0.374,0.4974,0.066,0.2399
+LAT 45 292 aviso h1.1 c1
+LAT 19462 318 silencioso h1.1 c1
+[23:31:39] [avisos] Veículo em Canal 1 (1 moto · 23:31) caixa=0.7797,0.3549,0.1375,0.2014
+LAT 36 283 aviso h1.1 c1
+[23:31:39] [avisos] Pessoa em Canal 1 (1 pessoa · 23:31) caixa=0.7686,0.2604,0.0582,0.2229
+LAT 110 283 aviso h1.1 c1
+[23:31:40] [avisos] Pessoa em Canal 3 (1 pessoa · 23:31) caixa=0.6734,0.0281,0.0586,0.1609
+LAT 168 283 aviso h1.1 c1
+LAT 16436 318 silencioso h1.1 c1
+LAT 15233 314 silencioso h1.1 c1
+LAT 15235 314 silencioso h1.1 c2
+LAT 22339 318 silencioso h1.1 c2
+LAT 26289 319 silencioso h1.1 c2
+LAT 17196 318 silencioso h1.1 c1
+[23:31:46] [avisos] Veículo em Canal 2 (1 carro · 23:31) caixa=0.515,0.0516,0.1199,0.1858
+LAT 115 284 aviso h1.1 c1
+LAT 27561 319 silencioso h1.1 c1
+[23:31:48] [avisos] Veículo em Canal 1 (1 carro · 23:31) caixa=0.652,0.2865,0.3211,0.2991
+LAT 123 284 aviso h1.1 c1
+LAT 18456 319 silencioso h1.1 c1
+[23:31:52] [avisos] Veículo em Canal 2 (1 moto · 23:31) caixa=0.5227,0.08,0.0578,0.1793
+LAT 149 283 aviso h1.1 c1
+[23:31:52] [avisos] Pessoa em Canal 2 (1 pessoa · 23:31) caixa=0.434,0.0812,0.0703,0.203
+LAT 167 283 aviso h1.1 c1
+LAT 110563 334 silencioso h1.1 c1
+LAT 15779 318 silencioso h1.1 c1
+LAT 16091 318 silencioso h1.1 c1

@@ -488,7 +488,12 @@ class Canal:
         # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
         self._porte = Porte(cfg.miudo) if cfg.porte else None
         self._preset_econ = cfg.econ_preset  # modo de recursos troca este (recursos.py)
-        self._histerese = Histerese(cfg.histerese_anda) if cfg.histerese else None
+        # Piso de confiança para CONTINUAR na tela (estabiliza.Histerese). Pode ser menor que o
+        # FICA de sempre: aí o modelo precisa inferir até lá para a caixa fraca chegar aqui.
+        self._fica = min(FICA, cfg.histerese_fica)
+        self._histerese = (
+            Histerese(cfg.histerese_anda, self._fica, cfg.histerese_falhas) if cfg.histerese else None
+        )
         self._andando = Andando() if cfg.histerese and channel in cfg.andando else None
         self._fracas: list[Detection] = []  # abaixo de ENTRA nesta inferência (para Andando)
         self._rapido = cfg.rapido and self._portao is not None
@@ -742,11 +747,11 @@ class Canal:
                     # são "segurados").
                     todas = [
                         d
-                        for d in self._infere(img, FICA if self._andando is None else PISO)
+                        for d in self._infere(img, self._fica if self._andando is None else min(PISO, self._fica))
                         if not any(_iou(d, c) >= IGNORAR_IOU for c in self._ignorar)
                     ]
                     so_zona = forca and self._so_zona  # adiantada pela borda: não deixa rastro
-                    dets = self._histerese.filtra([d for d in todas if d.conf >= FICA], not so_zona, now)
+                    dets = self._histerese.filtra([d for d in todas if d.conf >= self._fica], not so_zona, now)
                     if not so_zona:
                         self._fracas = [d for d in todas if d.conf < ENTRA]
                 if self._zoom is not None and mini is not None:

@@ -1,0 +1,26 @@
+{
+  "name": "@zelo/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "lint": "echo 'no lint'",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --no-warnings --test test/agenda.test.ts test/push.test.ts test/avisos.test.ts test/vigia.test.ts test/fluxo.test.ts test/caminho.test.ts test/locais.test.ts test/licenca.test.ts"
+  },
+  "dependencies": {
+    "@zelo/protocol": "workspace:*",
+    "dotenv": "^16.4.7",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.5.13",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

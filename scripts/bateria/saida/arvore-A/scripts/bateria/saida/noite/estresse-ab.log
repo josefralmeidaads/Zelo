@@ -1,0 +1,8 @@
+-- B 22:53:29
+FALHOU [celular] estresse: tocou o som de cada alerta — 46 osciladores, esperado ≥ 54
+FALHOU [celular2] estresse: tocou o som de cada alerta — 46 osciladores, esperado ≥ 54
+FALHOU [pc] estresse: tocou o som de cada alerta — 46 osciladores, esperado ≥ 54
+estresse: {"segundos":180,"alertas_gateway":21,"por_camera":{"1":5,"2":3,"3":3,"5":6,"6":2,"7":2},"pushes":21,"push_ms_mediana":293,"push_ms_p95":686,"celular":{"recebidos":21,"sons_esperados":54,"sons_tocados":46,"atraso_ms_mediana":337,"atraso_ms_p95":689},"celular2":{"recebidos":21,"sons_esperados":54,"sons_tocados":46,"atraso_ms_mediana":328,"atraso_ms_p95":692},"pc":{"recebidos":21,"sons_esperados":54,"sons_tocados":46,"atraso_ms_mediana":333,"atraso_ms_p95":690},"enviados_observador":21}
+4 de 7 passaram
+-- A 22:58:04
+fim 23:08:48

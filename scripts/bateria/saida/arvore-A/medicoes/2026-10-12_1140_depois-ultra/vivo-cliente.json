@@ -1,0 +1,32 @@
+{
+  "canais": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "segundos": 175,
+  "mbps": 7.26,
+  "cameras": {
+    "1": {
+      "fps": 11.1,
+      "inferMs": 26.4,
+      "model": "yolo26s_int8_640x384"
+    },
+    "2": {
+      "fps": 10.4,
+      "inferMs": 13.5,
+      "model": "yolo26s_int8_640x384"
+    },
+    "3": {
+      "fps": 10.7,
+      "inferMs": 13.8,
+      "model": "yolo26s_int8_640x384"
+    },
+    "4": {
+      "fps": 11.1,
+      "inferMs": 27.6,
+      "model": "yolo26s_int8_640x384"
+    }
+  }
+}

@@ -26,10 +26,12 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
 - [ ] **Caixa que pula/se perde nos canais 1 e 2** (relato do dono, à noite): a histerese casa a
   detecção fraca com o lugar ANTIGO da caixa (IoU ≥ 0,5); veículo que anda meia caixa não casa e
   some. `ZELO_HISTERESE_ANDA` escrito e **desligado**; A/B em `ab-histerese-anda.sh`.
-- [ ] **Canal 2: caminhão grande sem caixa nenhuma** (print das 19h02; está na gravação
-  `canal2-20261018-1858.mkv`). Os filtros não são suspeitos — o de forma só tira PESSOA e o de
-  "miúdo" só tira carro pequeno demais. `avalia_perdidos.py` vai dizer se o modelo vê fraco ou
-  não vê.
+- [ ] **Canal 2: caminhão grande sem caixa nenhuma** (prints das 19h02 e 19h37; está na gravação
+  `canal2-20261018-1858.mkv`, o caminhão fica parado ali a noite toda). Os filtros não são
+  suspeitos — o de forma só tira PESSOA e o de "miúdo" só tira carro pequeno demais.
+  `avalia_perdidos.py` diz se o modelo vê fraco (aí a correção é na regra) ou não vê nada (aí é
+  modelo/enquadramento). **Pergunta do dono em 18/10: corrigir ou esperar?** Resposta: medir
+  primeiro, no trecho exato do print; a correção sai da medida, não de palpite.
 - [ ] **Canais 1 e 2 no IR: perdas de pessoa e veículo.** Mesma ferramenta, mesmas gravações.
 - [ ] **Bateria da noite** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher, celular,
   preset, lote, quedas, push) rodando desde as 19h; fase 2 (grava10, deteccao, e2e, longa,

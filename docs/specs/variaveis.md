@@ -1,8 +1,8 @@
 # Variáveis ZELO_* (gerado)
 
 Gerado por `node scripts/variaveis.mjs` a partir do código (nunca do `.env`). "Padrão" é o que o código usa
-quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 92 variáveis;
-36 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
+quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 94 variáveis;
+38 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
 `.env.example`; o que foi medido, em `docs/specs/orcamento-desempenho.md`.
 
 | variável | padrão | no .env.example | onde é lida |
@@ -44,6 +44,8 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_FOTO_PERTO` | `3` | sim | `apps/detector/zelo_detector/avisos.py`, `apps/detector/zelo_detector/config.py` |
 | `ZELO_HISTERESE` | `1` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_HISTERESE_ANDA` | `0` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py` |
+| `ZELO_HISTERESE_FALHAS` | `0` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py` |
+| `ZELO_HISTERESE_FICA` | `0.20` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py` |
 | `ZELO_HOST` | — | sim | `apps/gateway/src/config.ts` |
 | `ZELO_HWACCEL` | `software` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_IGNORAR` | — | **não** | `apps/detector/zelo_detector/avaliar.py`, `apps/detector/zelo_detector/avisos.py`, `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py`, `apps/gateway/src/avisos.ts` |
