@@ -903,7 +903,9 @@ class Canal:
     def _recodifica(self, frame: av.VideoFrame, now: float) -> None:
         try:
             if self._recod is None:
-                self._recod = Recodificador(self._larg_menor, self.cfg.econ_crf, self.cfg.econ_chave_s)
+                self._recod = Recodificador(
+                    self._larg_menor, self.cfg.econ_crf, self.cfg.econ_chave_s, self.cfg.econ_preset
+                )
                 self._codec_str = ""
             recod = self._recod
             pts = _pts_ms(frame)

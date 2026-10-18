@@ -1,8 +1,8 @@
 # Variáveis ZELO_* (gerado)
 
 Gerado por `node scripts/variaveis.mjs` a partir do código (nunca do `.env`). "Padrão" é o que o código usa
-quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 89 variáveis;
-33 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
+quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 90 variáveis;
+34 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
 `.env.example`; o que foi medido, em `docs/specs/orcamento-desempenho.md`.
 
 | variável | padrão | no .env.example | onde é lida |
@@ -36,6 +36,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_ECON_CHAVE_S` | `6.0` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/recodifica.py` |
 | `ZELO_ECON_CRF` | `27` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_ECON_HEVC_HZ` | `10` | **não** | `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py` |
+| `ZELO_ECON_PRESET` | `` | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_ECON_RECODIFICA` | `1` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_FAROL` | `0` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_FLUXO_LOG` | `0 (liga/desliga)` | sim | `apps/gateway/src/fluxo.ts`, `apps/gateway/src/index.ts` |

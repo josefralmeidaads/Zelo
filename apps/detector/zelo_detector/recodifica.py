@@ -37,9 +37,10 @@ _X264 = "repeat-headers=1:keyint=600:min-keyint=1:scenecut=0:forced-idr=1"
 
 
 class Recodificador:
-    def __init__(self, largura: int, crf: int, chave_s: float = CHAVE_S) -> None:
+    def __init__(self, largura: int, crf: int, chave_s: float = CHAVE_S, preset: str = "veryfast") -> None:
         self._largura_max = largura
         self._crf = crf
+        self._preset = preset
         self._chave_s = chave_s
         self._ctx: av.CodecContext | None = None
         # Um reformatador guardado: `frame.reformat()` monta o conversor a cada chamada
@@ -67,7 +68,7 @@ class Recodificador:
         # 1 thread: com várias o x264 fatia o quadro ou atrasa a saída; aqui o quadro é pequeno.
         ctx.thread_count = 1
         ctx.options = {
-            "preset": "veryfast",
+            "preset": self._preset,
             "tune": "zerolatency",
             "crf": str(self._crf),
             "x264-params": _X264,

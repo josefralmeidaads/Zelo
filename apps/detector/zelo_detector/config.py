@@ -48,6 +48,10 @@ def _int(name: str, default: int) -> int:
 FONTES = ("principal", "substream", "hibrido")
 
 # subtype usado para exibir e para detectar, por fonte
+# Presets do x264 aceitos em ZELO_ECON_PRESET (lista fechada: o valor vai direto ao x264).
+_PRESETS_X264 = frozenset(
+    ("ultrafast", "superfast", "veryfast", "faster", "fast", "medium")
+)
 _DISPLAY_SUB = {"principal": 0, "substream": 1, "hibrido": 1}
 _DETECT_SUB = {"principal": 0, "substream": 1, "hibrido": 0}
 
@@ -296,6 +300,14 @@ class Config:
     def econ_crf(self) -> int:
         """Qualidade do H.264 recodificado (CRF do x264: menor = melhor e mais pesado)."""
         return max(18, min(36, _int("ZELO_ECON_CRF", 27)))
+
+    @property
+    def econ_preset(self) -> str:
+        """Preset do x264 do econômico recodificado. `veryfast` é o medido e o padrão; existe
+        como variável só para o A/B intercalado (preset mais rápido = menos CPU e mais bytes).
+        Valor desconhecido cai no padrão: nunca passar texto solto ao x264."""
+        v = os.environ.get("ZELO_ECON_PRESET", "").strip().lower()
+        return v if v in _PRESETS_X264 else "veryfast"
 
     @property
     def econ_chave_s(self) -> float:
