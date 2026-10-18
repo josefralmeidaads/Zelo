@@ -16,8 +16,24 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
   "último quadro"; agora guarda uma cópia e devolve o quadro na hora.
 - [x] **Dois atalhos** na Área de Trabalho; o do painel confere `/saude`, sobe o Zelo se precisar
   e só então abre a janela (o antigo abria o Edge direto e dava janela de erro).
-- [ ] **Bateria da noite** (`scripts/bateria/roda-build-final.sh`, começa às 19h): quadro,
-  escolher, celular, preset, lote, quedas, push, grava10, deteccao, e2e, longa, fumaça.
+- [x] **Celular: a legenda voltou**, em linha própria — `detecção 6/6 · 26s int8 640x384 ×6 · GPU`
+  com o celular em pé. A vista "Escolher" tinha cortado o texto, e o modelo e a GPU nunca
+  apareciam no celular (eram `hidden md:inline`).
+- [x] **Cópia do último quadro no econômico: REJEITADA** pelo A/B intercalado (4 blocos de cada
+  lado, Edge de verdade): +5,9% de quadros pintados (dentro do ruído 49–60) por **+8,2% de CPU**
+  na página, +15,8% de script e +18,5 MB. Ficou só devolver o quadro ao decodificador na hora,
+  sem cópia — mais leve que os dois lados medidos. Falta medir A × C.
+- [ ] **Caixa que pula/se perde nos canais 1 e 2** (relato do dono, à noite): a histerese casa a
+  detecção fraca com o lugar ANTIGO da caixa (IoU ≥ 0,5); veículo que anda meia caixa não casa e
+  some. `ZELO_HISTERESE_ANDA` escrito e **desligado**; A/B em `ab-histerese-anda.sh`.
+- [ ] **Canal 2: caminhão grande sem caixa nenhuma** (print das 19h02; está na gravação
+  `canal2-20261018-1858.mkv`). Os filtros não são suspeitos — o de forma só tira PESSOA e o de
+  "miúdo" só tira carro pequeno demais. `avalia_perdidos.py` vai dizer se o modelo vê fraco ou
+  não vê.
+- [ ] **Canais 1 e 2 no IR: perdas de pessoa e veículo.** Mesma ferramenta, mesmas gravações.
+- [ ] **Bateria da noite** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher, celular,
+  preset, lote, quedas, push) rodando desde as 19h; fase 2 (grava10, deteccao, e2e, longa,
+  fumaça) depois da análise das caixas.
 - [ ] **DONO, depois da bateria:** decidir o preset do x264 do econômico (CPU × bytes) e a
   inferência de lote 2 na Garagem (CPU × RAM).
 - [ ] **Produção já serve o painel novo** (o gateway lê `apps/panel/dist` do disco), mas **sem o
