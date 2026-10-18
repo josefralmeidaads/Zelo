@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bell,
   Cctv,
+  Check,
   Columns2,
   type LucideIcon,
   Rows2,
@@ -38,17 +39,24 @@ type Aba = "cameras" | "alarme" | "avisos" | "ajustes";
 
 /**
  * Dentro de Câmeras:
- * inicio = câmeras fechadas, cada uma com o último quadro: zero vídeo ao vivo.
- * camera = uma câmera ao vivo por vez.
- * todas  = todas ao vivo (a detecção continua só nas escolhidas).
+ * inicio    = câmeras fechadas, cada uma com o último quadro: zero vídeo ao vivo.
+ * camera    = uma câmera ao vivo por vez.
+ * escolhidas= só as câmeras marcadas ao vivo; as outras ficam na foto, na mesma grade.
+ * todas     = todas ao vivo (a detecção continua só nas escolhidas).
  */
-type Vista = "inicio" | "camera" | "todas";
+type Vista = "inicio" | "camera" | "escolhidas" | "todas";
 
 // Abrir direto numa tela pelo endereço (atalhos, medições e o toque na notificação):
-// ?vista=todas  |  ?vista=camera&cam=2  |  ?aba=alarme
+// ?vista=todas  |  ?vista=escolhidas  |  ?vista=camera&cam=2  |  ?aba=alarme
 const params = new URLSearchParams(location.search);
 const vistaInicial: Vista =
-  params.get("vista") === "todas" ? "todas" : params.get("vista") === "camera" ? "camera" : "inicio";
+  params.get("vista") === "todas"
+    ? "todas"
+    : params.get("vista") === "escolhidas"
+      ? "escolhidas"
+      : params.get("vista") === "camera"
+        ? "camera"
+        : "inicio";
 const camInicial = Math.max(1, Number(params.get("cam")) || 1);
 const abaInicial: Aba = (["alarme", "avisos", "ajustes"] as const).find((a) => a === params.get("aba")) ?? "cameras";
 // Aberto por um aviso: ?vista=camera&cam=1&evento=<câmera>-<tipo>-<epoch ms> mostra a foto dele.
@@ -84,6 +92,19 @@ function gradeSalva(): "1" | "2" | null {
     return v === "1" || v === "2" ? v : null;
   } catch {
     return null; // sem armazenamento (aba privada): usa o padrão
+  }
+}
+
+// Câmeras que o modo "Escolher" deixa ao vivo. Guardado por aparelho: o celular costuma querer
+// 2 ou 3 (menos rede e menos bateria) e o PC, todas. Vazio = cai no comportamento de "Fotos".
+const CHAVE_ESCOLHIDAS = "zelo.escolhidas";
+function escolhidasSalvas(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_ESCOLHIDAS) ?? "null") as unknown;
+    if (!Array.isArray(v)) return [];
+    return [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 9))].sort((a, b) => a - b);
+  } catch {
+    return [];
   }
 }
 
@@ -134,6 +155,7 @@ export function App() {
   const { state, send, assinarQuadros } = useZeloSocket();
   const [aba, setAba] = useState<Aba>(abaInicial);
   const [vista, setVista] = useState<Vista>(vistaInicial);
+  const [escolhidas, setEscolhidas] = useState<number[]>(escolhidasSalvas);
   const [camSel, setCamSel] = useState(camInicial);
   const [evento, setEvento] = useState(eventoInicial);
   const [alertaAberto, setAlertaAberto] = useState<AlertaMsg | null>(() => alertaDoEvento(eventoInicial));
@@ -234,7 +256,15 @@ export function App() {
   useEffect(() => {
     if (!state.connected) return;
     const vendo = visivel && aba === "cameras";
-    const lista = !vendo ? [] : vista === "camera" ? [camSel] : vista === "todas" ? channels : [];
+    const lista = !vendo
+      ? []
+      : vista === "camera"
+        ? [camSel]
+        : vista === "todas"
+          ? channels
+          : vista === "escolhidas"
+            ? escolhidas.filter((ch) => ch <= state.channels)
+            : [];
     send({
       type: "assistir",
       channels: lista,
@@ -243,7 +273,21 @@ export function App() {
       ...(economico && jpegSo.length ? { jpeg: jpegSo } : {}),
       cli: { modo: modoVideo, dec: pode },
     });
-  }, [state.connected, visivel, aba, vista, camSel, channels, economico, jpegSo, modoVideo, pode, send]);
+  }, [
+    state.connected,
+    state.channels,
+    visivel,
+    aba,
+    vista,
+    camSel,
+    escolhidas,
+    channels,
+    economico,
+    jpegSo,
+    modoVideo,
+    pode,
+    send,
+  ]);
 
   // Alarme: com o painel visível o gateway acompanha a central e manda o estado sozinho
   // (armaram no teclado do local: aparece aqui sem tocar em nada). Oculto, avisa que saiu
@@ -304,6 +348,20 @@ export function App() {
       /* sem armazenamento: vale só nesta aba */
     }
   };
+
+  // Marcar/desmarcar uma câmera do modo "Escolher". Guarda no aparelho: a escolha é de quem
+  // está olhando (o celular quer 2–3 câmeras; o PC, todas), nunca do gateway.
+  const guardaEscolhidas = (lista: number[]) => {
+    const nova = [...new Set(lista)].sort((a, b) => a - b);
+    setEscolhidas(nova);
+    try {
+      localStorage.setItem(CHAVE_ESCOLHIDAS, JSON.stringify(nova));
+    } catch {
+      /* sem armazenamento: vale só nesta aba */
+    }
+  };
+  const marcaCamera = (ch: number) =>
+    guardaEscolhidas(escolhidas.includes(ch) ? escolhidas.filter((c) => c !== ch) : [...escolhidas, ch]);
 
   // Modelo que cada câmera com detecção está usando agora (vem na foto/quadro).
   const ativos = useMemo(() => {
@@ -525,6 +583,11 @@ export function App() {
                     onChange={setVista}
                     opcoes={[
                       { valor: "inicio", texto: "Fotos", dica: "Último quadro de cada câmera: nenhum vídeo correndo" },
+                      {
+                        valor: "escolhidas",
+                        texto: "Escolher",
+                        dica: "Só as câmeras marcadas ao vivo; as outras ficam na foto (menos rede e menos bateria)",
+                      },
                       { valor: "todas", texto: "Ao vivo", dica: "Todas as câmeras ao vivo" },
                     ]}
                   />
@@ -536,7 +599,7 @@ export function App() {
                     )}
                     <span className="hidden md:inline">{ativos && ` · ${ativos}`}</span>
                   </span>
-                  {vista === "todas" && chipVideo}
+                  {(vista === "todas" || vista === "escolhidas") && chipVideo}
                   <button
                     type="button"
                     onClick={trocaGrade}
@@ -569,6 +632,76 @@ export function App() {
                   />
                 ))}
               </main>
+            )}
+
+            {vista === "escolhidas" && (
+              <>
+                {/* Marcar as câmeras: mesma fileira de botões da vista de uma câmera, que já rola
+                    de lado com muitas câmeras. Marcada = ao vivo; desmarcada = foto parada. */}
+                <div className="flex items-center gap-2 px-2 pt-2 sm:px-3">
+                  <div
+                    className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
+                    role="group"
+                    aria-label="Câmeras ao vivo"
+                  >
+                    {channels.map((ch) => {
+                      const marcada = escolhidas.includes(ch);
+                      return (
+                        <button
+                          key={ch}
+                          type="button"
+                          aria-pressed={marcada}
+                          onClick={() => marcaCamera(ch)}
+                          className={`flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-sm md:min-h-8 md:text-xs ${
+                            marcada
+                              ? "bg-[color:var(--color-ok)] font-semibold text-black"
+                              : "border text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {marcada ? <Check className="h-4 w-4" aria-hidden /> : null}
+                          {nome(ch)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => guardaEscolhidas(escolhidas.length ? [] : channels)}
+                    className="min-h-11 shrink-0 rounded-lg border px-3 text-sm text-muted-foreground hover:text-foreground md:min-h-8 md:text-xs"
+                  >
+                    {escolhidas.length ? "Limpar" : "Todas"}
+                  </button>
+                </div>
+                {!escolhidas.length && (
+                  <p className="px-3 pt-2 text-sm text-muted-foreground" role="status">
+                    Nenhuma câmera marcada: nada de vídeo correndo. Toque no nome de uma câmera acima para vê-la
+                    ao vivo.
+                  </p>
+                )}
+                <main className={classeGrade}>
+                  {channels.map((ch) =>
+                    escolhidas.includes(ch) ? (
+                      tile(ch, false)
+                    ) : (
+                      <SnapshotCard
+                        key={ch}
+                        channel={ch}
+                        nome={nome(ch)}
+                        view={state.views.get(ch)}
+                        detectando={detectar.has(ch)}
+                        vaiSair={vaiSair}
+                        maxDeteccoes={state.maxDeteccoes}
+                        denso={denso}
+                        pessoas={get(ch).pessoas}
+                        veiculos={get(ch).veiculos}
+                        onDetectar={(v) => setDetectar(ch, v)}
+                        onToggle={(group, enabled) => setChannel(ch, group, enabled)}
+                        onAbrir={() => marcaCamera(ch)}
+                      />
+                    ),
+                  )}
+                </main>
+              </>
             )}
 
             {vista === "todas" && <main className={classeGrade}>{channels.map((ch) => tile(ch, false))}</main>}

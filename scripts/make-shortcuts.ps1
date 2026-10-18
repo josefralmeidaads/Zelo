@@ -1,14 +1,17 @@
 ﻿# Gera os atalhos do Zelo na Área de Trabalho, todos com o ícone do Zelo (scripts\zelo.ico,
-# gerado por scripts\gera-icones.py).
+# gerado por scripts\gera-icones.py). São DOIS, como o dono pediu em 18/10:
 #
-#   ZELO SECURY (PAINEL PC)       -> painel buildado no Edge em modo app, enxuto
-#   ZELO SECURY (PAINEL CELULAR)  -> o MESMO painel na janela do tamanho de um celular
-#   ZELO SECURY (REINICIAR)       -> analisa, derruba tudo e religa, em português simples
+#   ZELO SECURY (INICIAR-REINICIAR) -> analisa, derruba tudo e religa, em português simples
+#   ZELO SECURY (PAINEL)            -> abre o PAINEL (não só o navegador): confere que o Zelo
+#                                      responde em /saude, sobe o Zelo se precisar, e só então
+#                                      abre o Edge em modo app no perfil enxuto
 #
+# -ComCelular acrescenta um terceiro, a mesma build numa janela do tamanho de um celular (serve
+# para conferir no PC o que o celular vê; não é para a Área de Trabalho do cliente).
 # Atalhos antigos do Zelo (os que apontam para esta pasta ou para o painel) são removidos, para a
-# Área de Trabalho do cliente ficar só com estes três. -SemLimpar mantém os antigos.
-# Uso: powershell -ExecutionPolicy Bypass -File scripts\make-shortcuts.ps1 [-SemLimpar]
-param([switch]$SemLimpar)
+# Área de Trabalho do cliente ficar só com estes. -SemLimpar mantém os antigos.
+# Uso: powershell -ExecutionPolicy Bypass -File scripts\make-shortcuts.ps1 [-SemLimpar] [-ComCelular]
+param([switch]$SemLimpar, [switch]$ComCelular)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -39,22 +42,8 @@ if (-not $SemLimpar) {
   }
 }
 
-# Edge enxuto: sem serviços de segundo plano (sync, componentes, rede, relatório de falhas) e
-# 1 processo de página. Medido (09/10): -1 processo e ~-50 MB, CPU igual.
-$edge = (Get-Command msedge.exe -ErrorAction SilentlyContinue).Source
-if (-not $edge) {
-  foreach ($p in @(
-      "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-      "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")) {
-    if (Test-Path $p) { $edge = $p; break }
-  }
-}
-if (-not $edge) { $edge = "msedge.exe" }
-$perfil = Join-Path $root ".edge-profile"
-$flags = "--user-data-dir=`"$perfil`" --no-first-run --disable-extensions " +
-  "--disable-background-networking --disable-component-update --disable-sync --disable-default-apps " +
-  "--disable-breakpad --no-default-browser-check --renderer-process-limit=1 " +
-  "--disable-features=msEdgeSidebarV2,msShoppingTrigger,EdgeCollections,msEdgeTranslate"
+# O Edge enxuto (perfil próprio, sem serviços de segundo plano, 1 processo de página) agora é
+# escolhido e aberto por scripts\zelo-painel.ps1, que também confere se o Zelo está no ar.
 
 function Atalho($nome, $alvo, $args, $descricao) {
   $l = $ws.CreateShortcut((Join-Path $desktop "$nome.lnk"))
@@ -67,15 +56,22 @@ function Atalho($nome, $alvo, $args, $descricao) {
   Write-Host "  criado: $nome"
 }
 
-Atalho "ZELO SECURY (PAINEL PC)" $edge "--app=http://localhost:$port $flags" `
-  "Zelo - painel no computador"
-
-# Mesma build, mesma porta, só a janela do tamanho de um celular: serve para ver e testar no PC
-# exatamente o que o celular mostra. No celular de verdade o acesso e pelo Tailscale.
-Atalho "ZELO SECURY (PAINEL CELULAR)" $edge "--app=http://localhost:$port $flags --window-size=430,930" `
-  "Zelo - painel do celular (mesma tela que o celular ve)"
-
-Atalho "ZELO SECURY (REINICIAR)" (Join-Path $root "scripts\zelo-servico.cmd") $null `
+Atalho "ZELO SECURY (INICIAR-REINICIAR)" (Join-Path $root "scripts\zelo-servico.cmd") $null `
   "Zelo - analisa, encerra e religa o Zelo"
 
-Write-Host "`n3 atalhos na Area de Trabalho, com o icone do Zelo (porta $port)."
+# Painel: passa pelo zelo-painel.cmd em vez de chamar o Edge direto. O Edge direto abria uma
+# janela de erro quando o Zelo ainda nao tinha subido (a tarefa do Windows sobe ao entrar);
+# o script confere /saude, sobe o Zelo se precisar e so entao abre a janela do painel.
+Atalho "ZELO SECURY (PAINEL)" (Join-Path $root "scripts\zelo-painel.cmd") $null `
+  "Zelo - abre o painel no computador (porta $port)"
+
+$n = 2
+if ($ComCelular) {
+  # Mesma build, mesma porta, só a janela do tamanho de um celular: serve para ver e testar no PC
+  # exatamente o que o celular mostra. No celular de verdade o acesso e pelo Tailscale.
+  Atalho "ZELO SECURY (PAINEL CELULAR)" (Join-Path $root "scripts\zelo-painel.cmd") "-Celular" `
+    "Zelo - painel do celular (mesma tela que o celular ve)"
+  $n = 3
+}
+
+Write-Host "`n$n atalhos na Area de Trabalho, com o icone do Zelo (porta $port)."

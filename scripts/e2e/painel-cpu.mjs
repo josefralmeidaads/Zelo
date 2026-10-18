@@ -4,7 +4,13 @@
 // memória JS e quadros pintados por segundo (pela mudança do canvas). Para A/B de mudanças no painel:
 // rodar com o build A e o build B, intercalado.
 // Uso: node scripts/e2e/painel-cpu.mjs [--s 20] [--aquece 5] [--rodadas 3] [--celular] [--rotulo X] [--perfil]
-//        [--painel <pasta de outro build do painel>]
+//        [--painel <pasta de outro build do painel>] [--externo <url>] [--econ]
+//
+// --externo <url>: NÃO sobe gateway nenhum; mede contra um que já está no ar (a pilha 4801 do
+//   pilha9.mjs, que serve H.264 de verdade — o detector falso daqui só manda JPEG). É o único
+//   jeito de medir o caminho do ao vivo ECONÔMICO (WebCodecs) num navegador de verdade.
+// --econ: abre o painel no modo econômico (?video=economico). Precisa de um navegador com H.264:
+//   CHROMIUM=<msedge.exe>, porque o Chromium do Playwright costuma vir sem os codecs.
 // No Windows mede também a CPU de TODOS os processos do navegador de teste (navegador, GPU, página),
 // pelo Windows: uma mudança que só empurra trabalho para outro processo não passa por ganho.
 import { execFileSync, spawn } from "node:child_process";
@@ -26,6 +32,8 @@ const ROTULO = arg("rotulo", "");
 const PERFIL = process.argv.includes("--perfil");
 const PORTA = Number(arg("porta", 4815));
 const PAINEL = arg("painel", "");
+const EXTERNO = arg("externo", "");
+const ECON = process.argv.includes("--econ");
 // CPU (s) somada do navegador lançado pelo Playwright (--remote-debugging-pipe) e de todos os filhos.
 const PS_CPU = `$t = Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'"; $r = @($t | Where-Object { $_.CommandLine -match 'remote-debugging-pipe' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }); $f = $r; for ($i = 0; $i -lt 4; $i++) { $f += @($t | Where-Object { $f -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) }; $s = 0; $m = 0; foreach ($id in ($f | Select-Object -Unique)) { $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $s += $p.TotalProcessorTime.TotalSeconds; $m += $p.PrivateMemorySize64 } }; "{0} {1}" -f $s, $m`;
 const cpuNavegador = () => {
@@ -35,9 +43,11 @@ const cpuNavegador = () => {
 };
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const JPG = mkdtempSync(join(tmpdir(), "zelo-jpg-"));
-execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x240:rate=15", "-frames:v", "30", "-q:v", "5", join(JPG, "q%03d.jpg")]);
-const gw = spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
+// Com --externo o gateway é de outra pessoa (a pilha 4801): não se sobe nem se derruba nada.
+const BASE = EXTERNO || `http://127.0.0.1:${PORTA}`;
+const JPG = EXTERNO ? null : mkdtempSync(join(tmpdir(), "zelo-jpg-"));
+if (JPG) execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x240:rate=15", "-frames:v", "30", "-q:v", "5", join(JPG, "q%03d.jpg")]);
+const gw = EXTERNO ? null : spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
   env: {
     ...process.env,
     ZELO_PORT: String(PORTA),
@@ -56,7 +66,7 @@ const gw = spawn(process.execPath, [join(RAIZ, "apps/gateway/dist/index.js")], {
 });
 for (let i = 0; i < 100; i++) {
   try {
-    if ((await fetch(`http://127.0.0.1:${PORTA}/saude`)).ok) break;
+    if ((await fetch(`${BASE}/saude`)).ok) break;
   } catch {
     await dorme(50);
   }
@@ -74,7 +84,7 @@ try {
     const pag = await ctx.newPage();
     const cdp = await ctx.newCDPSession(pag);
     await cdp.send("Performance.enable");
-    await pag.goto(`http://127.0.0.1:${PORTA}/?vista=todas`);
+    await pag.goto(`${BASE}/?vista=todas${ECON ? "&video=economico" : ""}`);
     await dorme(AQUECE * 1000);
     // 1) CPU da página sem nada nosso rodando nela
     const c0 = cpuNavegador();
@@ -145,5 +155,5 @@ try {
   }
 } finally {
   await nav.close();
-  gw.kill();
+  gw?.kill();
 }
