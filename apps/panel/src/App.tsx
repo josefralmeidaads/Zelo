@@ -20,6 +20,7 @@ import { SnapshotCard } from "@/components/SnapshotCard";
 import { ZonasBarra } from "@/components/ZonasBarra";
 import { destravaSom, religaSom, saiuDaFrente } from "@/lib/som";
 import { useZeloSocket } from "@/lib/useZeloSocket";
+import { alterna, canaisAoVivo, escolhidasSalvas, guardaEscolhidas, type Vista } from "@/lib/vista";
 import {
   emDadosMoveis,
   h264Falhou,
@@ -43,8 +44,8 @@ type Aba = "cameras" | "alarme" | "avisos" | "ajustes";
  * camera    = uma câmera ao vivo por vez.
  * escolhidas= só as câmeras marcadas ao vivo; as outras ficam na foto, na mesma grade.
  * todas     = todas ao vivo (a detecção continua só nas escolhidas).
+ * A conta de quais câmeras vão no `assistir` está em lib/vista.ts (pura, com teste).
  */
-type Vista = "inicio" | "camera" | "escolhidas" | "todas";
 
 // Abrir direto numa tela pelo endereço (atalhos, medições e o toque na notificação):
 // ?vista=todas  |  ?vista=escolhidas  |  ?vista=camera&cam=2  |  ?aba=alarme
@@ -95,18 +96,6 @@ function gradeSalva(): "1" | "2" | null {
   }
 }
 
-// Câmeras que o modo "Escolher" deixa ao vivo. Guardado por aparelho: o celular costuma querer
-// 2 ou 3 (menos rede e menos bateria) e o PC, todas. Vazio = cai no comportamento de "Fotos".
-const CHAVE_ESCOLHIDAS = "zelo.escolhidas";
-function escolhidasSalvas(): number[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(CHAVE_ESCOLHIDAS) ?? "null") as unknown;
-    if (!Array.isArray(v)) return [];
-    return [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 9))].sort((a, b) => a - b);
-  } catch {
-    return [];
-  }
-}
 
 /** Botões lado a lado, um ativo. Alvo de toque de 44 px no celular. */
 function Segmentado<T extends string>({
@@ -255,16 +244,13 @@ export function App() {
   // visível. Em Alarme/Avisos/Ajustes não corre vídeo nenhum. Reenvia ao reconectar.
   useEffect(() => {
     if (!state.connected) return;
-    const vendo = visivel && aba === "cameras";
-    const lista = !vendo
-      ? []
-      : vista === "camera"
-        ? [camSel]
-        : vista === "todas"
-          ? channels
-          : vista === "escolhidas"
-            ? escolhidas.filter((ch) => ch <= state.channels)
-            : [];
+    const lista = canaisAoVivo({
+      vendo: visivel && aba === "cameras",
+      vista,
+      camSel,
+      canais: channels,
+      escolhidas,
+    });
     send({
       type: "assistir",
       channels: lista,
@@ -351,17 +337,8 @@ export function App() {
 
   // Marcar/desmarcar uma câmera do modo "Escolher". Guarda no aparelho: a escolha é de quem
   // está olhando (o celular quer 2–3 câmeras; o PC, todas), nunca do gateway.
-  const guardaEscolhidas = (lista: number[]) => {
-    const nova = [...new Set(lista)].sort((a, b) => a - b);
-    setEscolhidas(nova);
-    try {
-      localStorage.setItem(CHAVE_ESCOLHIDAS, JSON.stringify(nova));
-    } catch {
-      /* sem armazenamento: vale só nesta aba */
-    }
-  };
-  const marcaCamera = (ch: number) =>
-    guardaEscolhidas(escolhidas.includes(ch) ? escolhidas.filter((c) => c !== ch) : [...escolhidas, ch]);
+  const escolhe = (lista: readonly number[]) => setEscolhidas(guardaEscolhidas(lista));
+  const marcaCamera = (ch: number) => escolhe(alterna(escolhidas, ch));
 
   // Modelo que cada câmera com detecção está usando agora (vem na foto/quadro).
   const ativos = useMemo(() => {
@@ -666,7 +643,7 @@ export function App() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => guardaEscolhidas(escolhidas.length ? [] : channels)}
+                    onClick={() => escolhe(escolhidas.length ? [] : channels)}
                     className="min-h-11 shrink-0 rounded-lg border px-3 text-sm text-muted-foreground hover:text-foreground md:min-h-8 md:text-xs"
                   >
                     {escolhidas.length ? "Limpar" : "Todas"}
