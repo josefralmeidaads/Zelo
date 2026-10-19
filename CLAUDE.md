@@ -13,7 +13,7 @@ RTSP (por câmera) ─▶ detector (Python/OpenVINO) ─stdin/stdout─▶ gatew
 
 - **apps/detector** (Python 3.12, `.venv`): por câmera abre só o que alguém usa — stream de detecção (principal
   720p HEVC do DVR; nas câmeras próprias, o menor) e stream do ao vivo (substream). Decodifica com PyAV, infere
-  YOLO26 em OpenVINO (26s INT8 640×384 no IR e no Auto com RAM; 26n de dia sem RAM) numa thread por câmera,
+  YOLO26 em OpenVINO (26s 512×320 **sem quantizar** no IR e no Auto com RAM; 26n de dia sem RAM) numa thread por câmera,
   5 det/s (10/s com veículo andando nos canais de `ZELO_DETECT_RAPIDO`). Manda ao gateway, em binário, cada
   quadro com as caixas daquele quadro (+ velocidade para a caixa andar), avisos e zonas.
 - **apps/gateway** (Node 22, TypeScript): supervisor do detector (dois cães de guarda), hub WebSocket com
@@ -90,20 +90,20 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 | skills | `.claude/skills/` (zelo-auditoria, zelo-desempenho, zelo-bateria, zelo-build, zelo-detector, zelo-caixa, zelo-som-celular) |
 | agentes | `.claude/agents/` (zelo-auditor, zelo-desempenho, zelo-cameras, zelo-conexao, zelo-ui) |
 
-## Estado vigente (17/10/2026)
+## Estado vigente (19/10/2026)
 
-- **Atalhos (Área de Trabalho):** `ZELO SECURY (PAINEL PC)`, `(PAINEL CELULAR)` e `(REINICIAR)`,
-  os três com o ícone do Zelo. O de reiniciar chama `scripts/zelo-reiniciar.ps1` (5 passos em
-  português, 21 s; pula build e fumaça quando nada mudou). Recriar: `scripts/make-shortcuts.ps1`.
+- **Atalhos (Área de Trabalho): dois**, com o ícone do Zelo — `ZELO SECURY (INICIAR-REINICIAR)`
+  (`zelo-servico.cmd`) e `ZELO SECURY (PAINEL)` (`zelo-painel.cmd`, que confere `/saude`, sobe o
+  Zelo pela tarefa do Windows se preciso e só então abre o painel em modo app). Recriar:
+  `scripts/make-shortcuts.ps1` (`-ComCelular` acrescenta o do tamanho de celular).
 - **Partida:** tarefa "Zelo" **ao logar** (sem gatilho de boot, decisão do dono); `servico.cmd`
   espera o Tailscale conectar antes de subir (`scripts/espera-rede.mjs`, até 45 s, nunca bloqueia).
 - **Som:** sirene e campainha **nunca** saem juntas — uma espera a outra, pela hora de criação.
 
-- **Entrega ao cliente:** três atalhos na Área de Trabalho com o ícone do Zelo (`scripts/zelo.ico`,
-  gerado por `scripts/gera-icones.py`): PAINEL_LEVE, **INICIAR-REINICIAR** (chama
-  `reinicia-producao.ps1`) e TERMINAL (que recusa subir um 2º gateway com a porta ocupada). O painel
-  tem `favicon.ico` de verdade. O Zelo sobe pela tarefa "Zelo" **ao entrar no Windows**, e
-  **fica assim**: o dono decidiu em 18/10 não usar gatilho de boot.
+- **Entrega ao cliente:** os **dois** atalhos acima, com o ícone do Zelo (`scripts/zelo.ico`,
+  gerado por `scripts/gera-icones.py`); o painel tem `favicon.ico` de verdade. O Zelo sobe pela
+  tarefa "Zelo" **ao entrar no Windows**, e **fica assim**: o dono decidiu em 18/10 não usar
+  gatilho de boot.
 - **Ritmo dos canais 1 e 2: 10/s é o teto** (medido em 17/10 com 7 ritmos nas gravações): 12 e 15/s
   pioram a faixa rápida. Não oferecer escolha de ritmo no painel sem fato novo.
 
@@ -111,9 +111,16 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
   `10.0.0.30`/`.31` por DHCP: ajustar `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas
   lentes) e 7 Recanto (Xiongmai HEVC, escritório), 8 Casa da Roça (Xiongmai XM535, chácara). Xiongmai: usuário
   e senha vêm do ONVIF (porta 8899, sem senha) — nunca `admin`.
-- **Detecção:** teto "Automático" (hoje 6 ativas: 1, 2, 3, 5, 6, 8; o canal 4 não detecta e a zona dele não
-  dispara — decisão do dono); modo Auto do modelo; portão de movimento; caixa que anda (`ZELO_CAIXA_ANDA`) e
-  10 det/s com veículo andando nos canais 1 e 2.
+- **Detecção:** teto "Automático" (hoje 6 ativas: 1, 2, 3, 5, 6, 8; o canal 4 não detecta e a zona
+  dele não dispara — decisão do dono); modo Auto do modelo; portão de movimento; caixa que anda
+  (`ZELO_CAIXA_ANDA`) e 10 det/s com veículo andando nos canais 1 e 2. **Modelo da noite trocado
+  em 19/10 para `yolo26s_512x320` sem quantizar**: o INT8 via o caminhão do canal 2 em 1,2% dos
+  quadros e marcava CARRO no clarão do refletor da Casa da Roça em 40% deles. Custa +4% de GPU
+  por inferência. Volta numa linha do `.env` (`ZELO_MODEL_NOITE`).
+- **Histerese da caixa:** `ZELO_HISTERESE_ANDA`, `_FICA` e `_FALHAS` existem e ficam **desligadas**
+  (medidas em 18/10: melhoram o enquadramento, mas sobem as caixas fantasmas 33–40%).
+- **Modo de recursos:** Manual · Híbrido · Automático no painel (`recursos.py`), partindo do preset
+  do dono; `veryfast` continua o melhor medido (o `ultrafast` é pior nos dois eixos).
 - **Vídeo:** normal JPEG até 15 q/s com escada automática; econômico H.264 (DVR repassado, HEVC recodificado);
   painel desta máquina nunca vai ao econômico; celular escolhe pelo caminho medido.
 - **Avisos e zonas:** zonas sempre imediatas (por toque, cedo), push com conexão sempre pronta; som no painel
