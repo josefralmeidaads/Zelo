@@ -253,22 +253,38 @@ memória, não gastar.
 
 ## 7. Antes × depois, critério por critério
 
-> A coluna "depois" da produção é medida com o MESMO `base-producao.mjs`, depois do reinício
-> formal, para ser comparável. O que já está medido está preenchido; o resto entra no fim.
+> Cada critério abaixo diz **de onde** vem o número. Onde o antes e o depois não foram medidos
+> na mesma hora e no mesmo cenário, isso está escrito em vez de virar "ganho" (§7.1).
 
-### 7.1 Consumo na produção (8 câmeras, 6 detectando)
+### 7.1 Consumo na produção: por que as duas colunas NÃO podem ser comparadas
 
-| critério | antes (17h45) | depois | |
+A medida "depois" rodou às 23:25 com o mesmo `base-producao.mjs`. Os números saíram muito
+melhores — e é justamente por isso que eles **não entram como ganho**:
+
+| critério | 17:46 (dia) | 23:25 (noite) | |
 |---|---:|---:|---|
-| CPU do detector, parado | 133,3 | — | % de um núcleo |
-| CPU do detector, normal | 130,2 | — | |
-| CPU do detector, econômico | 163,8 | — | |
-| CPU do gateway, normal | 8,0 | — | |
-| GPU do detector, econômico | 14,1 | — | % |
-| RAM privada do detector | 681–701 MB | — | |
-| RAM livre da máquina | 579–661 MB | — | |
-| rede, 8 câmeras normal | 20.304 kbps | — | |
-| rede, 8 câmeras econômico | 1.363 kbps | — | |
+| CPU do detector, parado | 136,1 | 47,1 | % de um núcleo |
+| CPU do detector, normal | 125,7 | 62,7 | |
+| CPU do detector, econômico | 161,5 | 62,3 | |
+| CPU do gateway, normal | 8,1 | 2,9 | |
+| CPU da máquina, econômico | 55,3 | 13,1 | % |
+| GPU do detector, econômico | 14,4 | 3,5 | % |
+| RAM privada do detector | 679–701 MB | 721–755 MB | |
+| RAM livre da máquina | 583–625 MB | 1.078–1.426 MB | |
+| rede, 8 câmeras normal | 20.322 kbps | 15.741 kbps | |
+| rede, 8 câmeras econômico | 1.368 kbps | 1.296 kbps | |
+
+Às 17h46 havia movimento em quase todas as cenas: o portão de movimento abre, os canais 1 e 2
+sobem para 10 det/s com veículo andando e o JPEG de cena cheia pesa mais. Às 23h25 as cenas estão
+paradas e o modelo é outro (26s INT8 da noite no lugar do 26n do dia) — o que também explica a RAM
+privada **maior**. É o cenário que mudou, não o código. O `CLAUDE.md` é explícito: *nunca comparar
+horários diferentes*. Fica registrado como retrato de cada hora, não como antes × depois.
+
+**O que esta rodada mudou no consumo da produção, por construção: nada.** Todas as chaves novas
+entraram **desligadas** (`ZELO_HISTERESE_*` em 0/0,20) ou no valor que já era o de hoje
+(`ZELO_ECON_PRESET=veryfast`, modo de recursos "híbrido" começando na escolha do dono). O ganho
+medido da rodada está onde dá para medir intercalado, na pilha: §7.2 (vista "Escolher"), §7.3
+(painel no navegador) e §6.3 (celular em rede móvel).
 
 ### 7.2 Consumo com a vista "Escolher" (medido na pilha, 8 × 3 câmeras)
 
@@ -458,3 +474,66 @@ vigia a casa do cliente:
 O caminho certo é a etapa `deteccao` da bateria, que roda os dois modelos nas gravações de todas
 as câmeras e **gera recortes para conferir a olho** — que é como o projeto decide precisão.
 Trocar o modelo é `ZELO_MODEL_NOITE=yolo26s_512x320`, uma linha do `.env`, e volta igual.
+
+
+### 8.7 Os dois modelos no MESMO quadro: onde eles discordam
+
+`compara_modelos.py` roda os dois modelos em cada quadro e separa o que **só um** vê. Além da
+contagem de caixas, conta **cobertura**: quantos quadros têm pelo menos uma caixa daquela classe —
+que é o que decide de verdade, porque a zona dispara por quadro com PESSOA, não por quantidade de
+caixas no quadro. Gravações desta noite, 3 min a 5 Hz, entrada em 0,35.
+
+**Canal 2 (o caminhão do print), 861 quadros:**
+
+| classe | os dois veem | só o INT8 de hoje | só o 512×320 |
+|---|---:|---:|---:|
+| quadros com CARRO | 253 | **0** | **409** |
+| quadros com PESSOA | 0 | 1 | 6 |
+| quadros com MOTO | 0 | 0 | 7 |
+
+O modelo de hoje cobre 253 quadros dos 662 em que há veículo; o novo cobre os 662. **Não há um
+único quadro em que o modelo de hoje veja um veículo que o novo não veja.** É o fim da discussão
+sobre o canal 2.
+
+**Canal 1, 868 quadros:**
+
+| classe | os dois veem | só o INT8 de hoje | só o 512×320 |
+|---|---:|---:|---:|
+| quadros com CARRO | **868** | 0 | 0 |
+| quadros com PESSOA | 106 | 31 | 25 |
+| quadros com MOTO | 2 | 2 | 1 |
+
+Veículo: **empate perfeito** — os dois cobrem todos os 868 quadros. Pessoa: 137 quadros contra
+131, 6 quadros de diferença em 868 (0,7%). Os dois perdem pessoa em momentos **diferentes**, e os
+recortes mostram os dois lados com gente de verdade: o de hoje perde uma pessoa de costas a 2 m da
+lente (0,83 de confiança no novo), o novo perde um pedestre no meio da rua (0,71 no de hoje). Não
+é "o novo perde 8% das pessoas": é ruído de borda, com o novo ganhando em veículo e perdendo
+empate em pessoa.
+
+Falta medir o terceiro sinal antes de trocar: **falso positivo em cena vazia**, nas câmeras 5, 6 e
+8 (o modelo da noite vale para todas). Entra com as gravações de 10 minutos desta noite.
+
+
+### 8.8 `tolera 1 falha`: medida nos dois canais e DECIDIDA — fica desligada
+
+A variante `U` (`ZELO_HISTERESE_FALHAS=1`, metade do custo de `T`) rodada A·U·U·A nos canais 1 e 2,
+com a verdade em 0,20 (a correção de viés da §8.2), 3 min cada:
+
+| | canal 1 A | canal 1 U | canal 2 A | canal 2 U |
+|---|---:|---:|---:|---:|
+| perdeu enquadramento | 26,2% | **23,6%** | 27,0% | **24,3%** |
+| IoU mediano | 0,590 | **0,610** | 0,634 | 0,636 |
+| IoU no pior décimo | 0,339 | **0,397** | 0,069 | **0,193** |
+| objeto sem caixa | 2,3% | **2,0%** | 8,8% | **6,8%** |
+| piscadas | 4 | **3** | 2 | **0** |
+| caixas mostradas | 6.504 | 7.000 | 1.007 | 1.081 |
+| **caixas fantasmas** | 164 (2,5%) | **229 (3,3%)** | 206 (20,5%) | **273 (25,3%)** |
+
+Todo indicador de "a caixa acompanha o objeto" melhora — e o fantasma sobe em 33–40%. A regra de
+aceitação escrita antes da medida (no cabeçalho de `ab-histerese-anda.sh`) é clara: *só entra por
+padrão se piscadas e sem-caixa caírem SEM os fantasmas subirem*. **Sobem. Então fica desligada**
+(`ZELO_HISTERESE_FALHAS=0`), disponível para o dono ligar com uma linha do `.env`.
+
+E o motivo de ela parecer tão boa no canal 2 é o mesmo da §8.4: a verdade ali é o próprio modelo
+INT8, que perde o caminhão. Segurar a caixa compensa o modelo — remendo. **O conserto é o modelo**,
+não a regra; por isso a §8.6/§8.7 é o caminho e esta chave não.

@@ -37,7 +37,9 @@ from zelo_detector.estabiliza import ENTRA  # noqa: E402
 from zelo_detector.model import Model  # noqa: E402
 
 CASA = 0.3  # IoU para considerar que os dois viram o MESMO objeto
-MAX_RECORTES = 30
+# Limite POR (lado, classe): um teto global de 30 era gasto todo nos CARRO do começo do vídeo
+# e não sobrava nenhum recorte de PESSOA — justo a classe que decide (zona e campainha).
+MAX_POR_CASO = 12
 
 
 def iou(a, b) -> float:
@@ -57,6 +59,7 @@ def main() -> int:
     ap.add_argument("--hz", type=float, default=5.0)
     ap.add_argument("--recortes", default="")
     ap.add_argument("--saida", default="")
+    ap.add_argument("--max-recortes", type=int, default=MAX_POR_CASO, help="por lado e classe")
     a = ap.parse_args()
     psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
 
@@ -73,7 +76,12 @@ def main() -> int:
     so_a: Counter = Counter()
     so_b: Counter = Counter()
     ambos: Counter = Counter()
-    recortes = 0
+    # Cobertura: QUADROS com pelo menos uma caixa da classe. É o que decide de verdade —
+    # a zona dispara por quadro com PESSOA, não por quantidade de caixas no quadro.
+    cob_a: Counter = Counter()
+    cob_b: Counter = Counter()
+    cob_ambos: Counter = Counter()
+    recortes: Counter = Counter()
     t0 = None
     prox = 0.0
     quadros = 0
@@ -92,16 +100,24 @@ def main() -> int:
         da = [d for d in A.infer(img, ENTRA) if d.conf >= ENTRA]
         db = [d for d in B.infer(img, ENTRA) if d.conf >= ENTRA]
         quadros += 1
+        ca, cb = {d.cls for d in da}, {d.cls for d in db}
+        for k in ca | cb:
+            if k in ca and k in cb:
+                cob_ambos[k] += 1
+            elif k in ca:
+                cob_a[k] += 1
+            else:
+                cob_b[k] += 1
         for d in da:
             if any(o.cls == d.cls and iou(o, d) >= CASA for o in db):
                 ambos[d.cls] += 1
             else:
                 so_a[d.cls] += 1
-                recortes = _corte(pasta, img, d, nome, r, "soA", recortes)
+                _corte(pasta, img, d, nome, r, "soA", recortes, a.max_recortes)
         for d in db:
             if not any(o.cls == d.cls and iou(o, d) >= CASA for o in da):
                 so_b[d.cls] += 1
-                recortes = _corte(pasta, img, d, nome, r, "soB", recortes)
+                _corte(pasta, img, d, nome, r, "soB", recortes, a.max_recortes)
     c.close()
 
     res = {
@@ -112,7 +128,10 @@ def main() -> int:
         "ambos": dict(ambos),
         "so_a": dict(so_a),
         "so_b": dict(so_b),
-        "recortes": recortes,
+        "cob_ambos": dict(cob_ambos),
+        "cob_so_a": dict(cob_a),
+        "cob_so_b": dict(cob_b),
+        "recortes": sum(recortes.values()),
     }
     print(json.dumps(res, ensure_ascii=False), flush=True)
     if a.saida:
@@ -121,18 +140,18 @@ def main() -> int:
     return 0
 
 
-def _corte(pasta, img, d, nome, r, tag, n) -> int:
+def _corte(pasta, img, d, nome, r, tag, n: Counter, teto: int) -> None:
     """Recorte com uma folga em volta, para dar contexto a quem confere."""
-    if pasta is None or n >= MAX_RECORTES:
-        return n
+    if pasta is None or n[tag, d.cls] >= teto:
+        return
     alt, larg = img.shape[:2]
     fx, fy = 0.25 * d.w * larg, 0.25 * d.h * alt
     x1, y1 = max(0, int(d.x * larg - fx)), max(0, int(d.y * alt - fy))
     x2, y2 = min(larg, int((d.x + d.w) * larg + fx)), min(alt, int((d.y + d.h) * alt + fy))
     if x2 - x1 < 12 or y2 - y1 < 12:
-        return n
+        return
     cv2.imwrite(str(pasta / f"{nome}-{tag}-{d.cls}-{r:07.1f}s-{d.conf:.2f}.jpg"), img[y1:y2, x1:x2])
-    return n + 1
+    n[tag, d.cls] += 1
 
 
 if __name__ == "__main__":
