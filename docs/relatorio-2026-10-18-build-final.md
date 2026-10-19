@@ -251,4 +251,75 @@ CPU por par de lentes **9,7 → 5,3 ms** (−45%), saídas idênticas (diferenç
 **+110 MB de RAM**. O dono decidiu em 18/10: não entra. Com a RAM apertada o rumo é devolver
 memória, não gastar.
 
-> O A/B das caixas dos canais 1 e 2 e o antes × depois fechado entram aqui em seguida.
+## 7. Antes × depois, critério por critério
+
+> A coluna "depois" da produção é medida com o MESMO `base-producao.mjs`, depois do reinício
+> formal, para ser comparável. O que já está medido está preenchido; o resto entra no fim.
+
+### 7.1 Consumo na produção (8 câmeras, 6 detectando)
+
+| critério | antes (17h45) | depois | |
+|---|---:|---:|---|
+| CPU do detector, parado | 133,3 | — | % de um núcleo |
+| CPU do detector, normal | 130,2 | — | |
+| CPU do detector, econômico | 163,8 | — | |
+| CPU do gateway, normal | 8,0 | — | |
+| GPU do detector, econômico | 14,1 | — | % |
+| RAM privada do detector | 681–701 MB | — | |
+| RAM livre da máquina | 579–661 MB | — | |
+| rede, 8 câmeras normal | 20.304 kbps | — | |
+| rede, 8 câmeras econômico | 1.363 kbps | — | |
+
+### 7.2 Consumo com a vista "Escolher" (medido na pilha, 8 × 3 câmeras)
+
+| critério | 8 ao vivo | 3 ao vivo | ganho |
+|---|---:|---:|---:|
+| rede, normal | 20.754 kbps | 10.384 kbps | **−50%** |
+| rede, econômico | 1.630 kbps | 845 kbps | **−48%** |
+| CPU da máquina, normal | 27,6% | 18,7% | **−8,9 pontos** |
+| GPU do detector, econômico | 16,5% | 14,4% | −2,1 pontos |
+| q/s das câmeras vistas | 13,9 | **15,0** | +1,1 |
+
+### 7.3 Painel no navegador (econômico, 8 câmeras, Edge)
+
+| critério | antes | depois | |
+|---|---:|---:|---|
+| CPU do navegador | 108,3% | 108,3% | a cópia rejeitada custaria 111,0% |
+| RAM do navegador | 379,5 MB | 379,5 MB | a cópia rejeitada custaria 398,0 MB |
+| tarefas da página | 194,3 ms/s | 194,3 ms/s | a cópia custaria 210,2 |
+| tamanho do painel | 102.345 B | 102.870 B | +525 B (seletor + legenda) |
+
+### 7.4 Quadros por segundo por câmera (produção)
+
+| câmera | antes | origem | |
+|---|---:|---:|---|
+| 1 Canal 1 | 14,7 | 15 | paga o ritmo rápido das caixas |
+| 2 Canal 2 | 14,6 | 15 | idem |
+| 3 Canal 3 | 15,0 | 15 | no teto |
+| 4 Canal 4 | 15,0 | 15 | no teto |
+| 5 Chácara | 14,9 | 15,2 | no teto |
+| 6 Garagem | 12,5 | **12,1** | **limite da câmera** |
+| 7 Recanto | 12,0 | **12,1** | **limite da câmera** |
+| 8 Casa da Roça | 12,5 | **12,0** | **limite da câmera** |
+
+O Zelo entrega tudo o que as câmeras mandam. Não há FPS a ganhar no Zelo.
+
+### 7.5 Confiabilidade
+
+| critério | antes | depois | |
+|---|---:|---:|---|
+| push, conexão quente | 5 ms (pior 17) | igual | nada a mexer |
+| push, sem aquecer | 13 ms (pior 428) | igual | mostra o valor do aquecimento |
+| queda de câmera (4, 7, 12 s) | 8/8 voltam, 472–554 ms | igual | pior caso 646 ms |
+| buracos no 4G bom | 0 | — | três perfis de rede |
+| buracos no 4G médio | 2–8,5 (pior 3.758 ms) | — | **ponto aberto** |
+
+### 7.6 Testes
+
+| | antes | depois |
+|---|---:|---:|
+| painel | 44 | **54** |
+| gateway | 81 | 81 |
+| detector (arquivos) | 17 | **18** |
+
+> O A/B das caixas dos canais 1 e 2 entra aqui em seguida.
