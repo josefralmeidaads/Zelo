@@ -869,3 +869,37 @@ variável continua sorteio de verdade. É o mesmo tipo de armadilha já registra
 Um segundo cuidado que a varredura ensinou: a corrida tem de ter **a mesma forma** da que
 reproduziu o problema (os dois perfis em sequência, 4906 e depois 4902). Medindo só o 4902, logo
 depois do aquecimento, a pilha nem chega a apertar.
+
+### 16.4 O resgate do quadro-chave: medido de verdade e REJEITADO
+
+Com a causa provada, a correção proposta na §9 (deixar passar o quadro-chave da câmera que está no
+escuro) foi medida como manda o projeto: **A·B·B·A, mesma semente de rede, os dois perfis em
+sequência**, 60 s cada.
+
+| | A (sem resgate) | **B (com resgate)** |
+|---|---|---|
+| tempo total de câmera no escuro | 194,5 s · **140,0 s** | **224,8 s · 223,7 s** |
+| buracos de mais de 1 s (dois perfis) | 22 · 12 | **34 · 35** |
+| pior buraco | 2.585 / 2.250 ms · 4.030 / 0 ms | 2.988 / 3.181 ms · 2.616 / 3.778 ms |
+| q/s por câmera | 13,2 / 12,8 · 12,9 / 13,8 | 12,6 / 12,8 · 13,3 / 12,0 |
+
+**O resgate piora.** Os dois blocos B deram 224,8 e 223,7 s de escuro — acima dos dois blocos A
+(194,5 e 140,0) — e o dobro de buracos. É consistente nos dois blocos, o que o ruído entre blocos
+A (que variaram 140 a 194 s) não explica.
+
+E faz sentido: empurrar um quadro de 30 KB num caminho que já está com fila **aumenta** o que está
+em voo, a confirmação demora mais, a janela encolhe mais, e a câmera seguinte perde pacote. O
+resgate tira uma câmera do escuro às custas de empurrar as outras para lá. É um laço, não um
+conserto.
+
+**Fica fora**, agora com número e não por falta de prova. O patch continua guardado em
+`medicoes/2026-10-18_resgate-chave/` com este resultado anotado — para ninguém tentar de novo.
+
+### 16.5 O que a medida aponta como próximo suspeito
+
+O espião mostra o que realmente acontece: um engasgo de **400 ms** da rádio, a cada ~6 s no perfil,
+faz o atraso de fila passar de `ALVO_H264_MS` (800 ms) e a janela **encolher ao mínimo** — e aí as
+oito câmeras perdem pacote juntas. Mas um engasgo de rádio **não é congestionamento**: nada ficou
+na fila, o caminho simplesmente parou e voltou. O controle de atraso lê os dois do mesmo jeito.
+
+É esse o próximo experimento, e é de uma constante só.

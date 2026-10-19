@@ -10,8 +10,9 @@
 # entre dois resgates) medindo de verdade. Cada variante troca duas constantes do `fluxo.ts`,
 # reconstrói e mede. A escolha final volta para o código e entra com A·B·B·A.
 #
-# Uso: bash scripts/bateria/varre-resgate.sh "A 0 0" "B1 1 250" "B2 1 700" ...
-#      (nome, chaves recusadas antes de resgatar — 0 = sem resgate —, ms entre resgates)
+# Uso: bash scripts/bateria/varre-resgate.sh "A 0 0 800" "B1 1 250 800" "C 0 0 1500" ...
+#      (nome; chaves recusadas antes de resgatar, 0 = sem resgate; ms entre resgates;
+#       ALVO_H264_MS, o atraso de fila que faz a janela encolher)
 set -u
 cd "$(dirname "$0")/../.."
 B=scripts/bateria
@@ -26,7 +27,7 @@ trap restaura EXIT
 
 for cfg in "$@"; do
   set -- $cfg
-  nome=$1; neg=$2; entre=$3
+  nome=$1; neg=$2; entre=$3; alvo=${4:-800}
   restaura
   if [ "$neg" = 0 ]; then
     # sem resgate: a condição nunca passa
@@ -35,7 +36,8 @@ for cfg in "$@"; do
     sed -i "s/if ((this.#chavesNegadas.get(canal) ?? 0) < [0-9]*) return false;/if ((this.#chavesNegadas.get(canal) ?? 0) < $neg) return false;/" "$F"
     sed -i "s/const RESGATE_ENTRE_MS = [0-9_]*;/const RESGATE_ENTRE_MS = $entre;/" "$F"
   fi
-  echo "== $nome (negadas>=$neg, entre=${entre}ms) $(date +%T)"
+  sed -i "s/^export const ALVO_H264_MS = [0-9_]*;/export const ALVO_H264_MS = $alvo;/" "$F"
+  echo "== $nome (negadas>=$neg, entre=${entre}ms, alvo=${alvo}ms) $(date +%T)"
   node scripts/build-se-mudou.mjs > /dev/null 2>&1
   SEG="$SEG" SEMENTE="${SEMENTE:-7}" bash $B/buraco-4g.sh "$nome" "$PORTAS" > "$O/corrida-$nome.log" 2>&1
   grep -o '"buracos_1s":[0-9]*,"pior_buraco_ms":[0-9]*' "$O/medida-$nome.jsonl" | tail -1
