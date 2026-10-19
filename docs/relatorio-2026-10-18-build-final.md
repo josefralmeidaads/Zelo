@@ -1022,3 +1022,85 @@ do dono e só protege (nunca SOBE o alvo por conta própria); **Automático** bu
 8 testes novos só para essa decisão (`test/alvo.test.ts`), 89 no gateway e 54 no painel. Um
 defeito meu achado aqui: a primeira janela de medida do ritmo contava desde que o processo subiu,
 e um painel recém-aberto parecia apertado — corrigido.
+
+## 17. Ônibus e caminhão: o rótulo que faltava (19/10)
+
+Relato do dono, com print: o ônibus escolar parado nos canais 1 e 2 aparece como **"CARRO 93%"**.
+São **duas** causas diferentes, e as duas foram medidas antes de qualquer linha de código.
+
+### 17.1 Ônibus não tinha rótulo nenhum
+
+O COCO tem classe própria para ônibus (`bus`, 5) e o Zelo só dava rótulo ao `truck` (7). Medido na
+gravação de 1 minuto do print: **166 detecções de `bus`, com 0,81 a 0,94 de confiança** e altura
+sempre entre 0,70 e 0,72 do quadro, nos dois canais. Sem rótulo, virava CARRO.
+
+Agora `bus` → **ONIBUS**, pelo mesmo caminho do caminhão: uma comparação de inteiro por detecção.
+
+### 17.2 A régua da noite não enchia — e a razão é uma armadilha circular
+
+O `porte.py` decide caminhão × caminhonete pelo TAMANHO: a altura do veículo contra a altura de um
+carro **naquela faixa da imagem**. Essa régua é aprendida com os carros que a câmera vê. Medido nas
+gravações da noite:
+
+| | canal 1, noite | canal 2, noite | canal 1, dia |
+|---|---|---|---|
+| caixas de CARRO | 1.152 | 190 | 495 |
+| **já com rótulo de caminhão** | **100%** | **100%** | 2% |
+| amostras na régua, nas 10 faixas | **0** | **0** | 142 |
+
+`aprende()` ignora quem já tem rótulo — e à noite, naqueles canais, **só passa caminhão**. A régua
+nunca enchia, `razao()` devolvia `None` e o rótulo era apagado de todos. *O sistema precisava de um
+carro para reconhecer um caminhão, e ali não passa carro.*
+
+**Dois consertos, os dois de custo zero:**
+
+1. **A régua é guardada por câmera** (`.zelo-porte.json`, 10 números, gravada de 5 em 5 min) e
+   semeia as faixas vazias na partida seguinte. Ela é **geometria, não luz**: um carro naquele
+   ponto da rua tem a mesma altura ao meio-dia e à meia-noite. A medida de hoje empurra a semente
+   para fora sozinha (a fila tem tamanho fixo).
+2. **Faixa sem medida sai da RETA** das faixas medidas, em vez da média das duas vizinhas — que
+   exigia as duas. No canal 1 a câmera tinha régua na faixa 2 e os caminhões da noite estavam nas
+   faixas 3 e 5: não havia resposta. A altura cresce quase em linha reta com a faixa, porque faixa
+   é distância; com duas faixas medidas em qualquer lugar já há reta.
+
+### 17.3 O piso de confiança do rótulo, calibrado com medida
+
+Com a régua de volta, a razão do caminhão do canal 2 deu **1,67** — bem acima do `LIMIAR` de 1,55.
+Mesmo assim o rótulo sumia em 69% dos quadros: o que cortava era `CONF_ROTULO = 0,50`, e à noite
+aquele caminhão fica em 0,42–0,45. Uma passada pelas gravações da noite, vários pisos:
+
+| noite | caixas que o modelo rotulou | 0,50 | 0,45 | 0,40 | **0,35** |
+|---|---:|---:|---:|---:|---:|
+| canal 1 | 2.948 | 2.947 | 2.948 | 2.948 | **2.948** |
+| **canal 2** | 633 | 195 | 306 | 459 | **633** |
+| canal 3 (caminhonete no depósito) | 1.341 | 0 | 0 | 0 | **0** |
+| canal 6 (garagem) | 347 | 0 | 0 | 0 | **0** |
+| canal 8 | 0 | 0 | 0 | 0 | **0** |
+
+Baixar o piso **só acrescenta rótulo onde é caminhão de verdade**. Nos canais 3 e 6 o teste de
+tamanho barra tudo em qualquer piso. Quem separa caminhão de caminhonete é a **razão**, não a
+confiança — e a confiança já foi filtrada na entrada (0,35). Piso novo: **0,35**.
+
+### 17.4 Antes × depois
+
+| gravações da noite | antes | depois |
+|---|---:|---:|
+| canal 1, quadros com o rótulo | 0 de 2.948 | **2.947** |
+| canal 2, quadros com o rótulo | 0 de 633 | **633** |
+| canal 3, 6 e 8 (sem caminhão) | 0 | **0** |
+
+Conferido a olho, com os três recortes em `medicoes/2026-10-19_porte/`: o ônibus escolar sai
+**ÔNIBUS 0,93**, o caminhão do canal 2 à noite sai **CAMINHÃO 0,42**, e a caminhonete do depósito
+do canal 3 continua **CARRO 0,84**, sem rótulo.
+
+### 17.5 O que custou
+
+| | |
+|---|---|
+| banco de prova do `ajusta()` | **10,9 µs** por quadro de 6 caixas |
+| com 6 câmeras a 10 inferências/s | **0,065% de um núcleo** |
+| memória | 10 números por câmera, em disco |
+| produção, antes × depois na mesma hora (10:37 × 10:47) | nenhum eixo piorou |
+
+A queda de CPU que aparece entre as duas medidas da produção (114,8 → 67,8 no normal) **não é
+mérito do conserto** — é a rua mais vazia às 10:47. O custo de verdade é o do banco de prova.
