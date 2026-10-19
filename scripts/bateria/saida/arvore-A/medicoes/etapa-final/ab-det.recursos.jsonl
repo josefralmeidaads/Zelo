@@ -1,8 +1,0 @@
-{"rotulo":"det0-jpeg-r1","detector_cpu":216.5,"detector_priv_mb":674,"gateway_cpu":14.2,"gateway_mb":67,"detector_mb":333}
-{"rotulo":"det0-h264-r1","detector_cpu":165.3,"detector_priv_mb":706,"gateway_cpu":8.1,"gateway_mb":67,"detector_mb":352}
-{"rotulo":"det1-jpeg-r1","detector_cpu":209.9,"detector_priv_mb":678,"gateway_cpu":12.8,"gateway_mb":59,"detector_mb":346}
-{"rotulo":"det1-h264-r1","detector_cpu":209.6,"detector_priv_mb":730,"gateway_cpu":10.3,"gateway_mb":66,"detector_mb":390}
-{"rotulo":"det0-jpeg-r2","detector_cpu":219.2,"detector_priv_mb":679,"gateway_cpu":15.1,"gateway_mb":62,"detector_mb":343}
-{"rotulo":"det0-h264-r2","detector_cpu":167.4,"detector_priv_mb":707,"gateway_cpu":9.4,"gateway_mb":66,"detector_mb":243}
-{"rotulo":"det1-jpeg-r2","detector_cpu":160.1,"detector_priv_mb":677,"gateway_cpu":9.8,"gateway_mb":65,"detector_mb":343}
-{"rotulo":"det1-h264-r2","detector_cpu":198.1,"detector_priv_mb":726,"gateway_cpu":9.1,"gateway_mb":68,"detector_mb":386}

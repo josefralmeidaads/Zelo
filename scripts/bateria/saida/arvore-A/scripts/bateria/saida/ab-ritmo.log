@@ -1,4 +1,0 @@
-{"lado":"A","vars":"ZELO_DETECT_RAPIDO=","rodada":0,"hora":"03:24:36","r":{"detector_cpu":27.5,"detector_priv_mb":618,"gateway_cpu":0.4,"gateway_mb":62,"detector_mb":237}}
-{"lado":"B","vars":"ZELO_DETECT_RAPIDO=1,2","rodada":1,"hora":"03:29:50","r":{"detector_cpu":34.2,"detector_priv_mb":613,"gateway_cpu":0.3,"gateway_mb":65,"detector_mb":284}}
-{"lado":"B","vars":"ZELO_DETECT_RAPIDO=1,2","rodada":2,"hora":"03:35:08","r":{"detector_cpu":33.4,"detector_priv_mb":623,"gateway_cpu":0.3,"gateway_mb":56,"detector_mb":139}}
-{"lado":"A","vars":"ZELO_DETECT_RAPIDO=","rodada":3,"hora":"03:40:22","r":{"detector_cpu":26.9,"detector_priv_mb":612,"gateway_cpu":0.3,"gateway_mb":57,"detector_mb":143}}
