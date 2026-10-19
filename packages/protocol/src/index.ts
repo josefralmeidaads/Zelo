@@ -571,11 +571,26 @@ export type ModoRecursos = "manual" | "hibrido" | "automatico";
 export const PRESETS_ECON = ["veryfast", "superfast", "ultrafast"] as const;
 export type PresetEcon = (typeof PRESETS_ECON)[number];
 
+/**
+ * Quanto vídeo parado no caminho o econômico tolera, em ms — a outra troca do ao vivo, medida em
+ * 19/10 (§16 do relatório de 18/10). Aqui quem puxa para lados opostos são a TRAVADA e o ATRASO:
+ *   1500  o engasgo da rádio (400 ms a cada ~6 s no 4G de banda média) passa sem derrubar a
+ *         janela: buracos de mais de 1 s 33 → 0 nos sete perfis, e os quadros/s sobem.
+ *    800  menos vídeo na fila, menos atraso: num enlace que já não entrega (4G de 1 Mbps, 2,7 q/s
+ *         por câmera) o 1500 dobra o atraso sem dar um quadro a mais.
+ * Por painel: o celular no 4G e o painel do PC no cabo não precisam da mesma escolha.
+ */
+export const ALVOS_ECON = [1500, 800] as const;
+export type AlvoEcon = (typeof ALVOS_ECON)[number];
+
 export interface RecursosEstado {
   modo: ModoRecursos;
   preset: PresetEcon; // em vigor agora
   escolha: PresetEcon; // o que o dono pôs (teto do híbrido)
   motivo?: string; // por que está onde está ("CPU 92%", "rede perdendo 30%", "máquina folgada")
+  alvo?: AlvoEcon; // em vigor para ESTE painel agora
+  alvoEscolha?: AlvoEcon; // o que o dono pôs (ponto de partida do híbrido)
+  alvoMotivo?: string; // "escolha do dono", "o caminho não leva o vídeo (2,6 q/s por câmera)"
 }
 
 /** detector/gateway -> painéis: o modo de recursos e o preset em vigor. */
@@ -588,6 +603,7 @@ export interface RecursosModoMsg {
   type: "recursosModo";
   modo?: ModoRecursos;
   preset?: PresetEcon;
+  alvo?: AlvoEcon;
 }
 
 export type ServerMsg =

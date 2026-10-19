@@ -71,6 +71,7 @@
  */
 export const ALVO_MS = 300;
 const _alvoH264 = Number(process.env.ZELO_ALVO_H264_MS);
+/** Ponto de partida de todo painel; cada um pode ficar noutro alvo (ver `alvoH264`). */
 export const ALVO_H264_MS =
   Number.isFinite(_alvoH264) && _alvoH264 >= 300 && _alvoH264 <= 5_000 ? _alvoH264 : 800;
 /** Janela mínima: um quadro JPEG / um quadro-chave do DVR (~32 KB). */
@@ -96,6 +97,12 @@ const BASE_MAX_MS = 1_500;
 export class Fluxo {
   /** Este painel recebe o H.264 do DVR (true) ou JPEG (false). */
   h264 = false;
+  /**
+   * Vídeo parado no caminho que ESTE painel tolera no econômico, em ms. Por painel porque o
+   * celular no 4G e o painel do PC no cabo não precisam da mesma escolha: quem decide é o modo
+   * de recursos, no `index.ts`.
+   */
+  alvoH264 = ALVO_H264_MS;
 
   #env = 0; // quadros mandados
   #rec: number | null = null; // quadros confirmados (null = painel que não confirma)
@@ -117,6 +124,12 @@ export class Fluxo {
   #periodoEm = 0;
   readonly #esperaChave = new Set<number>();
   #ultimoEnvio = 0;
+  // Quadros mandados na janela atual, para medir o ritmo que o caminho está aguentando. É o
+  // sinal que separa "a rede engasga" de "a rede não leva o vídeo": no 4G de banda média o
+  // painel recebe 12 a 14 q/s por câmera; no de 1 Mbps, 2,4 a 3,3.
+  #naJanela = 0;
+  #janelaEm = 0;
+  #taxa = 0;
   descartados = 0;
 
   /** O painel passou a ver estas câmeras, neste formato. H.264 começa em quadro-chave. */
@@ -178,7 +191,7 @@ export class Fluxo {
     const confirmados = this.#bytesRec - antes;
     this.#rec = n;
 
-    const alvo = this.h264 ? ALVO_H264_MS : ALVO_MS;
+    const alvo = this.h264 ? this.alvoH264 : ALVO_MS;
     const extra = idaEVolta - this.base; // quanto este quadro esperou em fila no caminho
     const emVoo = this.#bytesEnv - this.#bytesRec;
     if (extra > alvo) {
@@ -267,8 +280,27 @@ export class Fluxo {
     return true;
   }
 
+  /** Quadros por segundo que este painel está recebendo (média da última janela de ~5 s). */
+  taxa(agora: number): number {
+    if (this.#janelaEm === 0) {
+      // 1ª chamada: a janela começa AGORA. Sem isto o `dt` seria o tempo desde que o processo
+      // subiu e o ritmo sairia perto de zero — o painel recém-aberto pareceria apertado.
+      this.#janelaEm = agora;
+      this.#naJanela = 0;
+      return 0;
+    }
+    const dt = agora - this.#janelaEm;
+    if (dt >= JANELA_BASE_MS) {
+      this.#taxa = (this.#naJanela * 1000) / dt;
+      this.#naJanela = 0;
+      this.#janelaEm = agora;
+    }
+    return this.#taxa;
+  }
+
   #conta(bytes: number, agora: number): void {
     this.#env++;
+    this.#naJanela++;
     this.#bytesEnv += bytes;
     const emVoo = this.#bytesEnv - this.#bytesRec;
     if (emVoo > this.#pico) this.#pico = emVoo;

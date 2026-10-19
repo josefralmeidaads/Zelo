@@ -916,6 +916,7 @@ export function App() {
                       ...state.recursos,
                       onModo: (modo) => send({ type: "recursosModo", modo }),
                       onPreset: (preset) => send({ type: "recursosModo", preset }),
+                      onAlvo: (alvo) => send({ type: "recursosModo", alvo }),
                     }
                   : undefined
               }

@@ -1,4 +1,5 @@
 import type {
+  AlvoEcon,
   DetectGroup,
   FpsVivo,
   GruposCanal,
@@ -36,7 +37,11 @@ interface Props {
   // Quadros por segundo do ao vivo normal (vale para todos os aparelhos).
   fps?: VideoNormal & { onModo: (m: FpsVivo) => void; onRes: (r: ResVivo) => void };
   // Modo de recursos: quem decide as trocas de custo do ao vivo econômico.
-  recursos?: RecursosEstado & { onModo: (m: ModoRecursos) => void; onPreset: (p: PresetEcon) => void };
+  recursos?: RecursosEstado & {
+    onModo: (m: ModoRecursos) => void;
+    onPreset: (p: PresetEcon) => void;
+    onAlvo: (a: AlvoEcon) => void;
+  };
   comAnimais?: number[]; // câmeras com a opção "Cachorros"
 }
 
@@ -57,6 +62,12 @@ const PRESETS: { valor: PresetEcon; texto: string }[] = [
   { valor: "veryfast", texto: "Menos dados" },
   { valor: "superfast", texto: "Meio-termo" },
   { valor: "ultrafast", texto: "Menos CPU" },
+];
+// A outra troca do econômico, esta na REDE do aparelho: segurar mais vídeo no caminho tira as
+// travadas do 4G que engasga, mas atrasa a imagem. Medido em 19/10 (§16 do relatório).
+const ALVOS: { valor: AlvoEcon; texto: string; dica: string }[] = [
+  { valor: 1500, texto: "Menos travada", dica: "Segura até 1,5 s de vídeo no caminho: o 4G que engasga para de congelar" },
+  { valor: 800, texto: "Menos atraso", dica: "Segura até 0,8 s: a imagem chega mais na hora, e o 4G fraco congela mais" },
 ];
 
 const VIDEOS: { valor: ModoVideo; texto: string }[] = [
@@ -263,6 +274,41 @@ export function Ajustes({
           <p className="mt-2 text-xs text-muted-foreground">
             Em uso agora: {PRESETS.find((p) => p.valor === recursos.preset)?.texto ?? recursos.preset}
             {recursos.motivo ? ` (${recursos.motivo})` : ""}.
+          </p>
+          <h3 id="aj-alvo" className="mb-2 mt-3 font-medium">
+            Vídeo no celular
+          </h3>
+          <div className="grid grid-cols-2 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-labelledby="aj-alvo">
+            {ALVOS.map((a) => {
+              const ativo = (recursos.alvoEscolha ?? 1500) === a.valor;
+              return (
+                <button
+                  key={a.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={!conectado}
+                  title={a.dica}
+                  onClick={() => !ativo && recursos.onAlvo(a.valor)}
+                  className={`min-h-11 rounded-md px-1 text-sm md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {a.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            No 4G a rádio para por um instante de vez em quando. Segurando mais vídeo no caminho esse engasgo
+            passa sem travar a imagem — medido: as travadas de mais de 1 segundo sumiram e chegaram mais
+            quadros. Em troca, a imagem fica um pouco atrás do vivo. Num 4G muito fraco, onde o vídeo já não
+            passa, segurar mais só atrasa: aí vale <strong>Menos atraso</strong>. Nos modos Híbrido e
+            Automático o Zelo faz essa troca sozinho, por aparelho, olhando o que a rede está aguentando.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Neste aparelho agora: {ALVOS.find((a) => a.valor === recursos.alvo)?.texto ?? "—"}
+            {recursos.alvoMotivo ? ` (${recursos.alvoMotivo})` : ""}.
           </p>
         </section>
       )}

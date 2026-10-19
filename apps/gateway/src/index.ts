@@ -40,6 +40,7 @@ import {
   type TetoMsg,
   type RedeLentaMsg,
   type FpsMsg,
+  type AlvoEcon,
   type ModoRecursos,
   type PresetEcon,
   type RecursosMsg,
@@ -57,6 +58,7 @@ import { Locais } from "./locais.js";
 import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
 import { ALVO_H264_MS, Fluxo } from "./fluxo.js";
+import { AlvoPainel, type Decisao } from "./alvo.js";
 import { Espia } from "./espia.js";
 import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
 import { Licenca, chavePublica } from "./licenca.js";
@@ -187,6 +189,7 @@ interface EstadoSalvo {
   teto?: TetoModo; // quantas câmeras detectam ao mesmo tempo (ausente = "auto")
   recursos?: ModoRecursos; // modo de recursos (ausente = "hibrido"); ver detector/recursos.py
   preset?: PresetEcon; // preset de referência do econômico (ausente = "veryfast")
+  alvo?: AlvoEcon; // vídeo parado que o econômico tolera (ausente = ZELO_ALVO_H264_MS); ver alvo.ts
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
 }
 
@@ -362,6 +365,7 @@ function carregaEstado(): EstadoSalvo {
       res: resValida(s.res) ? s.res : "auto",
       recursos: modoRecursosValido(s.recursos) ? s.recursos : "hibrido",
       preset: presetValido(s.preset) ? s.preset : "veryfast",
+      ...(alvoValido(s.alvo) ? { alvo: s.alvo } : {}),
     };
   } catch {
     return padrao;
@@ -378,15 +382,33 @@ const semH264 = new Set<number>(); // câmeras sem ao vivo econômico (HEVC): ve
 const modoRecursosValido = (v: unknown): v is ModoRecursos =>
   v === "manual" || v === "hibrido" || v === "automatico";
 const presetValido = (v: unknown): v is PresetEcon => PRESETS_ECON.includes(v as PresetEcon);
+const alvoValido = (v: unknown): v is AlvoEcon => v === 1500 || v === 800;
+/** Escolha do dono para o alvo do econômico; sem escolha, o que veio do .env. */
+const alvoEscolhido = (): AlvoEcon => estado.alvo ?? (ALVO_H264_MS >= 1500 ? 1500 : 800);
+// Quem decide o alvo de cada painel (alvo.ts) e o que está valendo nele agora.
+const alvosPainel = new WeakMap<WebSocket, AlvoPainel>();
+const alvoAgora = new WeakMap<WebSocket, Decisao>();
 // Preset em vigor agora (o detector avisa quando o modo de recursos troca; detector/recursos.py).
 let recursosAgora: { preset: PresetEcon; motivo?: string } = { preset: "veryfast" };
-const msgRecursos = (): RecursosMsg => ({
-  type: "recursos",
-  modo: estado.recursos ?? "hibrido",
-  escolha: estado.preset ?? "veryfast",
-  preset: recursosAgora.preset,
-  ...(recursosAgora.motivo ? { motivo: recursosAgora.motivo } : {}),
-});
+const msgRecursos = (ws?: WebSocket): RecursosMsg => {
+  // O alvo é POR PAINEL (o celular no 4G e o PC no cabo não vivem a mesma rede), então esta
+  // mensagem sai para cada um com o dele; sem painel, vale a escolha do dono.
+  const d = ws ? alvoAgora.get(ws) : undefined;
+  return {
+    type: "recursos",
+    modo: estado.recursos ?? "hibrido",
+    escolha: estado.preset ?? "veryfast",
+    preset: recursosAgora.preset,
+    ...(recursosAgora.motivo ? { motivo: recursosAgora.motivo } : {}),
+    alvo: d?.alvo ?? alvoEscolhido(),
+    alvoEscolha: alvoEscolhido(),
+    alvoMotivo: d?.motivo ?? "escolha do dono",
+  };
+};
+/** Manda a cada painel o estado de recursos COM o alvo dele. */
+function espalhaRecursos(): void {
+  for (const [ws] of clients) if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msgRecursos(ws)));
+}
 const tetoValido = (v: unknown): v is TetoModo => v === 4 || v === 5 || v === 6 || v === "auto";
 const msgVideo = (): FpsMsg => ({
   type: "fps",
@@ -497,6 +519,7 @@ const hello = (): HelloMsg => ({
   recursos: {
     modo: estado.recursos ?? "hibrido",
     escolha: estado.preset ?? "veryfast",
+    alvoEscolha: alvoEscolhido(),
     preset: recursosAgora.preset,
     ...(recursosAgora.motivo ? { motivo: recursosAgora.motivo } : {}),
   },
@@ -1040,7 +1063,7 @@ detector.on("message", (msg: ServerMsg) => {
   if (msg.type === "recursos") {
     // o detector diz o preset em vigor; a escolha (modo e preset de referência) é do estado salvo
     recursosAgora = { preset: msg.preset, ...(msg.motivo ? { motivo: msg.motivo } : {}) };
-    broadcast(msgRecursos());
+    espalhaRecursos();
     logHora(`[recursos] econômico no preset ${msg.preset} (${estado.recursos ?? "hibrido"}: ${msg.motivo ?? "-"})`);
     return;
   }
@@ -1152,6 +1175,29 @@ function pinga(ws: WebSocket): void {
   ws.ping(`${performance.now()}|${limpo ? 1 : 0}`);
 }
 
+// Alvo do econômico, por painel: decide pelo ritmo que o caminho está aguentando (ver alvo.ts).
+// Só olha painel no econômico — no normal (JPEG) o alvo nem é usado. Custo: uma conta a cada 5 s
+// por painel aberto.
+const ALVO_PULSO_MS = 5_000;
+setInterval(() => {
+  for (const [ws, vendo] of clients) {
+    const f = fluxos.get(ws);
+    const decisor = alvosPainel.get(ws);
+    if (!f || !decisor || ws.readyState !== ws.OPEN) continue;
+    if (!f.h264 || vendo.size === 0) continue;
+    const agora = performance.now();
+    const d = decisor.decide(estado.recursos ?? "hibrido", alvoEscolhido(), f.taxa(agora) / vendo.size, agora);
+    const antes = alvoAgora.get(ws);
+    if (antes?.alvo === d.alvo && antes.motivo === d.motivo) continue;
+    alvoAgora.set(ws, d);
+    f.alvoH264 = d.alvo;
+    ws.send(JSON.stringify(msgRecursos(ws)));
+    if (antes?.alvo !== d.alvo) {
+      logHora(`[recursos] ${quem.get(ws) ?? "painel"}: econômico tolera ${d.alvo} ms de vídeo parado (${d.motivo})`);
+    }
+  }
+}, ALVO_PULSO_MS).unref();
+
 // Painel aberto nesta máquina (o do PC: Host localhost e sem X-Forwarded-For; o celular chega pelo
 // `tailscale serve`, com o nome .ts.net e X-Forwarded-For — conferido em 15/10). Ele nunca está
 // "longe" nem perde vídeo pela rede: em 15/10 a 1ª medida do PC, com a máquina ocupada abrindo o
@@ -1164,6 +1210,7 @@ const ehLocal = (req: { headers: Record<string, string | string[] | undefined> }
 wss.on("connection", (ws, req) => {
   clients.set(ws, new Set());
   fluxos.set(ws, new Fluxo());
+  alvosPainel.set(ws, new AlvoPainel(performance.now()));
   const local = ehLocal(req);
   if (!local) deFora.add(ws);
   quem.set(ws, `${aparelho(req.headers["user-agent"])}${local ? " (nesta máquina)" : ""}`);
@@ -1365,6 +1412,18 @@ wss.on("connection", (ws, req) => {
         }
         break;
       case "recursosModo":
+        if (alvoValido(msg.alvo)) {
+          estado.alvo = msg.alvo;
+          salvaEstado();
+          // A escolha do dono vale JÁ em todo painel aberto; o decisor volta a mandar no próximo pulso.
+          for (const [outro] of clients) {
+            const f = fluxos.get(outro);
+            if (f) f.alvoH264 = msg.alvo;
+            alvoAgora.set(outro, { alvo: msg.alvo, motivo: "escolha do dono" });
+          }
+          espalhaRecursos();
+          logHora(`[painel] econômico tolera ${msg.alvo} ms de vídeo parado (escolha do dono)`);
+        }
         if (modoRecursosValido(msg.modo) || presetValido(msg.preset)) {
           if (modoRecursosValido(msg.modo)) estado.recursos = msg.modo;
           if (presetValido(msg.preset)) estado.preset = msg.preset;
