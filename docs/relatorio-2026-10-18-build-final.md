@@ -322,4 +322,45 @@ O Zelo entrega tudo o que as câmeras mandam. Não há FPS a ganhar no Zelo.
 | gateway | 81 | 81 |
 | detector (arquivos) | 17 | **18** |
 
-> O A/B das caixas dos canais 1 e 2 entra aqui em seguida.
+## 8. As caixas dos canais 1 e 2: o que a medida disse
+
+### 8.1 Por que o caminhão do canal 2 não aparece
+
+`avalia_perdidos.py` no trecho exato do print do dono (448 quadros, modelo da noite):
+
+| | |
+|---|---:|
+| quadros em que o modelo **não vê nada**, nem com confiança 0,05 | **71 (15,8%)** |
+| quadros em que vê, mas **nada chega a 0,35** | **114 (25,4%)** |
+| CARRO forte / fraco / abaixo de 0,20 | 332 / 67 / 170 |
+| confiança **mediana** de CARRO | 0,495 |
+
+O modelo **vê** o caminhão — o recorte da detecção de 0,31 é o baú, conferido a olho. O que o
+descarta é a regra: a histerese só segura o já confirmado acima de 0,20, e nesse caminhão a
+confiança despenca para 0,08–0,12 em 170 dos 448 quadros. **Em 41% dos quadros não nasce caixa.**
+Não é filtro (o de forma só tira PESSOA; o de "miúdo", só carro pequeno demais) nem enquadramento.
+
+### 8.2 Um viés do medidor, achado e corrigido antes de decidir
+
+A "verdade" do `avalia_caixa_canal.py` rodava o modelo no limiar de **entrada** (0,35). Isso
+condena por construção qualquer mecanismo que **segure** caixa abaixo disso — que é exatamente o
+que a histerese faz: a caixa segurada vira "fantasma" mesmo com o objeto na tela. Agora
+`--verdade-conf` escolhe o limiar e ele entra na chave do cache.
+
+### 8.3 As três chaves juntas: REJEITADAS
+
+A·C·C·A, verdade em 0,20 (tão fundo quanto a histerese), 3 min de cada gravação, replay
+determinístico (blocos repetidos deram números idênticos):
+
+| | canal 1, A | canal 1, C | canal 2, A | canal 2, C |
+|---|---:|---:|---:|---:|
+| quadros sem caixa | 2,3% | **1,3%** | 8,8% | **8,1%** |
+| perdeu o enquadramento | 26,6% | **22,7%** | 26,4% | **24,3%** |
+| IoU mediano | 0,583 | **0,610** | 0,634 | 0,638 |
+| **caixas fantasmas** | **2,5%** | **11,6%** | **20,1%** | **25,5%** |
+| caixas mostradas | 6.501 | 8.278 | 1.001 | 1.101 |
+
+A cobertura melhora pouco e as **fantasmas quadruplicam** no canal 1. Com a verdade justa o
+resultado se manteve, então não é artefato: é troca ruim. O dono quer **menos** falso positivo —
+e caixa sobrando é falso positivo na tela. **Não entra.** As três chaves ficam no código,
+desligadas e testadas, documentadas aqui para não serem tentadas de novo sem fato novo.
