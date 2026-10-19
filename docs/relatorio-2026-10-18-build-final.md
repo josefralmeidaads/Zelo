@@ -211,10 +211,8 @@ Duas leituras honestas:
 1. O A × B do painel **nesta etapa não diz nada**, por construção: o `medir4g` é um cliente
    sintético e não roda o painel. O que ele dá é o **piso de ruído** — diferenças como 60,5 × 82,5
    segundos abaixo de 11 q/s entre dois blocos do mesmo lado são ruído, não efeito.
-2. O congelamento é real e **concentrado nas redes de banda média**. A causa está identificada no
-   `fluxo.ts` (ver o TODO): a câmera que perde um pacote fica sem imagem e sem gastar byte nenhum,
-   e o quadro-chave que a tiraria do escuro é o MAIOR quadro chegando quando a janela está no
-   MENOR — então é descartado de novo. É assim que um engasgo vira 3,8 s de tela parada.
+2. O congelamento é real e **concentrado nas redes de banda média**. A causa **ainda não está
+   provada** — ver §9, que derruba a primeira hipótese.
 
 ### 6.4 Preset do x264: `ultrafast` é pior nos DOIS eixos
 
@@ -537,3 +535,62 @@ padrão se piscadas e sem-caixa caírem SEM os fantasmas subirem*. **Sobem. Ent�
 E o motivo de ela parecer tão boa no canal 2 é o mesmo da §8.4: a verdade ali é o próprio modelo
 INT8, que perde o caminhão. Segurar a caixa compensa o modelo — remendo. **O conserto é o modelo**,
 não a regra; por isso a §8.6/§8.7 é o caminho e esta chave não.
+
+
+## 9. O congelamento em banda média: a primeira hipótese NÃO se sustentou
+
+A §6.3 dizia que a causa estava no `fluxo.ts`: a câmera que perde um pacote fica esperando
+quadro-chave, não mostra nada e não gasta byte nenhum, e o quadro-chave — o maior quadro — chega
+quando a janela está no menor e é descartado de novo. A leitura do código sustenta o mecanismo.
+Antes de mexer no caminho do vídeo ao vivo, foi preciso **reproduzir**. Não reproduziu.
+
+**O simulador que existia não servia.** `fluxo-lte.ts` chama `passa(..., video=false,
+chave=false, ...)`: ele mede atraso e vazão, mas **nunca entra no caminho do H.264** — justamente
+onde está a armadilha. E o perfil "4G médio e nervoso" dele era de 6–25 Mbps, enquanto a rede de
+mentira com que as medidas são feitas (`scripts/rede4g.mjs`, porta 4906) é de **2–8 Mbps**: três
+vezes mais banda do que a rede medida.
+
+Escrevi `apps/gateway/test/buracos-lte.ts`, que modela o que existe de verdade: 8 câmeras, as
+1–5 passando o H.264 como vem (quadro-chave a cada 2 s, que não atendem pedido) e as 6–8
+recodificadas (chave a cada 6 s, mas **a pedido** com 0,5 s de intervalo mínimo), com o gateway
+pedindo chave a cada descarte (`pedeChaveNaPerda`, uma por segundo por câmera). Mede o que o
+atraso mediano esconde: **o maior intervalo sem imagem de cada câmera**. E corrigi o perfil do
+`fluxo-lte.ts` para o da rede de mentira.
+
+| rede | q/s | maior buraco | buracos > 1 s | câmeras paradas > 3 s |
+|---|---:|---:|---:|---:|
+| Wi-Fi | 15,0 | 68 ms | 0 | 0 |
+| 5G 50 Mbps | 15,0 | 81 ms | 0 | 0 |
+| 4G bom e nervoso 20–70 Mbps | 15,0 | 317 ms | 0 | 0 |
+| **4G médio e nervoso 2–8 Mbps** | **15,0** | **482 ms** | **0** | **0** |
+| 4G bom 8 Mbps | 15,0 | 153 ms | 0 | 0 |
+| **4G médio 3 Mbps** | **15,1** | **626 ms** | **0** | **0** |
+| 4G estreito 5 Mbps | 15,0 | 204 ms | 0 | 0 |
+| 4G ruim 1 Mbps | 3,4 | 11.465 ms | 67 | 8 |
+
+Nos dois perfis em que o congelamento aparece de verdade (1,9 a 3,8 s), a simulação dá **zero**
+buracos. A armadilha existe no código, mas **nesta carga ela não dispara**: o econômico de 8
+câmeras pede ~1,5 Mbps e o piso do perfil é 2 Mbps.
+
+**Por que isso não encerra o assunto:** o simulador é otimista. Em 3 Mbps ele dá 15,1 q/s onde a
+medida real deu 13,2 — ele não tem o Tailscale, nem a fila do Node, nem o painel decodificando.
+Então ele não prova que a causa é outra; prova que **não é só isso**, e que uma correção no
+`fluxo.ts` entraria sem evidência de que resolve o que o dono vê.
+
+**O que foi feito:** a correção (resgate do quadro-chave da câmera congelada, com quatro travas:
+uma chave já recusada, fila do Node livre, painel ainda confirmando e um resgate por vez) está
+escrita, passa nos 81 testes do gateway e está guardada em
+`medicoes/2026-10-18_resgate-chave/resgate-chave.patch`. **Não entrou.** No simulador ela é inerte
+em 7 dos 8 perfis e, no 4G de 1 Mbps, troca 0,1 q/s por 26% a menos no pior buraco e 10% mais
+buracos curtos — troca, não ganho. A regra nº 1 do projeto não deixa entrar assim.
+
+**O próximo passo certo** é medir na pilha com contador: rodar os dois perfis de banda média com o
+gateway contando, por câmera, quanto tempo ela passa esperando quadro-chave e quantos
+quadros-chave o `passa` recusa. Se os buracos coincidirem com chave recusada, a hipótese está
+provada e o resgate entra com número. Se não, o buraco está no painel (compasso/decodificador) ou
+no caminho, e é lá que se mexe.
+
+Achado de passagem, com número: em 1 Mbps o `pedeChaveNaPerda` **piora** o que já está ruim — pede
+234 quadros-chave onde o relógio pediria 135, e cada um deles é descartado. Pedir a cada 3 s em vez
+de 1 s dá 3,8 q/s no lugar de 3,4 e 57 buracos no lugar de 67 — mas o pior buraco sobe de 11,5 s
+para 16 s. Troca, de novo: fica como está, registrado.

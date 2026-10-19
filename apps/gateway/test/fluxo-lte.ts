@@ -27,9 +27,14 @@ export const REDES: Rede[] = [
   { nome: "5G (50 Mbps, 20 ms)", kbps: [50_000, 50_000], mudaMs: 1000, ms: 20, paradaCadaMs: 0, paradaMs: [0, 0], ackMs: 10 },
   // O 4G do usuário em 13/10: 70 Mbps no pico, 60 ms de ping parado, 2 barras de sinal.
   { nome: "4G bom e nervoso (20–70 Mbps, 60 ms, paradas)", kbps: [20_000, 70_000], mudaMs: 400, ms: 60, paradaCadaMs: 900, paradaMs: [80, 260], ackMs: 60 },
-  { nome: "4G médio e nervoso (6–25 Mbps, 70 ms, paradas)", kbps: [6_000, 25_000], mudaMs: 400, ms: 70, paradaCadaMs: 700, paradaMs: [100, 350], ackMs: 80 },
+  // 18/10: era 6–25 Mbps aqui e 2–8 Mbps no `scripts/rede4g.mjs`, que é a rede com que as
+  // medidas de verdade são feitas. Com 3× mais banda do que a rede medida, a simulação nunca
+  // chegava perto do congelamento que o dono relata. Agora os dois dizem a mesma coisa.
+  { nome: "4G médio e nervoso (2–8 Mbps, 70 ms, paradas)", kbps: [2_000, 8_000], mudaMs: 400, ms: 70, paradaCadaMs: 700, paradaMs: [100, 350], ackMs: 80 },
   { nome: "4G bom parado (8 Mbps, 40 ms)", kbps: [8_000, 8_000], mudaMs: 1000, ms: 40, paradaCadaMs: 0, paradaMs: [0, 0], ackMs: 0 },
   { nome: "4G médio (3 Mbps, 70 ms, engasgos)", kbps: [3_000, 3_000], mudaMs: 1000, ms: 70, paradaCadaMs: 6000, paradaMs: [200, 600], ackMs: 0 },
+  // O caso dos prints de 13/10: responde rápido, mas o caminho só leva 5 Mbps (porta 4907).
+  { nome: "4G de resposta rápida e caminho estreito (5 Mbps, 11 ms)", kbps: [5_000, 5_000], mudaMs: 1000, ms: 11, paradaCadaMs: 0, paradaMs: [0, 0], ackMs: 0 },
   { nome: "4G ruim (1 Mbps, 120 ms, engasgos)", kbps: [1_000, 1_000], mudaMs: 1000, ms: 120, paradaCadaMs: 4000, paradaMs: [400, 1200], ackMs: 0 },
 ];
 

@@ -1,0 +1,102 @@
+diff --git a/apps/gateway/src/fluxo.ts b/apps/gateway/src/fluxo.ts
+index 367f67f..e783e0e 100644
+--- a/apps/gateway/src/fluxo.ts
++++ b/apps/gateway/src/fluxo.ts
+@@ -64,6 +64,26 @@ const ENCOLHE = 0.7;
+  * voltou sem confirmar, é a sonda que destrava; se a rede está parada, é um quadro a cada 2 s.
+  */
+ export const SONDA_MS = 2_000;
++/**
++ * Resgate do quadro-chave (18/10). Medido em 5 perfis de 4G de mentira: só nos de banda MÉDIA
++ * ("4G médio 3 Mbps" e "médio e nervoso 2–8 Mbps") a imagem congelava 1,9 a 3,8 s. A causa é uma
++ * armadilha deste controle: a câmera que perde um pacote fica esperando quadro-chave, não mostra
++ * nada e não gasta byte nenhum — e o quadro-chave, que é o MAIOR de todos, chega justo quando a
++ * janela está no menor, é descartado também, e ela continua parada. Quanto mais apertada a rede,
++ * mais tempo ela fica congelada, embora não esteja custando nada.
++ *
++ * O resgate deixa passar UM quadro-chave de uma câmera congelada, e só com todas estas condições:
++ *   - ela já teve um quadro-chave recusado (está escura há pelo menos um ciclo de chave, ~2 s);
++ *   - a fila do próprio Node não está cheia (aí não adianta empurrar);
++ *   - o painel ainda está confirmando (rede estreita, não rede morta: num caminho parado o
++ *     resgate só aumentaria a fila — é o que o teste "quadro-chave com o caminho ainda cheio
++ *     também não vai" cobra, e continua valendo);
++ *   - um resgate por vez (RESGATE_ENTRE_MS), para 8 câmeras congeladas não dispararem juntas.
++ * Teto do custo: um quadro-chave (~30 KB) a cada 700 ms, e só enquanto há câmera congelada —
++ * que, congelada, está gastando zero.
++ */
++const RESGATE_ENTRE_MS = 2000;
++const RESGATE_VIVO_MS = 1_500;
+ const ANEL = 1024; // quadros em voo lembrados
+ const JANELA_BASE_MS = 5_000;
+ const SOBE = 1.25;
+@@ -92,6 +112,11 @@ export class Fluxo {
+   #minAnterior = 200;
+   #periodoEm = 0;
+   readonly #esperaChave = new Set<number>();
++  /** Câmera congelada -> quantos quadros-chave dela já foram recusados (para o resgate). */
++  readonly #chavesNegadas = new Map<number, number>();
++  #ultimaConfirmacao = 0;
++  #ultimoResgate = -Infinity;
++  resgates = 0;
+   #ultimoEnvio = 0;
+   descartados = 0;
+ 
+@@ -105,10 +130,14 @@ export class Fluxo {
+     // Câmera que este painel já estava recebendo segue de onde está; só a que entrou agora
+     // (ou todas, se o formato mudou) espera o próximo quadro-chave.
+     for (const ch of this.#esperaChave) if (!novo.has(ch)) this.#esperaChave.delete(ch);
++    for (const ch of this.#chavesNegadas.keys()) if (!novo.has(ch)) this.#chavesNegadas.delete(ch);
+     const entraram: number[] = [];
+     for (const ch of novo) if (mudou || !this.#vendo.has(ch)) entraram.push(ch);
+     if (h264) for (const ch of entraram) this.#esperaChave.add(ch);
+     else this.#esperaChave.clear();
++    // Câmera que ENTRA agora não é resgatada: ela não está congelada, está começando, e o
++    // quadro-chave avulso já cuida de dar imagem a ela.
++    for (const ch of entraram) this.#chavesNegadas.delete(ch);
+     this.#vendo = novo;
+     return entraram;
+   }
+@@ -134,6 +163,7 @@ export class Fluxo {
+     if (!Number.isFinite(n) || n <= 0) return;
+     n = Math.min(Math.floor(n), this.#env);
+     if (n <= 0 || (this.#rec !== null && n <= this.#rec)) return;
++    this.#ultimaConfirmacao = agora; // o painel está vivo: o resgate depende disto
+     if (this.#env - n >= ANEL) {
+       this.#bytesRec = this.#bytesEnv; // confirmação de algo já fora do anel: zera o em voo
+       this.#rec = n;
+@@ -230,10 +260,16 @@ export class Fluxo {
+     const lento = filaCheia || this.cheio(bytes, agora);
+     if (video) {
+       if (this.#esperaChave.has(canal)) {
+-        if (!chave || lento) return this.#fora();
++        if (!chave) return this.#fora();
++        if (lento && !this.#resgata(canal, filaCheia, agora)) {
++          this.#chavesNegadas.set(canal, (this.#chavesNegadas.get(canal) ?? 0) + 1);
++          return this.#fora();
++        }
+         this.#esperaChave.delete(canal);
++        this.#chavesNegadas.delete(canal);
+       } else if (lento) {
+         this.#esperaChave.add(canal); // perdeu um do meio: volta no próximo quadro-chave
++        this.#chavesNegadas.set(canal, 0);
+         return this.#fora();
+       }
+     } else if (lento) {
+@@ -243,6 +279,17 @@ export class Fluxo {
+     return true;
+   }
+ 
++  /** Esta câmera congelada pode passar o quadro-chave mesmo com o caminho apertado? */
++  #resgata(canal: number, filaCheia: boolean, agora: number): boolean {
++    if (filaCheia) return false;
++    if ((this.#chavesNegadas.get(canal) ?? 0) < 2) return false; // escura há menos de um ciclo
++    if (this.#rec === null || agora - this.#ultimaConfirmacao > RESGATE_VIVO_MS) return false;
++    if (agora - this.#ultimoResgate < RESGATE_ENTRE_MS) return false;
++    this.#ultimoResgate = agora;
++    this.resgates++;
++    return true;
++  }
++
+   #conta(bytes: number, agora: number): void {
+     this.#env++;
+     this.#bytesEnv += bytes;
