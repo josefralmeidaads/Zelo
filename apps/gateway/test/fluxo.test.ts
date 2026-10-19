@@ -186,57 +186,6 @@ test("H.264, rede fraca: em 1 Mbps nenhuma câmera fica sem imagem (4 e 8 câmer
   }
 });
 
-test("parada da rádio não encolhe a janela; fila de verdade encolhe", () => {
-  // Os dois casos passam do ALVO_H264_MS. O que os separa é se as confirmações PARARAM de chegar:
-  // na fila o painel continua recebendo e confirmando de 100 em 100 ms, e o atraso vai crescendo;
-  // na parada da rádio nada chega por meio segundo e aí tudo volta atrasado de uma vez.
-  const aquece = (f: Fluxo) => {
-    let n = 0;
-    let t = 0;
-    for (; t < 3_000; t += 100) {
-      if (f.passa(1, true, n === 0, 2 * KB, false, t)) n++;
-      f.recebeu(n, t + 40);
-    }
-    return { n, t };
-  };
-
-  // Fila de verdade: o atraso cresce de 100 ms a 1,4 s, com confirmação a cada 100 ms o tempo todo.
-  const comFila = new Fluxo();
-  comFila.assiste([1], true);
-  {
-    let { n, t } = aquece(comFila);
-    const antes = comFila.janela;
-    const enviados: { k: number; em: number }[] = [];
-    const inicio = t;
-    for (let fim = t + 4_000; t < fim; t += 20) {
-      if (comFila.passa(1, true, false, 2 * KB, false, t)) enviados.push({ k: ++n, em: t });
-      if (t % 100 === 0) {
-        const atraso = 100 + ((t - inicio) / 4_000) * 1_300; // a fila vai engrossando
-        const pronto = enviados.filter((e) => e.em <= t - atraso).pop();
-        if (pronto) comFila.recebeu(pronto.k, t);
-      }
-    }
-    console.log(`  fila de verdade: janela ${Math.round(antes)} -> ${Math.round(comFila.janela)}`);
-    assert.ok(comFila.janela < antes * 0.9, `fila: a janela tem de encolher (${Math.round(comFila.janela)} de ${Math.round(antes)})`);
-  }
-
-  // Parada da rádio: 12 quadros em voo, meio segundo de silêncio, e todas as confirmações juntas.
-  const comParada = new Fluxo();
-  comParada.assiste([1], true);
-  {
-    let { n, t } = aquece(comParada);
-    const antes = comParada.janela;
-    const emVoo: number[] = [];
-    for (let k = 0; k < 12; k++, t += 20) {
-      if (comParada.passa(1, true, false, 2 * KB, false, t)) emVoo.push(++n);
-    }
-    t += 500; // a rádio parou
-    for (const k of emVoo) comParada.recebeu(k, t + 1_200);
-    console.log(`  parada da rádio: janela ${Math.round(antes)} -> ${Math.round(comParada.janela)}`);
-    assert.equal(comParada.janela, antes, "parada da rádio: a janela fica onde estava");
-  }
-});
-
 test("quadro-chave avulso (para quem entra) conta como vídeo em voo e não libera os pacotes comuns", () => {
   const f = new Fluxo();
   assert.deepEqual(f.assiste([1, 2], true, true), [1, 2], "as duas acabaram de entrar");

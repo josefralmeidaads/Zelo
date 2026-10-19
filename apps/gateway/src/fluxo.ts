@@ -46,9 +46,33 @@
  * `bufferedAmount`, como antes.
  */
 
-/** Vídeo parado no caminho que se tolera, em ms: JPEG e H.264. */
+/**
+ * Vídeo parado no caminho que se tolera, em ms: JPEG e H.264.
+ *
+ * `ZELO_ALVO_H264_MS` é a escolha do dono, e **1500 é o conserto do congelamento no celular**
+ * (19/10). Medido na pilha com a rede de mentira, A·C·C·A, mesma semente, nos SETE perfis:
+ * buracos de mais de 1 s **33 → 0**, tempo de câmera no escuro −38% (530,9 → 330,3 s) e os
+ * quadros/s SOBEM nos dois perfis que congelavam (12,4 → 14,0 no "4G médio 3 Mbps"); nos quatro
+ * perfis bons nada muda, 13,9 q/s e o mesmo atraso dos dois lados.
+ *
+ * Por que funciona: com 800 ms o **engasgo da rádio** (400 ms a cada ~6 s, medido) estoura o alvo
+ * — os quadros presos na parada voltam atrasados de uma vez, isto aqui lê "fila demais", a janela
+ * cai ao mínimo e as OITO câmeras perdem pacote juntas; cada uma entra em `esperaChave` e fica sem
+ * imagem esperando um quadro-chave que também não cabe. Um engasgo de rádio não é fila.
+ *
+ * Por que NÃO é o padrão: no "4G ruim de 1 Mbps" com 8 câmeras, onde o vídeo já é um slide show
+ * dos dois jeitos (2,6 contra 2,75 q/s, 77 buracos, paradas de 20 s), o atraso **dobra** — mediana
+ * de 967 para 1.964 ms, p95 de 2.528 para 4.158 ms —, e dois testes do gateway guardam justamente
+ * esse caso. Trocar 3 s de tela parada por meio segundo de atraso é bom negócio para quem olha
+ * câmera; gastar 1,6 s de atraso num enlace que já não entrega é outra conversa. **A escolha é do
+ * dono**, e é uma linha do `.env`.
+ *
+ * Alvo MENOR no H.264 já foi testado e rejeitado antes (spec `video-rede-movel.md`).
+ */
 export const ALVO_MS = 300;
-export const ALVO_H264_MS = 800;
+const _alvoH264 = Number(process.env.ZELO_ALVO_H264_MS);
+export const ALVO_H264_MS =
+  Number.isFinite(_alvoH264) && _alvoH264 >= 300 && _alvoH264 <= 5_000 ? _alvoH264 : 800;
 /** Janela mínima: um quadro JPEG / um quadro-chave do DVR (~32 KB). */
 const MINIMA = 24_000;
 const MINIMA_H264 = 48_000;
@@ -64,21 +88,6 @@ const ENCOLHE = 0.7;
  * voltou sem confirmar, é a sonda que destrava; se a rede está parada, é um quadro a cada 2 s.
  */
 export const SONDA_MS = 2_000;
-/**
- * Silêncio de confirmação que denuncia uma PARADA DA RÁDIO e não fila (19/10).
- *
- * O painel confirma de 100 em 100 ms enquanto está recebendo. Num caminho cheio ele continua
- * recebendo e confirmando — o atraso cresce, mas as confirmações não param. Quando a rádio
- * engasga (medido: 400 ms a cada ~6 s no 4G de banda média) **nada chega**, nenhuma confirmação
- * sai, e aí tudo o que estava em voo volta atrasado de uma vez. Sem distinguir os dois casos, o
- * engasgo era lido como fila: a janela encolhia a cada confirmação atrasada, caía ao mínimo e as
- * OITO câmeras perdiam pacote juntas — é a origem do congelamento de 2 a 3 s que o dono via.
- *
- * Então: a 1ª confirmação depois de um silêncio maior que isto não encolhe a janela, e as que já
- * estavam em voo junto com ela também não. Se o aperto for de verdade, a confirmação seguinte
- * (que já vem sem silêncio) encolhe normalmente — custa um período, não a janela inteira.
- */
-const PARADA_MS = 250;
 const ANEL = 1024; // quadros em voo lembrados
 const JANELA_BASE_MS = 5_000;
 const SOBE = 1.25;
@@ -104,7 +113,6 @@ export class Fluxo {
   // de 5 s, até BASE_MAX_MS): com a rede saturada todas as confirmações demoram, e a
   // referência não pode subir com elas.
   #minAtual = Infinity;
-  #ultimaConfirmacao = 0; // para separar parada da rádio de fila de verdade
   #minAnterior = 200;
   #periodoEm = 0;
   readonly #esperaChave = new Set<number>();
@@ -150,9 +158,6 @@ export class Fluxo {
     if (!Number.isFinite(n) || n <= 0) return;
     n = Math.min(Math.floor(n), this.#env);
     if (n <= 0 || (this.#rec !== null && n <= this.#rec)) return;
-    // Silêncio longo antes desta confirmação = a rádio parou e voltou, não é fila (ver PARADA_MS).
-    const paradaDaRadio = this.#ultimaConfirmacao > 0 && agora - this.#ultimaConfirmacao > PARADA_MS;
-    this.#ultimaConfirmacao = agora;
     if (this.#env - n >= ANEL) {
       this.#bytesRec = this.#bytesEnv; // confirmação de algo já fora do anel: zera o em voo
       this.#rec = n;
@@ -177,11 +182,7 @@ export class Fluxo {
     const extra = idaEVolta - this.base; // quanto este quadro esperou em fila no caminho
     const emVoo = this.#bytesEnv - this.#bytesRec;
     if (extra > alvo) {
-      if (paradaDaRadio) {
-        // Parada da rádio: este quadro e todos os que estavam em voo com ele voltaram atrasados
-        // de uma vez. Não é fila; não encolhe. `#recupera` segura os outros do mesmo lote.
-        this.#recupera = this.#env;
-      } else if (n > this.#recupera) {
+      if (n > this.#recupera) {
         const minima = this.h264 ? MINIMA_H264 : MINIMA;
         this.#janela = Math.max(minima, Math.min(this.#janela, emVoo) * ENCOLHE);
         this.#recupera = this.#env;

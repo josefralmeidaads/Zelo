@@ -1,8 +1,8 @@
 # Variáveis ZELO_* (gerado)
 
 Gerado por `node scripts/variaveis.mjs` a partir do código (nunca do `.env`). "Padrão" é o que o código usa
-quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 94 variáveis;
-38 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
+quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 97 variáveis;
+40 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
 `.env.example`; o que foi medido, em `docs/specs/orcamento-desempenho.md`.
 
 | variável | padrão | no .env.example | onde é lida |
@@ -11,6 +11,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_ALARME_SIMULAR` | `0 (liga/desliga)` | **não** | `apps/gateway/src/index.ts` |
 | `ZELO_ALARME_VIGIA_FUNDO_S` | `30` | sim | `apps/gateway/src/config.ts` |
 | `ZELO_ALARME_VIGIA_S` | `10` | sim | `apps/gateway/src/config.ts` |
+| `ZELO_ALVO_H264_MS` | — | sim | `apps/gateway/src/fluxo.ts` |
 | `ZELO_ANDANDO` | `vazio (lista de canais)` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_ARQUIVO` | — | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_AVISOS_SEMPRE` | `0 (liga/desliga)` | sim | `apps/gateway/src/index.ts` |
@@ -39,6 +40,8 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_ECON_PRESET` | `` | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_ECON_RECODIFICA` | `1` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_FAROL` | `0` | sim | `apps/detector/zelo_detector/config.py` |
+| `ZELO_FLUXO_DEBUG` | — | **não** | `apps/gateway/src/espia.ts`, `apps/gateway/src/index.ts` |
+| `ZELO_FLUXO_DEBUG_SAIDA` | `fluxo-espia.jsonl` | **não** | `apps/gateway/src/espia.ts` |
 | `ZELO_FLUXO_LOG` | `0 (liga/desliga)` | sim | `apps/gateway/src/fluxo.ts`, `apps/gateway/src/index.ts` |
 | `ZELO_FORMA_PX` | `24` | **não** | `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py` |
 | `ZELO_FOTO_PERTO` | `3` | sim | `apps/detector/zelo_detector/avisos.py`, `apps/detector/zelo_detector/config.py` |
