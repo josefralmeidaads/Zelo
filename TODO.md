@@ -23,38 +23,53 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
   lado, Edge de verdade): +5,9% de quadros pintados (dentro do ruído 49–60) por **+8,2% de CPU**
   na página, +15,8% de script e +18,5 MB. Ficou só devolver o quadro ao decodificador na hora,
   sem cópia — mais leve que os dois lados medidos. Falta medir A × C.
-- [ ] **Caixa que pula/se perde nos canais 1 e 2** (relato do dono, à noite): a histerese casa a
-  detecção fraca com o lugar ANTIGO da caixa (IoU ≥ 0,5); veículo que anda meia caixa não casa e
-  some. `ZELO_HISTERESE_ANDA` escrito e **desligado**; A/B em `ab-histerese-anda.sh`.
-- [ ] **Canal 2: caminhão grande sem caixa nenhuma** (prints das 19h02 e 19h37; está na gravação
-  `canal2-20261018-1858.mkv`, o caminhão fica parado ali a noite toda). Os filtros não são
-  suspeitos — o de forma só tira PESSOA e o de "miúdo" só tira carro pequeno demais.
-  `avalia_perdidos.py` diz se o modelo vê fraco (aí a correção é na regra) ou não vê nada (aí é
-  modelo/enquadramento). **Pergunta do dono em 18/10: corrigir ou esperar?** Resposta: medir
-  primeiro, no trecho exato do print; a correção sai da medida, não de palpite.
-- [ ] **Canais 1 e 2 no IR: perdas de pessoa e veículo.** Mesma ferramenta, mesmas gravações.
+- [x] **Caixa que pula/se perde nos canais 1 e 2: MEDIDO e DECIDIDO (18/10).** As três chaves
+  juntas quadruplicam as caixas fantasmas (2,5% → 11,6%) e saíram. Isoladas: `prevê` não dá
+  ganho nenhum; `tolera falha` é a única que paga (enquadramento perdido 26,2% → 23,6% no canal 1
+  e 27,0% → 24,3% no canal 2, IoU do pior décimo 0,339 → 0,397), mas os fantasmas sobem 33–40%.
+  A regra de aceitação escrita antes da medida não deixa entrar assim: **`ZELO_HISTERESE_FALHAS`
+  fica em 0**, disponível no `.env`. Antes de medir, corrigido um viés do próprio medidor
+  (`--verdade-conf`): a verdade rodava no limiar de ENTRADA, o que condena por construção
+  qualquer mecanismo que SEGURE caixa abaixo dele.
+- [x] **Canal 2, o caminhão sem caixa: CAUSA ACHADA (18/10) — é a QUANTIZAÇÃO INT8.** Não é a
+  regra. Os dois modelos 26s na mesma geometria, mudando só a quantização: quadros sem nada
+  15,8% → 4,0%, CARRO forte 332 → 461, confiança mediana 0,495 → 0,695. **Recalibrar o INT8 com
+  246 quadros noturnos de verdade NÃO resolve** (0,495 → 0,455): a perda é da quantização, não da
+  calibração. Cuidado: `export.py` sobrescreve o modelo de produção.
+- [ ] **Trocar o modelo da noite para `yolo26s_512x320` (sem quantizar).** Custa o mesmo
+  (29,4 contra 28,3 ms por inferência, +4%) e no canal 2 os quadros sem caixa nova caem de 42,2%
+  para 12,3%. `compara_modelos.py`, quadro a quadro: no canal 2 o modelo de hoje **não vê um só
+  veículo** que o novo perca (253 contra 662 quadros cobertos); no canal 1, empate em veículo
+  (868 × 868) e 137 × 131 quadros com pessoa, errando em momentos diferentes. **Falta o terceiro
+  sinal:** falso positivo em cena vazia nas câmeras 5, 6 e 8 (o modelo da noite vale para todas),
+  com as gravações de 10 min desta noite. Trocar é uma linha: `ZELO_MODEL_NOITE=yolo26s_512x320`.
 - [ ] **Bateria da noite** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher, celular,
-  preset, lote, quedas, push) rodando desde as 19h; fase 2 (grava10, deteccao, e2e, longa,
-  fumaça) depois da análise das caixas.
+  preset, lote, quedas, push) fechada às 20h34, 7 etapas, nenhuma falha. **Fase 2 (grava10,
+  deteccao, e2e, longa, fumaça) rodando desde as 23h37** — 10 min de gravação de cada uma das 8
+  câmeras (a Chácara por último), detecção nas gravações, ponta a ponta, 2 h de carga e fumaça.
 - [x] **DONO decidiu em 18/10: lote 2 na Garagem NÃO entra.** Ele corta CPU por par de lentes
   mas custa +110 MB, e com a RAM apertada o rumo é **devolver** memória, não gastar. Não voltar
   a oferecer sem fato novo (ver `docs/specs/orcamento-desempenho.md`).
 - [x] **DONO decidiu em 18/10: a partida continua AO LOGAR.** Nada de gatilho de boot; o Zelo
   sobe quando o usuário entra no Windows, como é hoje. O item "início ao LIGAR a máquina" sai
   da lista.
-- [ ] **PRÓXIMO PASSO, o mais promissor do celular: dar folga ao quadro-chave que tira a câmera
-  do escuro.** Medido em 18/10 na etapa `celular`: na rede **"4G médio e nervoso" (2–8 Mbps)**
-  aparecem buracos de **1,8 a 3,6 s sem imagem** (e 46–101 s abaixo de 11 q/s). O mecanismo está
-  em `apps/gateway/src/fluxo.ts`, no `passa()`: quando um pacote é descartado, a câmera entra em
-  `esperaChave` e fica SEM IMAGEM, sem gastar byte nenhum. O que a tira do escuro é o
-  quadro-chave — que é o MAIOR quadro e chega justo quando a janela está no MENOR, então é
-  descartado de novo, e o seguinte só vem 2 s (DVR) ou 0,5 s (recodificada) depois. É assim que
-  um engasgo vira 3,6 s de tela parada.
-  **Correção proposta:** o quadro-chave de câmera em `esperaChave` passa com folga de janela
-  (`ZELO_CHAVE_FOLGA`, 1 = como é hoje), mantendo o corte quando a fila do próprio Node estoura,
-  que é contrapressão de verdade. Escrita e **revertida** em 18/10 por honestidade: ela reprova
-  dois testes que codificam o comportamento antigo (28 e 30 de `apps/gateway/test`), e trocar o
-  comportamento exige atualizar esses testes **e** o A/B na rede de mentira. Fazer os dois juntos.
+- [ ] **Congelamento do celular em banda média: a hipótese do `fluxo.ts` NÃO reproduziu.**
+  Medido: só nos perfis de banda média (2–8 Mbps e 3 Mbps) aparecem buracos de 1,9 a 3,8 s. O
+  mecanismo da armadilha do `esperaChave` existe no código, mas na carga de verdade ele não
+  dispara: `apps/gateway/test/buracos-lte.ts` (novo, modela as câmeras como são — 1–5 passagem
+  com chave a cada 2 s, 6–8 recodificadas com chave a cada 6 s mas a pedido, e o gateway pedindo
+  chave a cada descarte) dá **zero buraco** nesses dois perfis. De passagem foram corrigidos dois
+  erros dos medidores: o `fluxo-lte.ts` nunca entrava no caminho do H.264 (chamava `passa` com
+  `video=false`) e o perfil "4G médio e nervoso" dele tinha 6–25 Mbps contra os 2–8 Mbps da rede
+  de mentira com que se mede.
+  A correção (resgate do quadro-chave da câmera congelada, com quatro travas, 81 testes do
+  gateway passando) está guardada em `medicoes/2026-10-18_resgate-chave/resgate-chave.patch` e
+  **não entrou**: no simulador é inerte em 7 dos 8 perfis e, no 1 Mbps, troca 0,1 q/s por 26% a
+  menos no pior buraco e 10% mais buracos curtos.
+  **Próximo passo:** medir na pilha com contador — por câmera, quanto tempo passa esperando
+  quadro-chave e quantos quadros-chave o `passa` recusa, nos dois perfis de banda média. Se os
+  buracos coincidirem com chave recusada, o resgate entra com número; se não, o buraco está no
+  painel (compasso/decodificador) ou no caminho.
 
 - [ ] **Devolver RAM (novo alvo do dono, 18/10).** Hoje o detector compromete 684–701 MB (working
   set 181–204: o Windows está paginando) e a máquina vive com 579–661 MB livres. Já feito e
