@@ -54,3 +54,9 @@ apps/detector/models/cache/
 
 # Régua de porte aprendida por câmera (porte.py): dado da máquina, como o estado e os endereços.
 .zelo-porte.json
+
+# Estado do Zelo (zonas, agendamentos, avisos): dado do cliente, do aparelho. Rastreado no git,
+# qualquer checkout/stash o revertia por cima do que o dono tinha acabado de salvar.
+.zelo-estado.json
+.zelo-estado.json.*
+.zelo-backup/

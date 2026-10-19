@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -59,6 +60,7 @@ import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
 import { ALVO_H264_MS, Fluxo } from "./fluxo.js";
 import { AlvoPainel, type Decisao } from "./alvo.js";
+import { achaEstado, gravaAtomico, guardaQuebrado, ondeProcurar } from "./estado.js";
 import { Espia } from "./espia.js";
 import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
 import { Licenca, chavePublica } from "./licenca.js";
@@ -122,6 +124,14 @@ const http = createServer((req, res) => {
       aparelhos_push: push.aparelhos,
       ...(locais.configurado ? { locais: locais.resumo() } : {}),
       memoria_gateway_mb: Math.round(process.memoryUsage().rss / 1048576),
+      // O que o gateway REALMENTE carregou de zonas, agendamentos e avisos. Está aqui para a
+      // fumaça comparar com o arquivo: em 19/10 o estado falhava em silêncio na partida e o
+      // primeiro ajuste no painel gravava o vazio por cima, apagando as zonas do dono.
+      estado: {
+        zonas: Object.keys(estado.zonas).length,
+        agenda: estado.agenda.length,
+        avisos: Object.keys(estado.avisos).length,
+      },
       licenca: licenca ? { estado: licenca.estado, suspensos: licenca.msg().suspensos, sem_conexao: licenca.msg().semConexao } : "desligada",
     };
     res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -349,8 +359,30 @@ function carregaEstado(): EstadoSalvo {
     perfil: { ...PERFIL_PADRAO },
     ignorar: {},
   };
+  // Procura no arquivo de sempre, na cópia de antes da última gravação e nos backups diários
+  // (ver estado.ts). Antes havia só o primeiro, e qualquer problema nele virava "começa do zero"
+  // em silêncio — com o primeiro ajuste no painel gravando esse zero por cima.
+  const achado = achaEstado(ondeProcurar(estadoPath, join(dadosDir, ".zelo-backup")), (texto) =>
+    tentaLerEstado(texto, padrao),
+  );
+  if (!achado) {
+    console.error("[gateway] ⚠ nenhum estado pôde ser lido; começando do padrão");
+    guardaQuebrado(estadoPath);
+    return padrao;
+  }
+  if (achado.foiReserva) {
+    const guardado = guardaQuebrado(estadoPath);
+    console.error(
+      `[gateway] ⚠ ${estadoPath} não serviu; estado recuperado de ${achado.de}` +
+        (guardado ? ` (o que não deu para ler ficou em ${guardado})` : ""),
+    );
+  }
+  return achado.valor;
+}
+
+function tentaLerEstado(texto: string, padrao: EstadoSalvo): EstadoSalvo | null {
   try {
-    const s = JSON.parse(readFileSync(estadoPath, "utf8")) as Partial<EstadoSalvo>;
+    const s = JSON.parse(texto) as Partial<EstadoSalvo>;
     return {
       detectar: Array.isArray(s.detectar) ? validaDetectar(s.detectar) : padrao.detectar,
       modo: modoValido(s.modo) ? s.modo : padrao.modo,
@@ -367,8 +399,11 @@ function carregaEstado(): EstadoSalvo {
       preset: presetValido(s.preset) ? s.preset : "veryfast",
       ...(alvoValido(s.alvo) ? { alvo: s.alvo } : {}),
     };
-  } catch {
-    return padrao;
+  } catch (err) {
+    // Dizer POR QUE não deu. O `catch` mudo é a origem desta classe de bug: o estado sumia e
+    // ninguém ficava sabendo até as zonas terem ido embora.
+    console.error(`[gateway] estado ilegível: ${(err as Error).message}`);
+    return null;
   }
 }
 
@@ -379,10 +414,19 @@ let videoAgora = { menor: false, economia: false };
 // Teto de detecção em vigor (o detector avisa; ver detector/teto.py).
 let tetoAgora: TetoEstado = { modo: "auto", ativas: 6, pausadas: [] };
 const semH264 = new Set<number>(); // câmeras sem ao vivo econômico (HEVC): ver detector/camera.py
-const modoRecursosValido = (v: unknown): v is ModoRecursos =>
-  v === "manual" || v === "hibrido" || v === "automatico";
-const presetValido = (v: unknown): v is PresetEcon => PRESETS_ECON.includes(v as PresetEcon);
-const alvoValido = (v: unknown): v is AlvoEcon => v === 1500 || v === 800;
+// `function` e não `const`, de propósito: `carregaEstado()` roda ANTES desta linha (linha 402) e
+// um `const` ainda não existe lá — a leitura do estado estourava, o `catch` mudo devolvia o
+// padrão vazio e o primeiro ajuste no painel gravava esse vazio por cima. Foi assim que as zonas
+// e os avisos do dono sumiram entre 18 e 19/10. Declaração de função sobe para o topo do módulo.
+function modoRecursosValido(v: unknown): v is ModoRecursos {
+  return v === "manual" || v === "hibrido" || v === "automatico";
+}
+function presetValido(v: unknown): v is PresetEcon {
+  return PRESETS_ECON.includes(v as PresetEcon);
+}
+function alvoValido(v: unknown): v is AlvoEcon {
+  return v === 1500 || v === 800;
+}
 /** Escolha do dono para o alvo do econômico; sem escolha, o que veio do .env. */
 const alvoEscolhido = (): AlvoEcon => estado.alvo ?? (ALVO_H264_MS >= 1500 ? 1500 : 800);
 // Quem decide o alvo de cada painel (alvo.ts) e o que está valendo nele agora.
@@ -437,9 +481,24 @@ function fazBackup(): void {
 setTimeout(fazBackup, 60_000).unref();
 setInterval(fazBackup, 24 * 3600_000).unref();
 
+/**
+ * Grava o estado SEM poder deixá-lo pela metade (19/10).
+ *
+ * Antes era um `writeFileSync` direto no arquivo final: ele trunca e depois escreve. O gateway é
+ * morto a cada reinício (atalho, tarefa do Windows, `reinicia-producao.ps1`), e morrer nessa
+ * fresta deixava um JSON cortado. Na partida seguinte o `carregaEstado()` não conseguia ler,
+ * voltava ao padrão **em silêncio**, e o primeiro toque no painel gravava esse padrão por cima:
+ * zonas, agendamentos e avisos apagados para sempre. Foi o que o dono viu em 19/10 — 5 zonas e
+ * 5 avisos perdidos entre o backup do dia 18 e o do dia 19.
+ *
+ * Agora: escreve num arquivo ao lado, guarda a cópia do que estava valendo e só então TROCA o
+ * nome. Trocar nome é atômico no mesmo disco — ou vale o arquivo velho inteiro, ou o novo
+ * inteiro, nunca um pedaço. Custo: um arquivo pequeno a mais por gravação, e gravação só
+ * acontece quando alguém mexe num ajuste, não por quadro.
+ */
 function salvaEstado(): void {
   try {
-    writeFileSync(estadoPath, JSON.stringify(estado));
+    gravaAtomico(estadoPath, JSON.stringify(estado));
   } catch (err) {
     console.error(`[gateway] não salvou ${estadoPath}: ${(err as Error).message}`);
   }

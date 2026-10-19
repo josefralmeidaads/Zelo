@@ -113,6 +113,27 @@ const problemas = [];
 if (!normal.cams.length) problemas.push("nenhuma câmera no hello");
 if (!normal.teto) problemas.push("o teto de detecção não respondeu");
 if (log && /Traceback|Error:/.test(readFileSync(log, "utf8"))) problemas.push("o registro da pilha tem erro (Traceback)");
+// Zonas, agendamentos e avisos: o gateway carregou o MESMO que está no arquivo? (19/10) A leitura
+// do estado falhava em silêncio na partida e o primeiro ajuste no painel gravava o vazio por
+// cima — 5 zonas e 5 avisos do dono sumiram assim. Aqui o build não passa se sumir de novo.
+// Só na PRODUÇÃO (--so-conferir): a pilha de teste tem o ZELO_DADOS dela, com outro estado.
+try {
+  const arq = join(RAIZ, ".zelo-estado.json");
+  if (SO_CONFERIR && existsSync(arq)) {
+    const disco = JSON.parse(readFileSync(arq, "utf8"));
+    const viva = (await (await fetch(`http://127.0.0.1:${PORTA}/saude`)).json()).estado;
+    const conta = (o) => Object.keys(o ?? {}).length;
+    const esperado = { zonas: conta(disco.zonas), agenda: (disco.agenda ?? []).length, avisos: conta(disco.avisos) };
+    console.log(`estado: zonas ${viva?.zonas}, agendamentos ${viva?.agenda}, avisos ${viva?.avisos}`);
+    for (const k of ["zonas", "agenda", "avisos"]) {
+      if (viva?.[k] !== esperado[k]) {
+        problemas.push(`o gateway carregou ${viva?.[k]} ${k} e o arquivo tem ${esperado[k]} — estado NÃO foi lido`);
+      }
+    }
+  }
+} catch (e) {
+  problemas.push(`não deu para conferir o estado carregado: ${e.message}`);
+}
 // Na produção, câmera fora do ar (ex.: TV box da chácara desligada) é aviso, não falha do build.
 const fn = fracas(normal);
 const fe = fracas(econ);
