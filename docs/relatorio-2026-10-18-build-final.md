@@ -364,3 +364,53 @@ A cobertura melhora pouco e as **fantasmas quadruplicam** no canal 1. Com a verd
 resultado se manteve, então não é artefato: é troca ruim. O dono quer **menos** falso positivo —
 e caixa sobrando é falso positivo na tela. **Não entra.** As três chaves ficam no código,
 desligadas e testadas, documentadas aqui para não serem tentadas de novo sem fato novo.
+
+
+### 8.4 A causa de verdade: a QUANTIZAÇÃO do modelo da noite
+
+As três chaves da histerese atacam o sintoma. Procurando a causa, um teste controlado: os dois
+modelos 26s na **mesma geometria**, mudando só a quantização, no mesmo trecho do canal 2:
+
+| canal 2, trecho do caminhão | 26s **INT8** (em uso) | 26s **sem quantizar** |
+|---|---:|---:|
+| quadros em que não vê nada | 71 (15,8%) | **18 (4,0%)** |
+| quadros em que só vê fraco | 114 (25,4%) | **41 (9,2%)** |
+| CARRO com detecção forte | 332 | **461 (+39%)** |
+| confiança **mediana** de CARRO | 0,495 | **0,695** |
+| **quadros sem caixa nova** | **41,2%** | **13,2%** |
+
+**É a quantização INT8 que perde o caminhão e os carros à noite**, não a regra. O `export.py` já
+avisava que "é onde o INT8 mais perde precisão".
+
+**Tentativa de consertar sem custo:** o INT8 é calibrado com quadros das próprias câmeras, e os
+que estavam em uso foram capturados às **08h39 de 17/10 — de dia**, para um modelo que só roda
+**de noite**. Montei 246 quadros noturnos de verdade (canais 1, 2, 4, 5, 8, das gravações, sem
+tocar nas câmeras) e reexportei. **Não ajudou**: confiança mediana 0,495 → 0,455, CARRO forte
+332 → 325. A perda é intrínseca à quantização, não do conjunto de calibração. O modelo de dia
+foi restaurado (CARRO forte 331, dentro do não determinismo do NNCF).
+
+**O custo de tirar a quantização** (bench na GPU desta máquina, 640×384):
+
+| modelo | por inferência | inferências/s | precisa |
+|---|---:|---:|---|
+| 26s INT8 (em uso) | **29,5 ms** | 33,9 | 6 câmeras × 5/s = **30/s** |
+| 26s sem quantizar | 43,1 ms (**+46%**) | **23,2** | não cobre |
+
+Então o modelo cheio **não cabe na configuração de hoje**. Caberia com 4 câmeras detectando
+(20/s) ou com o ritmo de detecção menor. Pela regra do dono — reduzir CPU, GPU e RAM, não gastar
+— **não entra por padrão**. Fica medido e documentado para ele decidir, porque é a única coisa
+que resolve de verdade o caminhão do canal 2.
+
+### 8.5 As chaves isoladas (canal 1, verdade em 0,20)
+
+| variante | sem caixa | perdeu enquadramento | fantasmas | IoU |
+|---|---:|---:|---:|---:|
+| A — hoje | 2,3% | 26,6% | 2,5% | 0,583 |
+| V — prevê a caixa | 2,3% | 27,3% | 2,5% | 0,574 |
+| F — piso 0,10 | 1,9% | 24,6% | 3,0% | 0,598 |
+| T — tolera 2 falhas | **1,9%** | **22,3%** | 4,0% | **0,613** |
+| C — as três | 1,3% | 22,7% | **11,6%** | 0,610 |
+
+A explosão de fantasmas vinha das **três juntas**. `prevê` não dá ganho nenhum e sai. `tolera
+falhas` é a que paga: −4,3 pontos de enquadramento perdido e +3% de IoU, ao custo de +1,5 ponto
+de caixa fantasma — e custa **zero** de CPU, GPU e RAM.
