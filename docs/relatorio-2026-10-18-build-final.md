@@ -931,3 +931,54 @@ parada por meio segundo de atraso no pior caso é a troca certa para quem está 
 
 > A spec `video-rede-movel.md` registra que um alvo **menor** no H.264 já foi testado e rejeitado.
 > Maior nunca tinha sido testado.
+
+### 16.7 Os outros dois consertos tentados, e por que saíram
+
+Com a causa provada, três correções foram escritas e medidas. **Duas saíram.**
+
+**Separar parada da rádio de fila de verdade** (não encolher a janela na 1ª confirmação depois de
+um silêncio de mais de 250 ms). É a correção mais elegante das três: ataca a leitura errada, não o
+sintoma, e um teste novo prova a separação (fila de verdade derruba a janela de 300.000 para
+60.200 bytes; parada da rádio deixa onde estava). A·D·D·A, blocos de 120 s:
+
+| | A (hoje) | D (separa) |
+|---|---|---|
+| escuro, banda média | 313,4 · 199,2 s | 273,7 · 154,1 s |
+| buracos, banda média | 51 · 29 | 40 · 23 |
+| **atraso mediano no 1 Mbps** | **903 · 862 ms** | **4.216 · 3.991 ms** |
+
+Ganho real na banda média, **desastre no 1 Mbps**. A causa do desastre é bonita: num enlace muito
+lento as confirmações já chegam naturalmente espaçadas, então **toda** confirmação parecia parada
+da rádio e o controle de atraso ficava desligado.
+
+**Limite adaptativo** (250 ms *ou* o triplo do intervalo normal de confirmação daquele painel).
+Deveria resolver o caso acima. Medido: no 1 Mbps o atraso mediano continuou em 3.912 ms contra
+977, e na banda média o ganho virou ruído (escuro 271,2 → 252,4 s, atraso mediano 162 → 199 ms).
+**Fora as duas**, e o teste da separação sai com elas.
+
+### 16.8 O que fica: `ZELO_ALVO_H264_MS`, escolha do dono
+
+O único conserto que funciona de ponta a ponta é subir o alvo de fila do econômico. Ele **não
+entra como padrão** porque custa no "4G ruim de 1 Mbps" e dois testes do gateway guardam esse
+caso. Entra como **uma linha do `.env`**, com os números à vista:
+
+```
+ZELO_ALVO_H264_MS=1500
+```
+
+| | padrão 800 | **1500** |
+|---|---|---|
+| buracos de mais de 1 s, **sete perfis** | 33 | **0** |
+| tempo de câmera sem imagem | 530,9 s | **330,3 s (−38%)** |
+| q/s no "4G médio 3 Mbps" | 13,2 · 12,4 | **13,8 · 14,0** |
+| q/s nos quatro perfis bons | 13,9 | 13,9 (igual) |
+| atraso p95 nos perfis bons | 2 / 35 / 233 / 57 ms | 2 / 36 / 222 / 57 ms (igual) |
+| **atraso no "4G ruim 1 Mbps"** | **mediana 967, p95 2.528 ms** | **mediana 1.964, p95 4.158 ms** |
+| q/s no "4G ruim 1 Mbps" | 2,75 | 2,65 (igual, dentro do ruído) |
+
+No 1 Mbps com 8 câmeras o vídeo é um slide show dos dois jeitos — 2,7 q/s, 77 buracos, paradas de
+20 s. A pergunta para o dono é só esta: **trocar 3 s de tela parada no 4G de banda média por meio
+segundo a mais de atraso vale a pena?** No 4G que o dono usa, vale. Num enlace de 1 Mbps, custa
+1,6 s de atraso num vídeo que já não entrega.
+
+Com o padrão em 800 nada muda hoje: os 81 testes do gateway passam e a produção segue igual.
