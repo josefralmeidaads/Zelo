@@ -119,8 +119,12 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
   por inferência. Volta numa linha do `.env` (`ZELO_MODEL_NOITE`).
 - **Histerese da caixa:** `ZELO_HISTERESE_ANDA`, `_FICA` e `_FALHAS` existem e ficam **desligadas**
   (medidas em 18/10: melhoram o enquadramento, mas sobem as caixas fantasmas 33–40%).
-- **Modo de recursos:** Manual · Híbrido · Automático no painel (`recursos.py`), partindo do preset
-  do dono; `veryfast` continua o melhor medido (o `ultrafast` é pior nos dois eixos).
+- **Modo de recursos:** Manual · Híbrido · Automático no painel, valendo para **duas** trocas: o
+  preset do x264 (`recursos.py`; `veryfast` continua o melhor medido) e o **alvo de fila do
+  econômico** (`gateway/src/alvo.ts`, "Vídeo no celular": 1.500 ms tira as travadas do 4G que
+  engasga, 800 ms tira o atraso). O alvo é **por painel**, decidido pelo ritmo que o caminho
+  aguenta (abaixo de 7 q/s por câmera é aperto, acima de 9 é folga; desce em 15 s, volta em 45 s).
+  Ponto de partida do dono: `ZELO_ALVO_H264_MS=1500` desde 19/10.
 - **Vídeo:** normal JPEG até 15 q/s com escada automática; econômico H.264 (DVR repassado, HEVC recodificado);
   painel desta máquina nunca vai ao econômico; celular escolhe pelo caminho medido.
 - **Avisos e zonas:** zonas sempre imediatas (por toque, cedo), push com conexão sempre pronta; som no painel
@@ -129,9 +133,7 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 - **Licença mensal ativa** (`/saude`), conferida só no gateway.
 - **Produção:** tarefa do Windows "Zelo" (religa em 10 s), registro em `logs/servico.log` (não separa por dia),
   backup diário do estado em `.zelo-backup/`.
-- **Decisões do dono em aberto:** `ZELO_ALVO_H264_MS=1500` (conserta o congelamento do celular em
-  4G de banda média — buracos 33 → 0 nos sete perfis — ao preço de dobrar o atraso no 4G de
-  1 Mbps; §16 do relatório de 18/10); DVR principal a 15 q/s (medido: detector −23 a −28 pontos de
+- **Decisões do dono em aberto:** DVR principal a 15 q/s (medido: detector −23 a −28 pontos de
   um núcleo); canal 4 detectando; app nativo para som com o app fechado; UDP 41641/IPv6 no
   roteador do escritório.
 

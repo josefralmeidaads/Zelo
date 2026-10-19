@@ -70,11 +70,13 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
   214 s) e destrói o 1 Mbps (atraso mediano 882 → 4.104 ms): num enlace lento as confirmações já
   chegam espaçadas e toda confirmação parecia parada. Com limite adaptativo (triplo do intervalo
   normal) o 1 Mbps continuou ruim e o ganho da banda média virou ruído.
-- [ ] **DONO: ligar `ZELO_ALVO_H264_MS=1500`?** É o único conserto que funciona de ponta a ponta.
-  Nos sete perfis: buracos de mais de 1 s **33 → 0**, tempo sem imagem −38%, q/s sobem nos dois
-  perfis que congelavam e nada muda nos perfis bons. O preço: no "4G ruim de 1 Mbps" o atraso
-  dobra (mediana 967 → 1.964 ms) num vídeo que já é slide show dos dois jeitos — e dois testes do
-  gateway guardam esse caso, por isso o padrão fica em 800. Uma linha do `.env`. §16 do relatório.
+- [x] **FEITO em 19/10: o dono ligou o 1500 e a escolha virou da tela.** `ZELO_ALVO_H264_MS=1500`
+  no `.env` é o ponto de partida, e em Ajustes há **"Vídeo no celular": Menos travada (1,5 s) ×
+  Menos atraso (0,8 s)**, dentro do seletor de recursos que já existia (Manual · Híbrido ·
+  Automático passam a valer para as duas trocas). A decisão é **por painel**
+  (`apps/gateway/src/alvo.ts`), pelo ritmo que o caminho aguenta — abaixo de 7 q/s por câmera é
+  aperto, acima de 9 é folga; desce em 15 s, volta em 45 s. Provado na pilha: no 1 Mbps desceu
+  sozinho para 800 ("0,7 q/s por câmera") e na banda média ficou em 1.500.
 - [x] **Defeito do medidor achado aqui:** a rede de mentira sorteava o instante dos engasgos sem
   semente, e a MESMA configuração dava 20 buracos numa corrida e 0 na seguinte. `ZELO_REDE_SEMENTE`
   dá a mesma rede aos dois lados do A/B.
