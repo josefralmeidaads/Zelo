@@ -56,7 +56,7 @@ import { Avisos, ID_VISITA } from "./avisos.js";
 import { Locais } from "./locais.js";
 import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
-import { Fluxo } from "./fluxo.js";
+import { ALVO_H264_MS, Fluxo } from "./fluxo.js";
 import { Espia } from "./espia.js";
 import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
 import { Licenca, chavePublica } from "./licenca.js";
@@ -1487,6 +1487,9 @@ detector.start();
 http.listen(config.port, config.host, () => {
   console.log(`Zelo gateway em http://${config.host}:${config.port}`);
   console.log(`  canais=${config.channels} modelo=${hello().model} device=${config.device}`);
+  // O alvo do econômico é escolha do dono (ZELO_ALVO_H264_MS) e muda o ao vivo no celular:
+  // sem sair no registro, não havia como conferir depois de um reinício qual estava valendo.
+  console.log(`  ao vivo econômico: até ${ALVO_H264_MS} ms de vídeo parado no caminho`);
   if (!config.dvr.host) console.warn("  ⚠ DVR_HOST vazio no .env — detector não terá o que conectar");
 });
 
