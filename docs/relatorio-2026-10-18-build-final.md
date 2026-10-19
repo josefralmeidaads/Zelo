@@ -414,3 +414,47 @@ que resolve de verdade o caminhão do canal 2.
 A explosão de fantasmas vinha das **três juntas**. `prevê` não dá ganho nenhum e sai. `tolera
 falhas` é a que paga: −4,3 pontos de enquadramento perdido e +3% de IoU, ao custo de +1,5 ponto
 de caixa fantasma — e custa **zero** de CPU, GPU e RAM.
+
+
+### 8.6 O caminho que resolve sem gastar: 26s sem quantizar em 512×320
+
+Se o problema é a quantização e o modelo cheio não cabe em 640×384, resta **tirar a quantização e
+diminuir a entrada**. Medido na GPU desta máquina:
+
+| modelo | por inferência | inferências/s |
+|---|---:|---:|
+| 26s INT8 640×384 (em uso) | 28,3 ms | 35,4 |
+| **26s 512×320, sem quantizar** | **29,4 ms (+4%)** | **34,0** |
+
+Custo praticamente igual. E a precisão, no mesmo trecho do caminhão do canal 2:
+
+| | INT8 640×384 | **26s 512×320** |
+|---|---:|---:|
+| quadros sem nada | 15,0% | **1,8%** |
+| quadros só fraco | 27,2% | **10,5%** |
+| CARRO com detecção forte | 331 | **472 (+43%)** |
+| confiança mediana | 0,469 | **0,577** |
+| **quadros sem caixa nova** | **42,2%** | **12,3%** |
+
+No canal 1 (2 min de hoje à noite), o quadro completo:
+
+| | INT8 640×384 | 26s 512×320 |
+|---|---|---|
+| CARRO forte / fraca | 1.289 / 374 | **1.317 / 219** |
+| confiança de CARRO | 0,418 | **0,595** |
+| PESSOA forte / fraca | 144 / 18 | **133 / 28** |
+| confiança de PESSOA | 0,375 | 0,376 |
+| MOTO abaixo de 0,20 (ruído) | 119 | **20** |
+
+**Por que ainda NÃO entrou:** dois sinais pedem conferência a olho antes de trocar o modelo que
+vigia a casa do cliente:
+
+1. **Pessoa forte cai 8%** (144 → 133). Zona de invasão e campainha disparam por PESSOA — é a
+   função crítica do sistema. Perder detecção forte de pessoa é inaceitável sem prova.
+2. Na Casa da Roça **vazia**, o modelo novo produz **90 detecções fracas de CARRO** onde o atual
+   produz zero (nenhuma passa de 0,35, então não vira caixa — mas mostra que ele é mais sensível
+   a ruído em cena vazia).
+
+O caminho certo é a etapa `deteccao` da bateria, que roda os dois modelos nas gravações de todas
+as câmeras e **gera recortes para conferir a olho** — que é como o projeto decide precisão.
+Trocar o modelo é `ZELO_MODEL_NOITE=yolo26s_512x320`, uma linha do `.env`, e volta igual.
