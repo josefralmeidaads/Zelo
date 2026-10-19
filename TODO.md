@@ -36,17 +36,19 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
   15,8% → 4,0%, CARRO forte 332 → 461, confiança mediana 0,495 → 0,695. **Recalibrar o INT8 com
   246 quadros noturnos de verdade NÃO resolve** (0,495 → 0,455): a perda é da quantização, não da
   calibração. Cuidado: `export.py` sobrescreve o modelo de produção.
-- [ ] **Trocar o modelo da noite para `yolo26s_512x320` (sem quantizar).** Custa o mesmo
-  (29,4 contra 28,3 ms por inferência, +4%) e no canal 2 os quadros sem caixa nova caem de 42,2%
-  para 12,3%. `compara_modelos.py`, quadro a quadro: no canal 2 o modelo de hoje **não vê um só
-  veículo** que o novo perca (253 contra 662 quadros cobertos); no canal 1, empate em veículo
-  (868 × 868) e 137 × 131 quadros com pessoa, errando em momentos diferentes. **Falta o terceiro
-  sinal:** falso positivo em cena vazia nas câmeras 5, 6 e 8 (o modelo da noite vale para todas),
-  com as gravações de 10 min desta noite. Trocar é uma linha: `ZELO_MODEL_NOITE=yolo26s_512x320`.
-- [ ] **Bateria da noite** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher, celular,
-  preset, lote, quedas, push) fechada às 20h34, 7 etapas, nenhuma falha. **Fase 2 (grava10,
-  deteccao, e2e, longa, fumaça) rodando desde as 23h37** — 10 min de gravação de cada uma das 8
-  câmeras (a Chácara por último), detecção nas gravações, ponta a ponta, 2 h de carga e fumaça.
+- [x] **FEITO em 19/10 às 03h20: modelo da noite é `yolo26s_512x320` (sem quantizar).** Nas 8
+  gravações de 10 min desta noite: canal 2 passa de 8 para 641 quadros com o caminhão; Casa da
+  Roça deixa de marcar CARRO no clarão do refletor (1.032 de 2.564 quadros viram 0); canal 3 cai
+  de 33 para 12 quadros com PESSOA falsa; Garagem sobe de 697 para 839. Empate nos canais 1, 4, 5
+  e 7. Na produção (noite contra noite) **a RAM privada do detector caiu 42 MB** e a GPU ficou
+  igual ou menor — o banco de prova dizia +4%, que não apareceu na máquina inteira. Volta numa
+  linha do `.env` (`ZELO_MODEL_NOITE=yolo26s_int8_640x384`).
+- [x] **Bateria da noite completa** (`scripts/bateria/build-final.sh`): fase 1 (quadro, escolher,
+  celular, preset, lote, quedas, push) às 19h–20h34 e fase 2 (grava10, deteccao, e2e, longa,
+  fumaça) às 23h37–02h51, mais a `deteccao` repetida às 03h00 depois de consertada. **Nenhuma
+  etapa pulada.** 2 h de carga sem vazamento (643–671 MB, fluidez constante em 13,9 q/s),
+  `zonas-todas` 185 de 185, licença ponta a ponta e no painel, 5 aberturas no PC sem câmera
+  congelada, fumaça completa OK.
 - [x] **DONO decidiu em 18/10: lote 2 na Garagem NÃO entra.** Ele corta CPU por par de lentes
   mas custa +110 MB, e com a RAM apertada o rumo é **devolver** memória, não gastar. Não voltar
   a oferecer sem fato novo (ver `docs/specs/orcamento-desempenho.md`).
