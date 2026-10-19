@@ -1,0 +1,754 @@
+serviço falso h2 em 8443, atraso de conexão 0 ms
+central de mentira em 127.0.0.1:9915
+[rtsp-teste] 8670: hevc 800x448 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam7-1310-manha.mkv
+[rtsp-teste] 8660: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-manha.mkv
+[rtsp-teste] 8650: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam5-1310-manha.mkv
+[alarme] TESTE: central de mentira em 127.0.0.1:9915
+Zelo gateway em http://127.0.0.1:4801
+  canais=7 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=7
+[20:36:23] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[painel] modo -> auto
+[20:36:23] [painel] detecção ao mesmo tempo -> auto
+[painel] detecção -> câmeras 1,2,3,5,6
+[detector] yolo26n_640x384 liberado (modo 26s)
+[painel] detecção -> câmeras 2,3,5,6,1
+[painel] detecção -> câmeras 3,5,6,1,2
+[painel] detecção -> câmeras 5,6,1,2,3
+[painel] detecção -> câmeras 6,1,2,3,5
+[painel] detecção -> câmeras 1,2,3,5,6
+[20:36:23] [alarme] vigia: lê a central a cada 30 s
+[detector] yolo26s_int8_640x384 carregado (461 ms)
+(node:27872) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:27872) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
+CONEXAO 1 23:36:23.894
+[20:36:23] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 20:36)
+[20:36:23] [avisos] Pessoa em Canal 3 (1 pessoa · 20:36) caixa=0.6041,0.2285,0.0793,0.5493
+LAT 76 322 campainha h1.1 c1
+CONEXAO 2 23:36:23.971
+LAT 88 283 aviso h1.1 c2
+[20:36:24] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 20:36)
+[20:36:24] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:36) caixa=0.1074,0.6035,0.1141,0.2583
+LAT 166 337 invasao h1.1 c2
+LAT 170 291 aviso h1.1 c1
+PILHA9 NO AR: 7 câmeras, dia, porta 4801
+[20:36:26] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:36)
+[20:36:26] [avisos] Pessoa em Canal 1 (1 pessoa · 20:36) caixa=0.1461,0.775,0.0844,0.2236
+LAT 53 329 invasao h1.1 c1
+LAT 57 283 aviso h1.1 c2
+[20:36:29] [avisos] Veículo em Canal 2 (1 carro · 20:36) caixa=0.4629,0.0616,0.1656,0.1882
+LAT 43 284 aviso h1.1 c2
+[20:36:30] [avisos] Veículo em Canal 1 (1 carro · 20:36) caixa=0.6873,0.2814,0.2926,0.2899
+LAT 41 284 aviso h1.1 c2
+[20:36:31] [avisos] Veículo em Canal 3 (1 carro · 20:36) caixa=0.6141,0.0314,0.1227,0.1927
+LAT 63 284 aviso h1.1 c2
+[20:36:31] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 20:36)
+[20:36:31] [avisos] Pessoa em Canal 2 (1 pessoa · 20:36) caixa=0.658,0.775,0.1199,0.2264
+LAT 81 322 campainha h1.1 c2
+LAT 89 283 aviso h1.1 c1
+LAT 15233 326 silencioso h1.1 c1
+[20:36:44] [painel] outro cliente assiste em normal (JPEG)
+LAT 21666 314 silencioso h1.1 c1
+LAT 16506 319 silencioso h1.1 c1
+LAT 15225 315 silencioso h1.1 c1
+LAT 15236 314 silencioso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[20:36:48] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[painel] detecção -> câmeras 2,3,5,6,1
+[20:36:49] [avisos] Veículo em Canal 3 (1 carro · 20:36) caixa=0.6639,0.0557,0.2941,0.217
+LAT 29 284 aviso h1.1 c1
+LAT 23213 318 silencioso h1.1 c1
+[20:36:49] [avisos] Pessoa em Canal 1 (1 pessoa · 20:36) caixa=0.142,0.305,0.0623,0.3038
+LAT 47 283 aviso h1.1 c1
+[20:36:50] [avisos] Veículo em Canal 2 (1 carro · 20:36) caixa=0,0.355,0.3535,0.5747
+LAT 26 284 aviso h1.1 c1
+[20:36:52] [avisos] Veículo em Canal 1 (1 carro · 20:36) caixa=0.2412,0.1569,0.0586,0.0891
+LAT 36 284 aviso h1.1 c1
+[20:36:53] [avisos] Pessoa em Canal 1 (1 pessoa · 20:36) caixa=0.4537,0.1561,0.0379,0.0628
+LAT 42 283 aviso h1.1 c1
+LAT 23740 315 silencioso h1.1 c1
+[20:36:55] [avisos] Veículo em Canal 3 (1 carro · 20:36) caixa=0.6172,0.063,0.2977,0.2201
+LAT 42 284 aviso h1.1 c1
+[20:36:56] [avisos] Veículo em Canal 2 (1 carro · 20:36) caixa=0,0.4153,0.3277,0.575
+LAT 40 284 aviso h1.1 c1
+[20:36:57] [avisos] Veículo em Canal 1 (1 carro · 20:36) caixa=0.2363,0.162,0.0664,0.0926
+LAT 69 284 aviso h1.1 c1
+LAT 15440 315 silencioso h1.1 c1
+LAT 16805 315 silencioso h1.1 c1
+LAT 16059 318 silencioso h1.1 c1
+LAT 18005 319 silencioso h1.1 c1
+LAT 15426 315 silencioso h1.1 c1
+LAT 16775 319 silencioso h1.1 c1
+[20:37:14] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 20:37)
+[20:37:14] [avisos] Pessoa em Canal 3 (1 pessoa · 20:37) caixa=0.2148,0.8389,0.0848,0.1611
+LAT 30 329 invasao h1.1 c1
+LAT 32 283 aviso h1.1 c2
+[20:37:15] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:37)
+LAT 36 329 invasao h1.1 c2
+[20:37:15] [avisos] Pessoa em Canal 2 (1 pessoa · 20:37) caixa=0.0428,0.4368,0.1612,0.5625
+LAT 44 283 aviso h1.1 c1
+LAT 18839 319 silencioso h1.1 c1
+[20:37:19] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:37) caixa=0.1618,0.0778,0.053,0.1205
+LAT 80 291 aviso h1.1 c1
+[20:37:20] [zona] 🔔 Campainha — Garagem (teste) (Pessoa na entrada · 20:37)
+LAT 90 330 campainha h1.1 c1
+[20:37:25] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 20:37)
+LAT 50 337 invasao h1.1 c1
+[20:37:25] [avisos] Pessoa em Canal 1 (1 pessoa · 20:37) caixa=0.2367,0.1582,0.0223,0.0944
+LAT 57 283 aviso h1.1 c1
+[20:37:26] [avisos] Pessoa em Canal 3 (1 pessoa · 20:37) caixa=0.7053,0.033,0.066,0.2403
+LAT 36 283 aviso h1.1 c1
+[20:37:30] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:37)
+LAT 73 329 invasao h1.1 c1
+[20:37:31] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:37)
+LAT 103 322 campainha h1.1 c1
+LAT 16670 314 silencioso h1.1 c1
+[20:37:32] [avisos] Pessoa em Canal 2 (1 pessoa · 20:37) caixa=0.5148,0.0613,0.0383,0.1859
+LAT 39 283 aviso h1.1 c1
+[20:37:33] [avisos] Veículo em Canal 2 (1 moto · 20:37) caixa=0.0005,0.3642,0.1724,0.3354
+LAT 38 283 aviso h1.1 c1
+[20:37:33] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 20:37)
+[20:37:33] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:37) caixa=0.6346,0.7899,0.1465,0.2118
+LAT 58 331 campainha h1.1 c1
+LAT 64 292 aviso h1.1 c2
+[20:37:40] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 20:37)
+LAT 59 322 campainha h1.1 c2
+LAT 15565 314 silencioso h1.1 c2
+[20:37:45] [avisos] Pessoa em Canal 1 (1 pessoa · 20:37) caixa=0,0.7306,0.0674,0.2681
+LAT 77 283 aviso h1.1 c2
+LAT 20931 318 silencioso h1.1 c2
+LAT 15549 318 silencioso h1.1 c2
+LAT 16687 327 silencioso h1.1 c2
+[20:37:50] [avisos] Veículo em Canal 3 (1 carro · 20:37) caixa=0.6164,0.001,0.1984,0.2347
+LAT 65 284 aviso h1.1 c2
+[20:37:50] [avisos] Pessoa em Canal 1 (1 pessoa · 20:37) caixa=0.8156,0.2727,0.0891,0.274
+LAT 193 283 aviso h1.1 c2
+[20:37:50] [avisos] Veículo em Canal 1 (1 moto · 20:37) caixa=0.7586,0.3497,0.1313,0.2304
+LAT 61 283 aviso h1.1 c2
+[20:37:53] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:37) caixa=0.0002,0.1777,0.0576,0.1203
+LAT 87 291 aviso h1.1 c2
+LAT 21078 318 silencioso h1.1 c2
+[20:37:54] [avisos] Pessoa em Canal 2 (1 pessoa · 20:37) caixa=0.5252,0.0549,0.0418,0.1469
+LAT 47 283 aviso h1.1 c2
+[20:37:54] [avisos] Veículo em Canal 2 (1 moto · 20:37) caixa=0.441,0.1187,0.0742,0.1646
+LAT 38 283 aviso h1.1 c2
+[20:37:56] [avisos] Veículo em Canal 1 (1 carro · 20:37) caixa=0.6738,0.2585,0.3273,0.3747
+LAT 29 284 aviso h1.1 c2
+[20:38:01] [avisos] Pessoa em Canal 3 (1 pessoa · 20:38) caixa=0.1271,0.7847,0.218,0.2167
+LAT 57 283 aviso h1.1 c2
+[20:38:02] [avisos] Veículo em Canal 2 (1 moto · 20:38) caixa=0.5266,0.5014,0.2109,0.4139
+LAT 63 283 aviso h1.1 c2
+[20:38:02] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 20:38)
+LAT 70 322 campainha h1.1 c2
+[20:38:02] [avisos] Pessoa em Canal 2 (1 pessoa · 20:38) caixa=0.5633,0.5017,0.1203,0.4271
+LAT 78 283 aviso h1.1 c1
+LAT 17925 318 silencioso h1.1 c1
+LAT 49746 319 silencioso h1.1 c1
+LAT 15092 315 silencioso h1.1 c1
+[20:38:06] [avisos] Veículo em Canal 3 (1 carro · 20:38) caixa=0.7072,0.084,0.2574,0.2003
+LAT 33 284 aviso h1.1 c1
+[20:38:07] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:38) caixa=0.9379,0.5204,0.0523,0.0625
+LAT 97 291 aviso h1.1 c1
+LAT 17700 314 silencioso h1.1 c1
+[20:38:09] [avisos] Veículo em Canal 1 (1 carro · 20:38) caixa=0.2358,0.1518,0.0533,0.0845
+LAT 117 284 aviso h1.1 c1
+LAT 19511 314 silencioso h1.1 c1
+[20:38:11] [avisos] Pessoa em Canal 1 (1 pessoa · 20:38) caixa=0.2501,0.1501,0.0256,0.0942
+LAT 64 283 aviso h1.1 c1
+LAT 51938 327 silencioso h1.1 c1
+LAT 18622 318 silencioso h1.1 c1
+LAT 18427 318 silencioso h1.1 c2
+[20:38:14] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:38) caixa=0.1124,0.1547,0.0397,0.0906
+LAT 166 291 aviso h1.1 c2
+[20:38:16] [avisos] Veículo em Canal 1 (1 moto · 20:38) caixa=0.2862,0.1474,0.0161,0.053
+LAT 80 283 aviso h1.1 c2
+LAT 21516 315 silencioso h1.1 c2
+[20:38:17] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 20:38)
+LAT 42 338 invasao h1.1 c2
+[20:38:18] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:38) caixa=0.3742,0.8337,0.1055,0.166
+LAT 40 292 aviso h1.1 c2
+[20:38:18] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:38) caixa=0.2488,0.5457,0.125,0.1604
+LAT 50 291 aviso h1.1 c2
+[20:38:18] [avisos] Veículo em Garagem (teste) (1 moto · 20:38) caixa=0.1698,0.6407,0.1236,0.1596
+LAT 55 291 aviso h1.1 c1
+LAT 16133 318 silencioso h1.1 c1
+LAT 16749 318 silencioso h1.1 c1
+[20:38:26] [avisos] Pessoa em Canal 2 (1 pessoa · 20:38) caixa=0.3478,0.1003,0.0803,0.2349
+LAT 44 283 aviso h1.1 c1
+[20:38:26] [avisos] Veículo em Canal 2 (1 moto · 20:38) caixa=0.1856,0.2474,0.1326,0.2344
+LAT 40 283 aviso h1.1 c1
+[20:38:26] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:38)
+LAT 38 329 invasao h1.1 c1
+[20:38:27] [avisos] Veículo em Canal 1 (1 moto · 20:38) caixa=0.2894,0.1596,0.0171,0.0453
+LAT 49 283 aviso h1.1 c1
+LAT 21873 319 silencioso h1.1 c1
+LAT 27723 319 silencioso h1.1 c1
+LAT 20542 319 silencioso h1.1 c1
+LAT 15331 322 silencioso h1.1 c2
+[20:38:30] [avisos] Pessoa em Canal 3 (1 pessoa · 20:38) caixa=0.6955,0,0.0668,0.1884
+LAT 19 283 aviso h1.1 c2
+LAT 38838 327 silencioso h1.1 c2
+LAT 25586 327 silencioso h1.1 c2
+LAT 16420 327 silencioso h1.1 c2
+LAT 15839 326 silencioso h1.1 c2
+LAT 16670 322 silencioso h1.1 c2
+[20:38:35] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:38) caixa=0.2175,0.8507,0.0916,0.1486
+LAT 22 292 aviso h1.1 c2
+LAT 21769 318 silencioso h1.1 c2
+LAT 15611 318 silencioso h1.1 c2
+LAT 15415 318 silencioso h1.1 c1
+LAT 32279 319 silencioso h1.1 c1
+LAT 15947 314 silencioso h1.1 c2
+[20:38:43] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:38)
+[20:38:43] [avisos] Pessoa em Canal 1 (1 pessoa · 20:38) caixa=0.8754,0.2569,0.068,0.2724
+LAT 59 322 campainha h1.1 c2
+LAT 62 283 aviso h1.1 c1
+[20:38:43] [avisos] Veículo em Canal 1 (1 moto · 20:38) caixa=0.7023,0.2986,0.1,0.1764
+LAT 71 283 aviso h1.1 c1
+LAT 15174 314 silencioso h1.1 c1
+[20:38:48] [avisos] Veículo em Canal 2 (1 carro · 20:38) caixa=0,0.2812,0.4418,0.5472
+LAT 73 284 aviso h1.1 c1
+[20:38:48] [avisos] Veículo em Chácara (teste) (1 moto · 20:38) caixa=0.5889,0.3024,0.0316,0.1028
+LAT 65 292 aviso h1.1 c1
+[20:38:48] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:38) caixa=0.5713,0.2638,0.0402,0.1398
+LAT 105 292 aviso h1.1 c1
+[20:38:49] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:38)
+LAT 161 329 invasao h1.1 c1
+[20:38:49] [avisos] Veículo em Canal 3 (1 carro · 20:38) caixa=0.6463,0.0002,0.3199,0.2816
+LAT 79 284 aviso h1.1 c1
+[20:38:52] [avisos] Pessoa em Canal 3 (1 pessoa · 20:38) caixa=0.6234,0.1138,0.0734,0.3349
+LAT 80 283 aviso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[20:38:53] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[20:38:55] [painel] outro cliente assiste em normal (JPEG)
+[20:38:57] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 20:38)
+LAT 25 331 campainha h1.1 c1
+[20:38:58] [rede] outro cliente: perdendo 77% do vídeo normal: sugerido o econômico
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[20:38:58] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[20:38:58] [painel] outro cliente assiste em econômico (H.264)
+[20:38:59] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 20:38)
+LAT 92 322 campainha h1.1 c1
+LAT 16453 314 silencioso h1.1 c1
+[20:39:01] [avisos] Veículo em Canal 1 (1 carro · 20:39) caixa=0.2337,0.1565,0.0646,0.0953
+LAT 52 284 aviso h1.1 c1
+[20:39:01] [avisos] Pessoa em Canal 1 (1 pessoa · 20:39) caixa=0.1393,0.3167,0.0433,0.3243
+LAT 66 283 aviso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[20:39:03] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+LAT 20357 314 silencioso h1.1 c1
+[20:39:04] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 20:39)
+LAT 67 329 invasao h1.1 c1
+LAT 16233 315 silencioso h1.1 c1
+LAT 15114 315 silencioso h1.1 c1
+LAT 136090 324 silencioso h1.1 c1
+[20:39:11] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 20:39)
+[20:39:11] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:39) caixa=0.099,0.6438,0.0824,0.179
+LAT 51 337 invasao h1.1 c1
+LAT 54 291 aviso h1.1 c2
+[20:39:17] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 20:39)
+LAT 29 338 invasao h1.1 c2
+LAT 26374 319 silencioso h1.1 c2
+LAT 17875 319 silencioso h1.1 c2
+[20:39:20] [zona] 🔔 Campainha — Garagem (teste) (Pessoa na entrada · 20:39)
+LAT 54 330 campainha h1.1 c2
+[20:39:21] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:39) caixa=0.0004,0.1475,0.0483,0.1502
+LAT 59 291 aviso h1.1 c2
+[20:39:22] [avisos] Veículo em Canal 3 (1 carro · 20:39) caixa=0.6172,0.0339,0.2133,0.2285
+LAT 29 284 aviso h1.1 c2
+LAT 21580 318 silencioso h1.1 c2
+[20:39:25] [avisos] Veículo em Canal 1 (1 carro · 20:39) caixa=0.2348,0.1259,0.0719,0.1302
+LAT 63 284 aviso h1.1 c2
+[20:39:28] [avisos] Veículo em Canal 2 (1 carro · 20:39) caixa=0,0.1924,0.4211,0.5653
+LAT 31 284 aviso h1.1 c2
+LAT 15373 319 silencioso h1.1 c2
+[20:39:40] [avisos] Pessoa em Canal 2 (1 pessoa · 20:39) caixa=0.5758,0.0329,0.0383,0.1447
+LAT 34 283 aviso h1.1 c2
+[20:39:40] [avisos] Veículo em Canal 2 (1 moto · 20:39) caixa=0.5449,0.0941,0.0477,0.1234
+LAT 27 283 aviso h1.1 c2
+[20:39:42] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:39)
+LAT 41 329 invasao h1.1 c2
+LAT 16230 315 silencioso h1.1 c2
+LAT 18590 319 silencioso h1.1 c2
+[20:39:44] [avisos] Pessoa em Canal 1 (1 pessoa · 20:39) caixa=0.757,0.2418,0.0711,0.2422
+LAT 29 283 aviso h1.1 c2
+[20:39:44] [avisos] Veículo em Canal 1 (1 moto · 20:39) caixa=0.6902,0.304,0.0977,0.1726
+LAT 35 283 aviso h1.1 c2
+LAT 26478 327 silencioso h1.1 c2
+[20:39:54] [avisos] Veículo em Canal 3 (1 carro · 20:39) caixa=0.616,0.0219,0.1437,0.2007
+LAT 40 284 aviso h1.1 c2
+LAT 17234 318 silencioso h1.1 c2
+LAT 17039 318 silencioso h1.1 c1
+LAT 47173 327 silencioso h1.1 c1
+[20:39:59] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 20:39)
+LAT 23 331 campainha h1.1 c1
+LAT 19069 314 silencioso h1.1 c1
+[20:40:03] [avisos] Pessoa em Canal 1 (1 pessoa · 20:40) caixa=0.2474,0.1771,0.0342,0.1122
+LAT 53 283 aviso h1.1 c1
+[20:40:03] [avisos] Veículo em Canal 1 (1 moto · 20:40) caixa=0.2687,0.2272,0.0338,0.0859
+LAT 71 283 aviso h1.1 c1
+[20:40:05] [avisos] Veículo em Chácara (teste) (1 moto · 20:40) caixa=0.3029,0.6715,0.2738,0.2556
+LAT 36 292 aviso h1.1 c1
+[20:40:05] [avisos] Pessoa em Canal 2 (1 pessoa · 20:40) caixa=0.1707,0.345,0.1359,0.3726
+LAT 66 283 aviso h1.1 c1
+[20:40:05] [avisos] Veículo em Canal 2 (1 moto · 20:40) caixa=0.1319,0.425,0.2041,0.3993
+LAT 72 283 aviso h1.1 c2
+[20:40:05] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:40)
+LAT 71 322 campainha h1.1 c2
+LAT 15135 315 silencioso h1.1 c2
+[20:40:11] [avisos] Veículo em Canal 1 (1 carro · 20:40) caixa=0.734,0.3033,0.2664,0.3726
+LAT 28 284 aviso h1.1 c2
+LAT 27062 315 silencioso h1.1 c2
+[20:40:12] [avisos] Pessoa em Canal 1 (1 pessoa · 20:40) caixa=0.2489,0.1648,0.0271,0.0903
+LAT 61 283 aviso h1.1 c2
+[20:40:14] [avisos] Pessoa em Canal 2 (1 pessoa · 20:40) caixa=0.1512,0.3292,0.1449,0.4083
+LAT 34 283 aviso h1.1 c2
+[20:40:14] [avisos] Veículo em Canal 2 (1 moto · 20:40) caixa=0.1215,0.4424,0.2023,0.3556
+LAT 40 283 aviso h1.1 c1
+[20:40:17] [avisos] Veículo em Canal 3 (1 carro · 20:40) caixa=0.6164,0.0316,0.268,0.2035
+LAT 31 284 aviso h1.1 c1
+LAT 90756 334 silencioso h1.1 c1
+[20:40:19] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 20:40)
+LAT 27 338 invasao h1.1 c1
+LAT 15336 314 silencioso h1.1 c1
+LAT 17772 318 silencioso h1.1 c1
+LAT 17578 318 silencioso h1.1 c2
+[20:40:23] [avisos] Veículo em Canal 2 (1 moto · 20:40) caixa=0.4652,0.1158,0.0633,0.1576
+LAT 24 283 aviso h1.1 c2
+[20:40:23] [avisos] Pessoa em Canal 2 (1 pessoa · 20:40) caixa=0.3967,0.0988,0.0723,0.1951
+LAT 33 283 aviso h1.1 c2
+LAT 19494 318 silencioso h1.1 c2
+[20:40:25] [avisos] Veículo em Canal 1 (1 moto · 20:40) caixa=0.798,0.3608,0.1445,0.2139
+LAT 69 283 aviso h1.1 c2
+[20:40:25] [avisos] Pessoa em Canal 1 (1 pessoa · 20:40) caixa=0.7818,0.2651,0.0676,0.2309
+LAT 116 283 aviso h1.1 c2
+[20:40:25] [avisos] Pessoa em Canal 3 (1 pessoa · 20:40) caixa=0.6537,0.0078,0.0566,0.1863
+LAT 73 283 aviso h1.1 c2
+LAT 16949 318 silencioso h1.1 c2
+LAT 15596 314 silencioso h1.1 c2
+LAT 15598 314 silencioso h1.1 c1
+[20:40:31] [avisos] Veículo em Canal 2 (1 carro · 20:40) caixa=0.4963,0.0582,0.1371,0.1901
+LAT 24 284 aviso h1.1 c1
+LAT 21103 315 silencioso h1.1 c1
+[20:40:33] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:40) caixa=0.3883,0.4938,0.0633,0.3556
+LAT 25 292 aviso h1.1 c1
+[20:40:33] [avisos] Veículo em Canal 1 (1 carro · 20:40) caixa=0.7131,0.3167,0.2863,0.3549
+LAT 48 284 aviso h1.1 c1
+[20:40:37] [avisos] Veículo em Canal 2 (1 moto · 20:40) caixa=0.582,0.0613,0.0469,0.1524
+LAT 33 283 aviso h1.1 c1
+[20:40:37] [avisos] Pessoa em Canal 2 (1 pessoa · 20:40) caixa=0.5002,0.0583,0.0574,0.1931
+LAT 63 283 aviso h1.1 c1
+LAT 16039 318 silencioso h1.1 c1
+LAT 15849 318 silencioso h1.1 c2
+[20:40:39] [avisos] Veículo em Canal 1 (1 moto · 20:40) caixa=0.9297,0.7068,0.0703,0.2906
+LAT 80 283 aviso h1.1 c2
+LAT 23440 319 silencioso h1.1 c2
+LAT 15042 314 silencioso h1.1 c1
+LAT 16478 314 silencioso h1.1 c1
+[20:40:42] [avisos] Pessoa em Canal 1 (1 pessoa · 20:40) caixa=0.9215,0.3057,0.0789,0.3024
+LAT 59 283 aviso h1.1 c1
+[20:40:44] [avisos] Veículo em Canal 3 (1 carro · 20:40) caixa=0.6178,0.0028,0.3473,0.2493
+LAT 34 284 aviso h1.1 c1
+LAT 19409 319 silencioso h1.1 c1
+LAT 19022 327 silencioso h1.1 c1
+LAT 18656 318 silencioso h1.1 c1
+LAT 18431 318 silencioso h1.1 c2
+LAT 31976 319 silencioso h1.1 c2
+LAT 24072 315 silencioso h1.1 c2
+[20:40:58] [avisos] Veículo em Canal 2 (1 carro · 20:40) caixa=0.5369,0.0132,0.0965,0.2163
+LAT 36 284 aviso h1.1 c2
+LAT 15303 315 silencioso h1.1 c2
+[20:41:01] [avisos] Veículo em Canal 1 (1 caminhão · 20:41) caixa=0.3729,0.0278,0.1543,0.2913
+LAT 76 288 aviso h1.1 c2
+LAT 22047 318 silencioso h1.1 c1
+[20:41:01] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 20:41)
+LAT 50 331 campainha h1.1 c1
+LAT 21664 314 silencioso h1.1 c1
+[20:41:05] [avisos] Veículo em Canal 2 (1 carro · 20:41) caixa=0.5133,0.0696,0.1219,0.2191
+LAT 18 284 aviso h1.1 c1
+[20:41:06] [painel] outro cliente assiste em normal (JPEG)
+[20:41:07] [avisos] Veículo em Canal 1 (1 carro · 20:41) caixa=0.7248,0.3688,0.2754,0.4535
+LAT 22 284 aviso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 0%)
+[20:41:08] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+[20:41:09] [rede] outro cliente: perdendo 95% do vídeo normal: sugerido o econômico
+[20:41:10] [painel] outro cliente assiste em econômico (H.264)
+[20:41:10] [avisos] Veículo em Canal 3 (1 carro · 20:41) caixa=0.6156,0.0325,0.1367,0.1938
+LAT 41 284 aviso h1.1 c1
+[detector] v�deo normal: 15 quadros/s, resolu��o inteira (pain�is perdendo 0%)
+[20:41:13] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+LAT 16465 319 silencioso h1.1 c1
+LAT 70621 328 silencioso h1.1 c1
+[20:41:19] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 20:41)
+LAT 30 338 invasao h1.1 c1
+LAT 19911 323 silencioso h1.1 c1
+LAT 16108 319 silencioso h1.1 c1
+LAT 154559 334 silencioso h1.1 c1
+[20:41:24] [avisos] Veículo em Canal 2 (1 carro · 20:41) caixa=0.4887,0.0597,0.1437,0.1917
+LAT 24 284 aviso h1.1 c1
+LAT 15201 315 silencioso h1.1 c1
+LAT 19377 319 silencioso h1.1 c1
+[20:41:28] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:41)
+LAT 32 329 invasao h1.1 c1
+[20:41:28] [avisos] Pessoa em Canal 2 (1 pessoa · 20:41) caixa=0.04,0.5019,0.1652,0.4267
+LAT 37 283 aviso h1.1 c2
+[20:41:29] [avisos] Pessoa em Canal 1 (1 pessoa · 20:41) caixa=0.237,0.1845,0.0299,0.1097
+LAT 57 283 aviso h1.1 c2
+[20:41:30] [avisos] Veículo em Canal 1 (1 carro · 20:41) caixa=0.7641,0.3346,0.2359,0.3467
+LAT 62 284 aviso h1.1 c2
+[20:41:31] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:41)
+LAT 91 329 invasao h1.1 c2
+[20:41:32] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:41)
+LAT 71 322 campainha h1.1 c2
+[20:41:45] [avisos] Pessoa em Canal 1 (1 pessoa · 20:41) caixa=0.2371,0.1619,0.0289,0.0964
+LAT 75 283 aviso h1.1 c2
+[20:41:45] [avisos] Veículo em Canal 2 (1 moto · 20:41) caixa=0.0537,0.5851,0.2605,0.4104
+LAT 39 283 aviso h1.1 c2
+LAT 21014 319 silencioso h1.1 c1
+LAT 16949 314 silencioso h1.1 c2
+[20:41:45] [avisos] Pessoa em Canal 2 (1 pessoa · 20:41) caixa=0.1431,0.4243,0.1756,0.4604
+LAT 38 283 aviso h1.1 c2
+[20:41:46] [avisos] Veículo em Canal 1 (1 moto · 20:41) caixa=0.2562,0.1973,0.0316,0.0852
+LAT 93 283 aviso h1.1 c2
+LAT 18397 318 silencioso h1.1 c2
+[20:41:50] [avisos] Veículo em Canal 3 (1 carro · 20:41) caixa=0.6197,0.0878,0.1324,0.2066
+LAT 27 284 aviso h1.1 c2
+LAT 21908 319 silencioso h1.1 c2
+LAT 196559 333 silencioso h1.1 c2
+LAT 15969 314 silencioso h1.1 c2
+LAT 16102 314 silencioso h1.1 c2
+LAT 18173 318 silencioso h1.1 c2
+LAT 18979 318 silencioso h1.1 c2
+[20:42:04] [avisos] Veículo em Canal 2 (1 moto · 20:42) caixa=0.5078,0.1076,0.0531,0.1128
+LAT 24 283 aviso h1.1 c2
+[20:42:04] [avisos] Pessoa em Canal 2 (1 pessoa · 20:42) caixa=0.4666,0.053,0.0512,0.1613
+LAT 24 283 aviso h1.1 c2
+[20:42:06] [avisos] Veículo em Canal 1 (1 carro · 20:42) caixa=0.2246,0.1659,0.0723,0.1099
+LAT 74 284 aviso h1.1 c2
+LAT 17207 319 silencioso h1.1 c2
+[20:42:09] [avisos] Pessoa em Canal 1 (1 pessoa · 20:42) caixa=0.8508,0.2542,0.0703,0.1528
+LAT 51 283 aviso h1.1 c2
+[20:42:15] [avisos] Veículo em Canal 3 (1 carro · 20:42) caixa=0.6549,0.0639,0.2996,0.2101
+LAT 28 284 aviso h1.1 c2
+[20:42:17] [avisos] Pessoa em Canal 2 (1 pessoa · 20:42) caixa=0.5568,0.0399,0.0395,0.1481
+LAT 25 283 aviso h1.1 c2
+[20:42:17] [avisos] Veículo em Canal 2 (1 moto · 20:42) caixa=0.4938,0.1038,0.0648,0.1459
+LAT 21 283 aviso h1.1 c2
+LAT 16614 318 silencioso h1.1 c2
+[20:42:21] [avisos] Pessoa em Canal 1 (1 pessoa · 20:42) caixa=0.8406,0.2506,0.0656,0.2342
+[20:42:21] [avisos] Veículo em Canal 1 (1 moto · 20:42) caixa=0.8172,0.3299,0.1109,0.2042
+LAT 40 283 aviso h1.1 c2
+LAT 42 283 aviso h1.1 c1
+LAT 20010 318 silencioso h1.1 c1
+LAT 22242 319 silencioso h1.1 c1
+LAT 15274 315 silencioso h1.1 c1
+LAT 21819 318 silencioso h1.1 c1
+[20:42:31] [avisos] Veículo em Canal 2 (1 carro · 20:42) caixa=0,0.3465,0.3984,0.5389
+LAT 34 284 aviso h1.1 c1
+LAT 16442 318 silencioso h1.1 c1
+LAT 16244 318 silencioso h1.1 c2
+LAT 21505 314 silencioso h1.1 c2
+LAT 16427 315 silencioso h1.1 c2
+LAT 27182 319 silencioso h1.1 c2
+[20:42:50] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:42)
+LAT 50 322 campainha h1.1 c2
+[20:42:50] [avisos] Pessoa em Canal 1 (1 pessoa · 20:42) caixa=0.8785,0.2993,0.093,0.2819
+LAT 58 283 aviso h1.1 c1
+[20:42:51] [avisos] Veículo em Canal 1 (1 moto · 20:42) caixa=0.7383,0.3483,0.1023,0.1792
+LAT 74 283 aviso h1.1 c1
+[20:42:53] [avisos] Pessoa em Canal 2 (1 pessoa · 20:42) caixa=0.5088,0.0649,0.0465,0.1712
+LAT 33 283 aviso h1.1 c1
+[20:42:53] [avisos] Veículo em Canal 2 (1 moto · 20:42) caixa=0.5037,0.1316,0.0566,0.132
+LAT 40 283 aviso h1.1 c2
+[20:42:54] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:42)
+LAT 37 329 invasao h1.1 c2
+[20:43:05] [avisos] Pessoa em Canal 3 (1 pessoa · 20:43) caixa=0.6836,0.0292,0.0625,0.2503
+LAT 38 283 aviso h1.1 c2
+LAT 16003 314 silencioso h1.1 c2
+[20:43:07] [avisos] Pessoa em Canal 1 (1 pessoa · 20:43) caixa=0.8344,0.2738,0.0891,0.2566
+LAT 45 283 aviso h1.1 c2
+[20:43:07] [avisos] Veículo em Canal 1 (1 moto · 20:43) caixa=0.8102,0.3719,0.1187,0.2049
+LAT 52 283 aviso h1.1 c1
+[20:43:09] [avisos] Pessoa em Canal 3 (1 pessoa · 20:43) caixa=0.7301,0.001,0.0492,0.1812
+[20:43:09] [avisos] Veículo em Canal 3 (1 moto · 20:43) caixa=0.676,0.0962,0.1371,0.1191
+LAT 46 283 aviso h1.1 c1
+LAT 48 283 aviso h1.1 c2
+LAT 16112 318 silencioso h1.1 c2
+LAT 16117 318 silencioso h1.1 c1
+LAT 21204 314 silencioso h1.1 c1
+[20:43:17] [painel] outro cliente assiste em normal (JPEG)
+[20:43:19] [rede] outro cliente: perdendo 95% do vídeo normal: sugerido o econômico
+[20:43:20] [painel] outro cliente assiste em econômico (H.264)
+[20:43:21] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:43)
+LAT 69 329 invasao h1.1 c1
+LAT 15813 318 silencioso h1.1 c1
+LAT 15589 314 silencioso h1.1 c1
+[20:43:23] [avisos] Pessoa em Canal 1 (1 pessoa · 20:43) caixa=0.8746,0.2673,0.0758,0.2578
+[20:43:23] [avisos] Veículo em Canal 1 (1 moto · 20:43) caixa=0.841,0.3411,0.1523,0.2408
+LAT 30 283 aviso h1.1 c1
+LAT 33 283 aviso h1.1 c2
+LAT 15023 314 silencioso h1.1 c2
+LAT 15025 314 silencioso h1.1 c1
+[20:43:26] [avisos] Pessoa em Canal 3 (1 pessoa · 20:43) caixa=0.6594,0,0.0484,0.1974
+LAT 24 283 aviso h1.1 c1
+[20:43:27] [avisos] Pessoa em Canal 2 (1 pessoa · 20:43) caixa=0.3642,0.2236,0.117,0.4
+LAT 39 283 aviso h1.1 c1
+[20:43:27] [avisos] Pessoa em Canal 1 (1 pessoa · 20:43) caixa=0.9242,0.2937,0.075,0.3175
+LAT 50 283 aviso h1.1 c1
+[20:43:28] [avisos] Veículo em Canal 2 (1 moto · 20:43) caixa=0.44,0.3144,0.1137,0.2573
+LAT 25 283 aviso h1.1 c1
+[20:43:29] [avisos] Veículo em Canal 1 (1 moto · 20:43) caixa=0.3376,0.1885,0.0303,0.0578
+LAT 59 283 aviso h1.1 c1
+LAT 30507 319 silencioso h1.1 c1
+[20:43:40] [avisos] Pessoa em Canal 2 (1 pessoa · 20:43) caixa=0.5781,0.0087,0.0242,0.141
+LAT 26 283 aviso h1.1 c1
+LAT 15268 314 silencioso h1.1 c1
+LAT 18635 314 silencioso h1.1 c1
+LAT 19636 314 silencioso h1.1 c1
+[20:43:45] [avisos] Veículo em Canal 3 (1 moto · 20:43) caixa=0.8098,0.111,0.1461,0.1569
+LAT 38 283 aviso h1.1 c1
+LAT 19058 314 silencioso h1.1 c1
+LAT 18101 318 silencioso h1.1 c2
+LAT 17578 318 silencioso h1.1 c2
+[20:43:47] [avisos] Pessoa em Canal 1 (1 pessoa · 20:43) caixa=0.9402,0.2594,0.0539,0.3132
+LAT 49 283 aviso h1.1 c2
+LAT 21635 314 silencioso h1.1 c2
+[20:43:52] [avisos] Veículo em Canal 3 (1 carro · 20:43) caixa=0.6156,0.0177,0.2547,0.2191
+LAT 32 284 aviso h1.1 c2
+[20:43:59] [avisos] Pessoa em Canal 1 (1 pessoa · 20:43) caixa=0.2439,0.1542,0.0246,0.0947
+LAT 51 283 aviso h1.1 c2
+[20:44:00] [avisos] Veículo em Canal 1 (1 moto · 20:44) caixa=0.2781,0.2085,0.0297,0.0715
+LAT 56 283 aviso h1.1 c2
+LAT 15103 314 silencioso h1.1 c2
+[20:44:03] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:44)
+LAT 86 322 campainha h1.1 c2
+[20:44:03] [avisos] Pessoa em Canal 1 (1 pessoa · 20:44) caixa=0.8809,0.3771,0.0727,0.2236
+LAT 94 283 aviso h1.1 c2
+LAT 25776 319 silencioso h1.1 c2
+LAT 15203 315 silencioso h1.1 c2
+[20:44:08] [avisos] Veículo em Canal 3 (1 carro · 20:44) caixa=0.6506,0,0.316,0.225
+LAT 29 284 aviso h1.1 c2
+[20:44:08] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:44)
+LAT 55 329 invasao h1.1 c2
+[20:44:08] [avisos] Pessoa em Canal 2 (2 pessoas · 20:44) caixa=0.1117,0.3229,0.1316,0.4104;0.0627,0.3543,0.0729,0.288
+LAT 62 284 aviso h1.1 c1
+[20:44:08] [avisos] Veículo em Canal 2 (1 moto · 20:44) caixa=0.0695,0.4285,0.2145,0.3993
+LAT 71 283 aviso h1.1 c2
+[20:44:10] [avisos] Veículo em Canal 1 (1 carro · 20:44) caixa=0.8371,0.3924,0.1633,0.3181
+LAT 28 284 aviso h1.1 c2
+[20:44:13] [avisos] Veículo em Canal 3 (1 carro · 20:44) caixa=0.6168,0.0701,0.0992,0.1878
+LAT 44 284 aviso h1.1 c2
+LAT 17678 318 silencioso h1.1 c2
+LAT 18971 318 silencioso h1.1 c2
+LAT 15206 314 silencioso h1.1 c1
+[20:44:21] [avisos] Pessoa em Canal 3 (1 pessoa · 20:44) caixa=0.775,0.0484,0.1031,0.196
+LAT 32 283 aviso h1.1 c1
+[20:44:21] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 20:44)
+LAT 26 338 invasao h1.1 c1
+[20:44:21] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:44) caixa=0.0084,0.8576,0.1396,0.1444
+LAT 30 292 aviso h1.1 c2
+LAT 16134 315 silencioso h1.1 c2
+[20:44:27] [avisos] Veículo em Canal 1 (1 carro · 20:44) caixa=0.6779,0.1248,0.3223,0.6128
+LAT 41 284 aviso h1.1 c2
+LAT 19003 315 silencioso h1.1 c2
+[20:44:30] [avisos] Veículo em Canal 2 (1 carro · 20:44) caixa=0.5268,0,0.1074,0.2111
+LAT 39 284 aviso h1.1 c2
+LAT 17009 319 silencioso h1.1 c2
+LAT 22172 318 silencioso h1.1 c2
+LAT 44167 319 silencioso h1.1 c2
+[20:44:34] [avisos] Veículo em Canal 1 (1 carro · 20:44) caixa=0.7328,0.3156,0.2672,0.384
+LAT 119 284 aviso h1.1 c2
+LAT 24668 319 silencioso h1.1 c2
+[20:44:35] [avisos] Veículo em Canal 2 (1 carro · 20:44) caixa=0.5793,0.0619,0.0555,0.1734
+LAT 60 284 aviso h1.1 c2
+LAT 15176 314 silencioso h1.1 c2
+[20:44:37] [avisos] Pessoa em Canal 1 (1 pessoa · 20:44) caixa=0.2553,0.1699,0.0305,0.1068
+LAT 64 283 aviso h1.1 c2
+[20:44:39] [avisos] Veículo em Canal 3 (1 carro · 20:44) caixa=0.6797,0.0627,0.2891,0.2191
+LAT 46 284 aviso h1.1 c2
+LAT 21423 327 silencioso h1.1 c2
+[20:44:44] [avisos] Pessoa em Canal 2 (1 pessoa · 20:44) caixa=0.0006,0.4429,0.0883,0.3267
+LAT 31 283 aviso h1.1 c2
+[20:44:44] [avisos] Veículo em Canal 2 (1 moto · 20:44) caixa=0.0148,0.5148,0.2297,0.4247
+LAT 37 283 aviso h1.1 c1
+[20:44:50] [avisos] Veículo em Canal 3 (1 carro · 20:44) caixa=0.6477,0.0424,0.3125,0.1906
+LAT 30 284 aviso h1.1 c1
+LAT 20607 319 silencioso h1.1 c1
+LAT 18492 319 silencioso h1.1 c1
+LAT 26976 320 silencioso h1.1 c1
+LAT 17608 318 silencioso h1.1 c1
+LAT 16209 319 silencioso h1.1 c1
+[20:44:56] [avisos] Veículo em Canal 1 (1 carro · 20:44) caixa=0.2364,0.1483,0.0576,0.091
+LAT 41 284 aviso h1.1 c1
+LAT 23034 319 silencioso h1.1 c1
+LAT 15826 314 silencioso h1.1 c1
+LAT 16009 318 silencioso h1.1 c1
+[20:45:03] [avisos] Veículo em Canal 2 (1 carro · 20:45) caixa=0.0008,0.3257,0.4062,0.6104
+LAT 31 284 aviso h1.1 c1
+LAT 15204 315 silencioso h1.1 c1
+[20:45:08] [avisos] Veículo em Canal 3 (1 carro · 20:45) caixa=0.6648,0.0622,0.3,0.1819
+LAT 31 284 aviso h1.1 c1
+[20:45:10] [avisos] Veículo em Canal 1 (1 carro · 20:45) caixa=0.7898,0.3694,0.2094,0.3639
+LAT 25 284 aviso h1.1 c1
+[20:45:12] [avisos] Veículo em Canal 2 (1 carro · 20:45) caixa=0.498,0.0573,0.1359,0.1917
+LAT 30 284 aviso h1.1 c1
+LAT 19807 319 silencioso h1.1 c1
+[20:45:17] [avisos] Veículo em Canal 3 (1 carro · 20:45) caixa=0.7674,0.0905,0.1965,0.1972
+LAT 25 284 aviso h1.1 c1
+LAT 17520 315 silencioso h1.1 c1
+LAT 18712 319 silencioso h1.1 c1
+[20:45:27] [avisos] Pessoa em Canal 3 (1 pessoa · 20:45) caixa=0.6451,0.0075,0.0582,0.1903
+LAT 22 283 aviso h1.1 c1
+LAT 16506 319 silencioso h1.1 c1
+[20:45:29] [painel] outro cliente assiste em normal (JPEG)
+[20:45:30] [avisos] Pessoa em Canal 1 (1 pessoa · 20:45) caixa=0.2461,0.1802,0.0309,0.1184
+LAT 45 283 aviso h1.1 c1
+[20:45:31] [avisos] Veículo em Canal 1 (1 moto · 20:45) caixa=0.2572,0.2196,0.0316,0.1003
+LAT 43 283 aviso h1.1 c1
+LAT 20068 319 silencioso h1.1 c2
+[20:45:31] [rede] outro cliente: perdendo 70% do vídeo normal: sugerido o econômico
+[20:45:32] [painel] outro cliente assiste em econômico (H.264)
+[20:45:32] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:45)
+LAT 75 329 invasao h1.1 c2
+LAT 15038 315 silencioso h1.1 c2
+[20:45:32] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:45)
+LAT 77 322 campainha h1.1 c2
+[20:45:37] [avisos] Veículo em Canal 2 (1 carro · 20:45) caixa=0.5053,0.0672,0.1301,0.209
+LAT 43 284 aviso h1.1 c2
+[20:45:40] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:45)
+LAT 33 329 invasao h1.1 c2
+[20:45:40] [avisos] Pessoa em Canal 2 (1 pessoa · 20:45) caixa=0.1029,0.4375,0.1592,0.55
+LAT 40 283 aviso h1.1 c1
+LAT 15035 314 silencioso h1.1 c1
+[20:45:42] [avisos] Pessoa em Canal 3 (1 pessoa · 20:45) caixa=0.6141,0.03,0.0406,0.1819
+LAT 22 283 aviso h1.1 c1
+[20:45:44] [avisos] Veículo em Canal 1 (1 moto · 20:45) caixa=0.7656,0.4125,0.1688,0.2958
+LAT 35 283 aviso h1.1 c1
+[20:45:44] [avisos] Pessoa em Canal 1 (1 pessoa · 20:45) caixa=0.75,0.2898,0.0953,0.2905
+LAT 54 283 aviso h1.1 c1
+[20:45:47] [avisos] Veículo em Canal 2 (1 carro · 20:45) caixa=0,0.3832,0.4242,0.5628
+LAT 39 284 aviso h1.1 c1
+LAT 18213 318 silencioso h1.1 c1
+[20:45:50] [avisos] Pessoa em Canal 2 (1 pessoa · 20:45) caixa=0.5475,0.0439,0.0379,0.1104
+LAT 30 283 aviso h1.1 c1
+[20:45:50] [avisos] Pessoa em Canal 1 (1 pessoa · 20:45) caixa=0.723,0.2287,0.0586,0.2432
+LAT 57 283 aviso h1.1 c1
+[20:45:50] [avisos] Veículo em Canal 1 (1 moto · 20:45) caixa=0.6898,0.3042,0.1258,0.2174
+LAT 63 283 aviso h1.1 c2
+LAT 15772 314 silencioso h1.1 c2
+LAT 25974 319 silencioso h1.1 c2
+[20:45:57] [avisos] Pessoa em Canal 2 (1 pessoa · 20:45) caixa=0.4648,0.0788,0.0539,0.2139
+LAT 37 283 aviso h1.1 c2
+LAT 19575 319 silencioso h1.1 c1
+[20:45:57] [avisos] Veículo em Canal 2 (1 moto · 20:45) caixa=0.1991,0.2116,0.165,0.3101
+LAT 26 283 aviso h1.1 c1
+LAT 15004 314 silencioso h1.1 c1
+LAT 18935 314 silencioso h1.1 c1
+LAT 15435 314 silencioso h1.1 c1
+[20:46:06] [avisos] Pessoa em Canal 1 (1 pessoa · 20:46) caixa=0.7182,0.2875,0.0762,0.2819
+LAT 48 283 aviso h1.1 c1
+[20:46:06] [avisos] Veículo em Canal 1 (1 moto · 20:46) caixa=0.6945,0.3611,0.1359,0.2708
+LAT 51 283 aviso h1.1 c2
+LAT 21407 318 silencioso h1.1 c2
+LAT 19016 315 silencioso h1.1 c2
+LAT 16823 318 silencioso h1.1 c1
+LAT 17599 314 silencioso h1.1 c1
+[20:46:11] [avisos] Pessoa em Canal 1 (1 pessoa · 20:46) caixa=0.2876,0.1217,0.0121,0.0582
+LAT 49 283 aviso h1.1 c1
+LAT 15409 318 silencioso h1.1 c1
+LAT 15177 314 silencioso h1.1 c2
+[20:46:12] [avisos] Pessoa em Canal 2 (1 pessoa · 20:46) caixa=0.3887,0.1647,0.0664,0.2651
+LAT 35 283 aviso h1.1 c2
+[20:46:12] [avisos] Veículo em Canal 2 (1 moto · 20:46) caixa=0.3586,0.2244,0.1156,0.2804
+LAT 41 283 aviso h1.1 c1
+[20:46:16] [avisos] Pessoa em Canal 2 (1 pessoa · 20:46) caixa=0.426,0.083,0.0715,0.1924
+LAT 37 283 aviso h1.1 c1
+[20:46:20] [avisos] Pessoa em Canal 3 (1 pessoa · 20:46) caixa=0.6439,0,0.0434,0.1823
+LAT 24 283 aviso h1.1 c1
+LAT 18071 314 silencioso h1.1 c1
+[20:46:26] [avisos] Veículo em Canal 3 (1 carro · 20:46) caixa=0.6381,0.0003,0.3254,0.2566
+LAT 24 284 aviso h1.1 c1
+LAT 15384 318 silencioso h1.1 c1
+[20:46:27] [avisos] Veículo em Canal 1 (1 carro · 20:46) caixa=0.5938,0.2337,0.4055,0.4285
+LAT 73 284 aviso h1.1 c1
+LAT 22919 318 silencioso h1.1 c1
+LAT 19909 318 silencioso h1.1 c1
+LAT 15845 318 silencioso h1.1 c2
+[20:46:35] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 20:46)
+LAT 25 322 campainha h1.1 c2
+[20:46:35] [avisos] Pessoa em Canal 3 (1 pessoa · 20:46) caixa=0.6127,0.2111,0.0902,0.5146
+LAT 28 283 aviso h1.1 c1
+LAT 18030 318 silencioso h1.1 c1
+[20:46:40] [avisos] Pessoa em Canal 1 (1 pessoa · 20:46) caixa=0.6458,0.1948,0.0102,0.1663
+LAT 38 283 aviso h1.1 c1
+[20:46:42] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 20:46)
+LAT 38 331 campainha h1.1 c1
+[20:46:42] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:46) caixa=0.6254,0.7264,0.1117,0.2722
+LAT 43 292 aviso h1.1 c2
+[20:46:42] [avisos] Veículo em Canal 3 (1 carro · 20:46) caixa=0.618,0.0207,0.2367,0.2064
+LAT 33 284 aviso h1.1 c2
+[20:46:43] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:46)
+LAT 46 322 campainha h1.1 c2
+[20:46:43] [zona] 🚨 INVASÃO — Chácara (teste) (Pessoa na área de invasão · 20:46)
+LAT 27 338 invasao h1.1 c2
+LAT 18275 319 silencioso h1.1 c2
+LAT 19673 315 silencioso h1.1 c2
+[20:46:53] [avisos] Veículo em Canal 1 (1 carro · 20:46) caixa=0.6941,0.0111,0.3055,0.7576
+LAT 34 284 aviso h1.1 c2
+[20:46:55] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:46)
+LAT 30 329 invasao h1.1 c2
+[20:46:55] [avisos] Pessoa em Canal 2 (1 pessoa · 20:46) caixa=0.0003,0.2418,0.0609,0.2915
+LAT 34 283 aviso h1.1 c1
+LAT 15211 314 silencioso h1.1 c1
+[20:46:56] [avisos] Veículo em Canal 2 (1 carro · 20:46) caixa=0.4691,0.0005,0.1672,0.262
+LAT 34 284 aviso h1.1 c1
+LAT 22004 314 silencioso h1.1 c1
+LAT 15412 315 silencioso h1.1 c1
+LAT 48423 319 silencioso h1.1 c1
+[20:47:00] [avisos] Veículo em Canal 3 (1 carro · 20:47) caixa=0.6639,0.0557,0.2941,0.217
+LAT 29 284 aviso h1.1 c1
+LAT 18836 327 silencioso h1.1 c1
+[20:47:05] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:47)
+[20:47:05] [avisos] Pessoa em Canal 1 (1 pessoa · 20:47) caixa=0.1461,0.775,0.0844,0.2236
+LAT 34 329 invasao h1.1 c1
+LAT 36 283 aviso h1.1 c2
+[20:47:06] [avisos] Veículo em Canal 3 (1 carro · 20:47) caixa=0.6188,0.0568,0.2766,0.2236
+LAT 19 284 aviso h1.1 c2
+[20:47:09] [avisos] Veículo em Canal 1 (1 carro · 20:47) caixa=0.7756,0.3247,0.2223,0.3396
+LAT 32 284 aviso h1.1 c2
+[20:47:12] [avisos] Veículo em Canal 2 (1 carro · 20:47) caixa=0.5412,0.0335,0.0926,0.1634
+LAT 30 284 aviso h1.1 c2
+[20:47:15] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 20:47)
+LAT 74 322 campainha h1.1 c2
+[20:47:15] [avisos] Pessoa em Canal 2 (1 pessoa · 20:47) caixa=0.658,0.775,0.1199,0.2264
+LAT 85 283 aviso h1.1 c1
+LAT 15061 315 silencioso h1.1 c1
+LAT 19452 319 silencioso h1.1 c1
+LAT 24017 319 silencioso h1.1 c1
+LAT 26103 319 silencioso h1.1 c1
+LAT 15403 315 silencioso h1.1 c1
+[20:47:26] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 20:47)
+LAT 44 329 invasao h1.1 c1
+[20:47:26] [avisos] Pessoa em Canal 3 (1 pessoa · 20:47) caixa=0.257,0.679,0.2211,0.3226
+LAT 52 283 aviso h1.1 c2
+LAT 23217 318 silencioso h1.1 c2
+[20:47:28] [avisos] Pessoa em Canal 1 (1 pessoa · 20:47) caixa=0.142,0.305,0.0623,0.3038
+LAT 57 283 aviso h1.1 c2
+LAT 16910 319 silencioso h1.1 c2
+LAT 15340 314 silencioso h1.1 c2
+[20:47:30] [avisos] Veículo em Canal 1 (1 carro · 20:47) caixa=0.2346,0.1554,0.052,0.0823
+LAT 63 284 aviso h1.1 c2
+[20:47:33] [avisos] Pessoa em Canal 1 (1 pessoa · 20:47) caixa=0.4891,0.1627,0.0523,0.0757
+LAT 87 283 aviso h1.1 c2
+LAT 23560 319 silencioso h1.1 c1
+[20:47:33] [avisos] Veículo em Canal 2 (1 carro · 20:47) caixa=0,0.355,0.3535,0.5747
+LAT 62 284 aviso h1.1 c1
+[20:47:36] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:47) caixa=0.4283,0.7764,0.1684,0.2222
+LAT 52 292 aviso h1.1 c1
+[20:47:36] [avisos] Veículo em Canal 1 (1 carro · 20:47) caixa=0.2363,0.162,0.0664,0.0926
+LAT 141 284 aviso h1.1 c1
+[20:47:37] [avisos] Pessoa em Canal 3 (1 pessoa · 20:47) caixa=0.691,0.0365,0.0602,0.2361
+LAT 37 283 aviso h1.1 c1
+[20:47:39] [avisos] Veículo em Canal 2 (1 carro · 20:47) caixa=0,0.4354,0.307,0.5556
+LAT 64 284 aviso h1.1 c1

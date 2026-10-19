@@ -18,6 +18,29 @@ const venvPython = resolve(
  * (uma mensagem JSON por linha) como eventos 'message' e reinicia se cair.
  * Cada frame já chega com as caixas daquele frame — vídeo e overlay juntos.
  */
+/** O que o gateway lê do cabeçalho de cada quadro para saber a quem mandar. */
+export interface CabecalhoQuadro {
+  channel: number;
+  type?: "frame" | "video";
+  key?: boolean;
+  ponte?: boolean;
+}
+
+// Sem nenhum byte do detector por este tempo, ele é dado como travado. O sinal de vida vem
+// a cada 5 s; 75 s cobre a carga do modelo na partida (o sinal só começa depois dela).
+const SILENCIO_MS = 75_000;
+
+// Só para teste (bateria do gateway, scripts/bateria/gateway-carga.mjs): troca o Python por outro
+// programa que fala o mesmo protocolo, ex.: ZELO_DETECTOR_CMD='["node","detector-falso.mjs"]'.
+function comandoDeTeste(): string[] | null {
+  try {
+    const v = JSON.parse(process.env.ZELO_DETECTOR_CMD ?? "null") as unknown;
+    return Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? (v as string[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export class Detector extends EventEmitter {
   private proc: ChildProcess | null = null;
   private stopped = false;
@@ -26,6 +49,12 @@ export class Detector extends EventEmitter {
   // sobe (DLL bloqueada, .env errado) não vira um loop de Python a cada 2 s.
   private espera = 2000;
   private subiuEm = 0;
+  // Cão de guarda de fora: o detector manda um sinal de vida a cada 5 s. Em 11/10 ele ficou
+  // parado 16 min com o processo vivo e nada o religou. Calado por SILENCIO_MS = travado:
+  // mata o processo, e o "exit" abaixo o sobe de novo.
+  ouvidoEm = 0;
+  private calado = 0; // conferências seguidas em silêncio (2 = travado; 1 pode ser o PC acordando)
+  private vigia: NodeJS.Timeout | undefined;
 
   start(): void {
     this.stopped = false;
@@ -36,8 +65,11 @@ export class Detector extends EventEmitter {
     if (this.stopped) return;
     // `python -m` em vez do entrypoint `zelo-detector.exe`: o Controle de Aplicativo
     // do Windows bloqueia os .exe que o uv gera na .venv (o python.exe dela é liberado).
+    const teste = comandoDeTeste();
     const direto = existsSync(venvPython);
-    const proc = direto
+    const proc = teste
+      ? spawn(teste[0], teste.slice(1), { stdio: ["pipe", "pipe", "inherit"] })
+      : direto
       ? spawn(venvPython, ["-m", "zelo_detector", "--ndjson"], {
           cwd: detectorDir,
           stdio: ["pipe", "pipe", "inherit"],
@@ -55,7 +87,23 @@ export class Detector extends EventEmitter {
     // binário do painel (só o cabeçalho pequeno é lido, para saber o canal; o JPEG passa
     // direto). Registro de tipo desconhecido = fluxo dessincronizado: descarta o buffer.
     this.buf = Buffer.alloc(0);
+    this.ouvidoEm = Date.now();
+    clearInterval(this.vigia);
+    this.vigia = setInterval(() => {
+      if (this.proc !== proc) return;
+      if (Date.now() - this.ouvidoEm < SILENCIO_MS) {
+        this.calado = 0;
+        return;
+      }
+      if (++this.calado < 2) return;
+      this.calado = 0;
+      console.error(`[detector] calado há ${Math.round((Date.now() - this.ouvidoEm) / 1000)} s: encerrando para religar`);
+      this.ouvidoEm = Date.now();
+      proc.kill();
+    }, 15_000);
+    this.vigia.unref();
     proc.stdout?.on("data", (chunk: Buffer) => {
+      this.ouvidoEm = Date.now();
       this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
       while (this.buf.length >= 5) {
         const tipo = this.buf[0];
@@ -65,11 +113,12 @@ export class Detector extends EventEmitter {
         this.buf = this.buf.subarray(5 + n);
         if (tipo === 0x46 /* F */) {
           const cab = dados.readUInt32LE(0);
-          const { channel } = JSON.parse(dados.toString("utf8", 4, 4 + cab)) as { channel: number };
-          this.emit("quadro", channel, dados);
+          // cabeçalho pequeno: canal e, no H.264, se é pacote de vídeo e quadro-chave
+          this.emit("quadro", JSON.parse(dados.toString("utf8", 4, 4 + cab)) as CabecalhoQuadro, dados);
         } else if (tipo === 0x4a /* J */) {
           try {
-            this.emit("message", JSON.parse(dados.toString("utf8")));
+            const msg = JSON.parse(dados.toString("utf8")) as { type?: string };
+            if (msg.type !== "vivo") this.emit("message", msg); // sinal de vida: só para o cão de guarda
           } catch {
             /* JSON torto: ignora */
           }
@@ -101,6 +150,7 @@ export class Detector extends EventEmitter {
 
   stop(): void {
     this.stopped = true;
+    clearInterval(this.vigia);
     this.proc?.kill();
     this.proc = null;
   }

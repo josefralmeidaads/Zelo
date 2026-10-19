@@ -1,0 +1,6 @@
+FALHOU [celular] câmera 1: testar campainha toca no toque — 1039 ms
+FALHOU [celular] estresse: recebeu todos os alertas do gateway — 14/16
+FALHOU [celular2] estresse: recebeu todos os alertas do gateway — 14/16
+FALHOU [pc] estresse: recebeu todos os alertas do gateway — 14/16
+estresse: {"segundos":240,"alertas_gateway":16,"por_camera":{"1":6,"2":5,"3":2,"NaN":3},"pushes":16,"push_ms_mediana":137,"push_ms_p95":266,"celular":{"recebidos":14,"sons_esperados":29,"sons_tocados":29,"atraso_ms_mediana":150,"atraso_ms_p95":372},"celular2":{"recebidos":14,"sons_esperados":29,"sons_tocados":29,"atraso_ms_mediana":147,"atraso_ms_p95":293},"pc":{"recebidos":14,"sons_esperados":29,"sons_tocados":29,"atraso_ms_mediana":295,"atraso_ms_p95":684}}
+181 de 185 passaram

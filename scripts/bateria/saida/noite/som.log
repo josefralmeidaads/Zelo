@@ -1,0 +1,24 @@
+-- A 17:31:22
+FALHOU [celular] testar campainha: o som sai no toque — 913 ms
+OK   [celular] testar invasão: o som sai no toque — 197 ms
+OK   [pc] testar campainha: o som sai no toque — 148 ms
+OK   [pc] testar invasão: o som sai no toque — 119 ms
+27 de 28 passaram
+-- B 17:33:15
+FALHOU [celular] testar campainha: o som sai no toque — 809 ms
+OK   [celular] testar invasão: o som sai no toque — 279 ms
+OK   [pc] testar campainha: o som sai no toque — 350 ms
+OK   [pc] testar invasão: o som sai no toque — 103 ms
+27 de 28 passaram
+-- B 17:35:10
+FALHOU [celular] testar campainha: o som sai no toque — 669 ms
+OK   [celular] testar invasão: o som sai no toque — 226 ms
+OK   [pc] testar campainha: o som sai no toque — 403 ms
+OK   [pc] testar invasão: o som sai no toque — 172 ms
+27 de 28 passaram
+-- A 17:37:05
+OK   [celular] testar campainha: o som sai no toque — 515 ms
+OK   [celular] testar invasão: o som sai no toque — 183 ms
+OK   [pc] testar campainha: o som sai no toque — 175 ms
+OK   [pc] testar invasão: o som sai no toque — 126 ms
+28 de 28 passaram

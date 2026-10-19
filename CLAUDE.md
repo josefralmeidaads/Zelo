@@ -1,139 +1,148 @@
 # Zelo
 
-Painel local de videomonitoramento com detecção de **PESSOA**, **CARRO** e **MOTO** em 4 câmeras de um DVR Intelbras. Roda inteiro nesta máquina (Windows, i5-1235U, Iris Xe, 8 GB). Sem nuvem própria, sem servidor externo.
+Painel local de videomonitoramento com detecção de **PESSOA**, **CARRO** e **MOTO** (caminhão/carreta como
+rótulo; cachorro nas câmeras fora do DVR), zonas de invasão/campainha, avisos no celular (Web Push do PWA) e
+alarme Intelbras. Até 9 câmeras (o cliente tem 8: 4 de um DVR Intelbras e 4 de endereço RTSP próprio). Roda
+inteiro nesta máquina (Windows, i5-1235U, Iris Xe, 8 GB), sem nuvem própria; o celular chega pelo Tailscale.
 
 ## Arquitetura (3 processos)
 
 ```
-RTSP (por canal) ─▶ detector (Python/OpenVINO) ─WebSocket─▶ gateway (Node) ─WebSocket─▶ painel (React)
+RTSP (por câmera) ─▶ detector (Python/OpenVINO) ─stdin/stdout─▶ gateway (Node) ─WebSocket─▶ painel (navegador)
 ```
 
-- **apps/detector** (Python 3.12, uv): lê cada canal RTSP pelo substream, decodifica (PyAV), roda YOLO26n em OpenVINO, envia por WebSocket cada frame em JPEG **já com as caixas daquele frame**. Vídeo e overlay nunca dessincronizam.
-- **apps/gateway** (Node 22, TypeScript): hub WebSocket, supervisor do processo Python, servidor dos estáticos do painel buildado. É o único processo que os atalhos iniciam.
-- **apps/panel** (Vite + React 19 + Tailwind v4 + shadcn/ui): **sob demanda**. Tela inicial = câmeras fechadas, cada uma com o **último quadro (PNG tirado ao encerrar o ao vivo dela)**, zero vídeo; botão **Câmera** (uma ao vivo por vez) e **Todas ao vivo**. Seleção de quais câmeras detectam (máx. 4, salvo no gateway, vale com o painel fechado), chaves de Pessoas/Veículos, seletor de modelo YOLO26n/Híbrido. Janela oculta = não pede vídeo.
-- **packages/protocol**: tipos TypeScript das mensagens WebSocket. Fonte única da verdade entre gateway e painel.
+- **apps/detector** (Python 3.12, `.venv`): por câmera abre só o que alguém usa — stream de detecção (principal
+  720p HEVC do DVR; nas câmeras próprias, o menor) e stream do ao vivo (substream). Decodifica com PyAV, infere
+  YOLO26 em OpenVINO (26s 512×320 **sem quantizar** no IR e no Auto com RAM; 26n de dia sem RAM) numa thread por câmera,
+  5 det/s (10/s com veículo andando nos canais de `ZELO_DETECT_RAPIDO`). Manda ao gateway, em binário, cada
+  quadro com as caixas daquele quadro (+ velocidade para a caixa andar), avisos e zonas.
+- **apps/gateway** (Node 22, TypeScript): supervisor do detector (dois cães de guarda), hub WebSocket com
+  controle de atraso por painel, push, alarme (vigia), licença, fotos, `/saude`. Serve o painel buildado. É o
+  único processo que a tarefa "Zelo" inicia.
+- **apps/panel** (Vite + React 19 escrito, **Preact** no build, Tailwind v4): sob demanda; abas Câmeras · Alarme
+  · Avisos · Ajustes. Ao vivo normal (JPEG) ou econômico (H.264 por WebCodecs), compasso pelo pts, overlay no
+  canvas. Janela oculta = não pede vídeo.
+- **packages/protocol**: tipos TypeScript das mensagens. Fonte única da verdade entre gateway e painel.
+
+## Regra nº 1: desempenho e precisão nunca pioram
+
+**Ultra leve, ultra performático, ultra preciso.** Toda mudança mantém ou melhora desempenho **e** precisão, ou
+entra com limite explícito e desligável. Antes de mexer: linha de base. Para aceitar: A/B **intercalado**
+(A·B·B·A) na pilha de teste e eventos nas gravações, conferindo amostras a olho. Recurso parado = custo ~0.
+Pesquise na web (docs oficiais, papers recentes) antes de técnica nova e cite as fontes.
+- Método: skill `zelo-desempenho`; ferramentas: `scripts/bateria/README.md` e skill `zelo-bateria`; agente
+  `zelo-desempenho` decide se fica.
+- Rodada completa de melhoria: **`docs/prompt-melhoria-continua.md`** + skill `zelo-auditoria` + agente
+  `zelo-auditor`. Última auditoria: `docs/auditoria-2026-10-16.md`.
+- Limites e **rejeitados** (não repetir sem fato novo): `docs/specs/orcamento-desempenho.md`.
 
 ## Regras do projeto
 
-- **Segredos só no `.env`** (raiz, fora do git). Nunca commitar serial, usuário, senha ou host do DVR. Use `.env.example` como referência. Nunca imprima a senha em log — mascare.
-- **Acesso às câmeras é por RTSP sobre TCP.** A origem da URL (VPN, DDNS+porta, etc.) é externa ao código; o código só consome `rtsp://...` do `.env`. Não embutir biblioteca de túnel P2P nem credenciais de nuvem.
-- **Desempenho acima de peso visual.** Substream para detectar/exibir. Detecção limitada (padrão 5/s por câmera); vídeo na taxa da câmera; "último frame vence" (descarta, não enfileira). Com as duas detecções off numa câmera, a inferência daquela câmera para.
-- **Modelo**: YOLO26n em OpenVINO. PyTorch/Ultralytics só no script de export (`scripts/export-model`), nunca no runtime. Device (`CPU`/`GPU`/`AUTO`) vem do `.env`.
-- **Classes**: `person`→PESSOA (azul); `car`/`truck`/`bus`→CARRO (branco); `motorcycle`→MOTO (branco).
-- **Overlay desenhado no navegador** (canvas), não gravado no JPEG: texto nítido em qualquer tamanho.
+- **Segredos só no `.env`** (raiz, fora do git). Nunca commitar serial, usuário, senha ou host. Referência:
+  `.env.example`; todas as variáveis: `docs/specs/variaveis.md` (`node scripts/variaveis.mjs`). Nunca imprimir
+  senha (mascarar, inclusive o formato Xiongmai `password=`). **Claude não digita senha.**
+- Acesso às câmeras por **RTSP sobre TCP**; a origem da URL é externa ao código. Sem túnel P2P nem nuvem.
+- **Não mexer** no DVR, na rede Intelbras (nada de varredura), nas rotas do Tailscale (**nunca aprovar
+  `10.0.0.30/32` e `10.0.0.31/32` do notebook**), na conta do app CareCam (derruba os usuários). Não gravar a
+  câmera da Chácara com o cliente usando. Não armar/desarmar a central real para testar.
+- **Windows** (energia, inicialização, serviços, drivers, registro): só com aprovação do dono, mostrando o que
+  muda, o ganho e como desfazer; estado anterior salvo em `medicoes/`.
+- **Licença:** a regra (etapas e o que nunca é suspenso) só muda com o dono. Política: `docs/licenciamento.md`.
+- **Teste na pilha 4801** (`scripts/bateria/pilha9.mjs`), nunca na produção. **Pesado só depois das 19h**: de dia
+  derruba a produção (limite de energia do notebook).
+- **Produção só reinicia com `powershell -File scripts\reinicia-producao.ps1`**; depois conferir que o detector
+  gasta CPU e que chega quadro, não só a porta 4800.
+- **Teste com o celular do usuário: um push por vez**, esperando a confirmação; zonas reais pausadas e
+  religadas como estavam.
+- Modelo: PyTorch/Ultralytics só no export (`apps/detector/zelo_detector/export.py`), nunca no runtime.
+- Classes: `person`→PESSOA (azul); `car`/`truck`/`bus`→CARRO e `motorcycle`→MOTO (branco).
+- Overlay desenhado no navegador (canvas), nunca gravado no JPEG.
 
 ## Comandos
 
 ```bash
-pnpm install            # instala tudo (Node); o detector usa uv sync à parte
-pnpm dev                # turbo: sobe painel + gateway + detector em modo dev
-pnpm build              # painel estático + gateway empacotado + modelo exportado
-pnpm start              # turbo run start (dev/manual). O atalho usa scripts/start.cmd: turbo run build + node dist (-145 MB)
-pnpm --filter detector  ...   # tarefas do detector
+pnpm install                      # Node; o detector usa a .venv (cd apps/detector && uv sync)
+node scripts/build-se-mudou.mjs   # = pnpm build (turbo.exe é bloqueado pelo Smart App Control)
+pnpm --filter panel test          # testes do painel; idem gateway
+powershell -File scripts\reinicia-producao.ps1   # build + fumaça + reinício + conferência
 ```
-
-Detector (Python, dentro de apps/detector):
-```bash
-uv sync                 # cria .venv e instala deps
-uv run zelo-export      # exporta YOLO26n -> OpenVINO (precisa rodar 1x antes do start)
-uv run zelo-bench       # mede CPU x GPU, FP32 x INT8 nesta máquina
-uv run zelo-detector    # roda o detector standalone
-```
+Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector[.bench|.sonda|.baixar]` — os
+`.exe` do uv são bloqueados pelo App Control. Testes: cada `tests/test_*.py` roda sozinho.
+`pnpm dev`/`pnpm start` (turbo) **não rodam nesta máquina**; nunca usar Vite dev para usar ou medir.
 
 ## Convenções de código
 
 - TypeScript estrito em todo o Node e no painel. Sem `any` solto.
-- Mensagens WebSocket sempre tipadas via `@zelo/protocol`. Ao mudar o formato, muda lá primeiro.
-- Python com type hints, `ruff` para lint/format. Nada de PyTorch importado em caminho de runtime.
-- Comentários explicam o *porquê* (decisão de desempenho, limite do protocolo), não o óbvio.
-- Commits em português, curtos e no imperativo.
+- Mensagens sempre tipadas via `@zelo/protocol`. Ao mudar o formato, muda lá primeiro.
+- Python com type hints e `ruff`. Nada de PyTorch em caminho de runtime.
+- Comentários explicam o *porquê* (decisão de desempenho, limite medido), não o óbvio.
+- Commits em português, curtos e no imperativo. Cada rodada numa branch com tag `backup/<data>-antes-<assunto>`.
 
-## Estado atual
+## Onde está cada coisa
 
-- **Conexão resolvida (Tailscale).** DVR em `10.0.0.30` **ou `10.0.0.31`** (DHCP sem
-  reserva: alterna ao religar; em 09/10 voltou como .31 — ajustar `DVR_HOST` no `.env`;
-  o PC do site é desligado à noite) (rede do MR Despachante),
-  alcançado desta máquina por subnet router Tailscale no site (DESKTOP-MGICTV7
-  anuncia `10.0.0.0/24`). Acesso RTSP/TCP direto. P2P reimplementado foi descartado
-  (não alcança este DVR).
-- **Streams medidos:** principal = H265 1280×720 30fps (subtype=0); substream =
-  H264 352×240 15fps (subtype=1), nos 4 canais.
-- **Fonte de vídeo é configurável** por `ZELO_VIDEO_FONTE` = `principal` (padrão) |
-  `substream` | `hibrido`. Ver `docs/modos-de-video.md`. **Em uso: `hibrido`.**
-- **Modelo:** YOLO26n exportado; a saída é `[1,84,8400]` (precisa NMS, feito em
-  `model.py`). Bench: GPU 25 ms (~40 inf/s), CPU 85 ms. Alvo 20 inf/s → GPU.
-  YOLO26s (~3× custo) não cabe em 4×5 det/s; o ganho veio da resolução (hibrido).
-- **Medido (4 canais, 26n GPU, 5 det/s):** `substream` detector 4% CPU / 378 MB,
-  máquina 17%, sem motos; `hibrido` detector 9% / 584 MB, máquina 24%, pega motos.
-- **App Control do Windows bloqueia os .exe do uv** (`zelo-bench`, `zelo-detector`):
-  use `uv run python -m zelo_detector[.bench]`. O gateway já faz isso.
-- **Cadência corrigida** (`camera.py:_Cadencia`): exibição em ~12 fps (era 7,5 por
-  arredondamento do teto). Com isso, `hibrido`: detector 12% / 612 MB, máquina ~30%,
-  inferência média ~38 ms (GPU dividida entre 4 canais; isolado são 25 ms).
-- **Driver Iris Xe 32.0.101.7092** (o Windows mantinha o OEM Samsung de 2022;
-  foi preciso escolher o driver Intel na mão no Gerenciador de Dispositivos).
-  Bench: FP32 GPU 19,9 ms / CPU 54 ms; **INT8 GPU 16,9 ms / CPU 37,4 ms**.
-- **INT8 em uso** (`ZELO_MODEL=yolo26n_int8`), calibrado com 160 frames das
-  próprias câmeras (`export --int8`). Contra o FP32 nos mesmos frames: 136 de 140
-  caixas iguais (IoU médio 0,978); diferenças só perto do limiar.
-- **Smart App Control (09/10, 20:12) passou a bloquear o `resampler.pyd` do PyAV 19.0.1**
-  (eventos 3077 em CodeIntegrity/Operational): detector não abre, nenhuma câmera. Os
-  arquivos não mudaram — muda a reputação na nuvem. PyAV fixado em **18.0.0** (15–18
-  carregam; 14.4 e 19 não). Se voltar a acontecer: testar versões numa pasta `--target`
-  e fixar a que carregar. O gateway agora religa o detector com espera crescente (até 60 s).
-- **App Control também bloqueia a DLL do scipy ≥ 1.16** (usada pelo nncf no
-  export INT8): o extra `export` fixa `scipy<1.16`.
-- **Teste de folga de 30 min ok** (INT8): máquina 28% de CPU, detector 11%, sem fila
-  (atraso ~3 ms), reinício do detector em 10 s. O gateway agora descarta frames de
-  cliente que não lê (janela do painel minimizada vazava ~1,5 MB/s).
-- **Falsos positivos fixos** (placa, luminoso, bicicleta parada) filtrados por
-  `ZELO_IGNORAR_<canal>` no `.env` (caixas a ignorar, IoU ≥ 0,5).
-- **Híbrido dia/noite** (`ZELO_MODEL_NOITE=yolo26s_int8`, em uso): 26n INT8 nos canais
-  coloridos, 26s INT8 só nos canais em IR (decide pela crominância, `dianoite.py`),
-  carregado sob demanda com cache de compilação. Dia: custo igual ao 26n; noite:
-  +6 pts GPU nos canais em IR; caminhonete do canal 3 em IR 0 → 13/15.
-- **Painel sob demanda (09/10):** o detector só abre a conexão RTSP que alguém usa
-  (`camera.Canal`): stream de detecção nas câmeras escolhidas (máx. 4, `.zelo-estado.json`
-  na raiz, fora do git) e substream só da câmera aberta ao vivo. **Uma foto por câmera,
-  só ao encerrar o ao vivo** (último quadro, PNG), salva em `.zelo-fotos/` — nunca
-  periódica. Câmeras fechadas = 4 conexões com o DVR (eram 8). O gateway manda vídeo só a quem assiste e guarda a última foto. Abrir ao
-  vivo uma câmera sem detecção leva ~4 s (handshake RTSP pelo relay).
-- **Otimizações medidas (09/10, A/B de 5 min cada, mesmas condições):**
-  pré-processamento dentro do OpenVINO (PrePostProcessor na GPU; caixas idênticas em
-  220/220 frames): inferência 26n 17,8→11,1 ms, 26s 31,4→17,6 ms; decode com 1 thread
-  por stream (`ZELO_DECODE_THREADS=1`): detector −15% CPU e −178 MB. Decode na GPU
-  (d3d12va) foi **rejeitado**: CPU da máquina subiu (driver) e +180 MB de RAM. Ao vivo em
-  binário (gateway→painel, −25% de bytes) e desenho fora do React: neutro no Edge do PC,
-  ganho para o celular. Gateway escuta só em `127.0.0.1` (`ZELO_HOST`).
-- **Alarme (09/10):** armar/desarmar a central Intelbras ANM 24 Net G2 pelo Cloud
-  (ISECNet v1, `amt.intelbras.com.br:9015`), portado do ZELO_SECURITY_IA
-  (`apps/gateway/src/alarme.ts`). Custo zero parado: sem timer; lê ao abrir/voltar ao
-  painel (cache 20 s), no "atualizar" e após comando (~300 ms por leitura). ARMAR com a
-  central desarmada faz DESARMAR → ARMAR (bug do projeto anterior: armar direto era
-  recusado por "setores abertos"); com setor aberto, anula e arma (desfaz se não armar).
-  Estado vem da central e é igual em todos os painéis. `ALARME_MAC`/`ALARME_SENHA` no `.env`.
-- **Rodada 2 de desempenho (09/10, medida):** Edge do painel enxuto (−50 MB), detector pela
-  `.venv` sem uv (−31 MB), detector→gateway em binário (−20% de CPU com 4 ao vivo). DVR
-  (MHDX 1004-C) mantido em 30 fps: 15 fps só deu −0,6 pt. Teste de 2 h sem vazamento.
-  Noite real com híbrido: GPU 18% (+7), CPU igual. Quedas de stream vêm do relay do
-  Tailscale (o site não aceita conexão direta).
-- **Rodada 3 (10/10, medida):** modos **26n · Híbrido · 26s · Auto** no painel (Auto =
-  `auto.py`, pela latência/CPU/RAM, híbrido é o piso no IR); **portão de movimento**
-  (`movimento.py`, `ZELO_MOVIMENTO=1`): cena parada não converte nem infere — detector
-  13,3% → 5,5% de CPU, GPU 25% → ~0–3% à noite, 0 eventos perdidos nas gravações;
-  **farol** experimental (`farol.py`, `ZELO_FAROL=1`, só IR); confiança no overlay; teto de
-  4 detecções em rodízio (a mais antiga sai); brotli no build do painel.
-- **Rodada 4 (10/10, manhã, medida):** modelos reexportados com **entrada 640×384**
-  (o quadro 16:9 desperdiçava 44% da entrada quadrada): dia `yolo26n_640x384` (FP32, 14,1 ms
-  contra 16,9 do INT8 quadrado, mais fiel), noite `yolo26s_int8_640x384` (−29%). **Zoom**
-  guiado por movimento no fundo da rua do canal 1 (`zoom.py`, `ZELO_ZOOM_1`, só colorido)
-  para pessoa pequena ao longe. Ao vivo: CPU igual, RAM do detector −52 MB.
-- **Modo 26s em uso (10/10, 10h):** de dia o 26s vê pessoa meio escondida (canal 4: 85% das
-  detecções contra 3% do 26n) e +4 a +9 eventos de pessoa por câmera em 8 min, sem falsos
-  nas amostras. Custo de dia contra o híbrido: CPU igual, GPU +4 pts, RAM +59 MB (o 26n
-  é liberado nesse modo: `Dia` em `dianoite.py`).
-- Relatórios: `docs/relatorio-2026-10-08.md`, `docs/relatorio-2026-10-10.md`. Rollback: tags
-  `backup/2026-10-08-*`, `backup/2026-10-10-*`.
-- Pendências em `TODO.md` (RAM do Edge, noite real com o híbrido, reconexão após queda).
+| | |
+|---|---|
+| specs (comportamento esperado) | `docs/specs/` — zonas, push, som do alerta, caixa no ao vivo, vídeo em rede móvel, câmeras, alarme, orçamento, variáveis |
+| relatórios por rodada | `docs/relatorio-AAAA-MM-DD-*.md` (o mais recente: `relatorio-2026-10-16-otimizacao.md`) |
+| histórico de cada branch (o antigo "Estado atual") | `docs/historico.md` |
+| pendências | `TODO.md` |
+| passo a passo de instalação | `BRIEFING.md`, `docs/passo-a-passo-*.md` |
+| skills | `.claude/skills/` (zelo-auditoria, zelo-desempenho, zelo-bateria, zelo-build, zelo-detector, zelo-caixa, zelo-som-celular) |
+| agentes | `.claude/agents/` (zelo-auditor, zelo-desempenho, zelo-cameras, zelo-conexao, zelo-ui) |
 
-Detalhes e passo a passo completo: `BRIEFING.md`.
+## Estado vigente (19/10/2026)
+
+- **Atalhos (Área de Trabalho): dois**, com o ícone do Zelo — `ZELO SECURY (INICIAR-REINICIAR)`
+  (`zelo-servico.cmd`) e `ZELO SECURY (PAINEL)` (`zelo-painel.cmd`, que confere `/saude`, sobe o
+  Zelo pela tarefa do Windows se preciso e só então abre o painel em modo app). Recriar:
+  `scripts/make-shortcuts.ps1` (`-ComCelular` acrescenta o do tamanho de celular).
+- **Partida:** tarefa "Zelo" **ao logar** (sem gatilho de boot, decisão do dono); `servico.cmd`
+  espera o Tailscale conectar antes de subir (`scripts/espera-rede.mjs`, até 45 s, nunca bloqueia).
+- **Som:** sirene e campainha **nunca** saem juntas — uma espera a outra, pela hora de criação.
+
+- **Entrega ao cliente:** os **dois** atalhos acima, com o ícone do Zelo (`scripts/zelo.ico`,
+  gerado por `scripts/gera-icones.py`); o painel tem `favicon.ico` de verdade. O Zelo sobe pela
+  tarefa "Zelo" **ao entrar no Windows**, e **fica assim**: o dono decidiu em 18/10 não usar
+  gatilho de boot.
+- **Ritmo dos canais 1 e 2: 10/s é o teto** (medido em 17/10 com 7 ritmos nas gravações): 12 e 15/s
+  pioram a faixa rápida. Não oferecer escolha de ritmo no painel sem fato novo.
+
+- **8 câmeras no ar:** 1–4 DVR Intelbras MHDX 1004-C (escritório, pelo subnet router do Tailscale; o DVR alterna
+  `10.0.0.30`/`.31` por DHCP: ajustar `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas
+  lentes) e 7 Recanto (Xiongmai HEVC, escritório), 8 Casa da Roça (Xiongmai XM535, chácara). Xiongmai: usuário
+  e senha vêm do ONVIF (porta 8899, sem senha) — nunca `admin`.
+- **Detecção:** teto "Automático" (hoje 6 ativas: 1, 2, 3, 5, 6, 8; o canal 4 não detecta e a zona
+  dele não dispara — decisão do dono); modo Auto do modelo; portão de movimento; caixa que anda
+  (`ZELO_CAIXA_ANDA`) e 10 det/s com veículo andando nos canais 1 e 2. **Modelo da noite trocado
+  em 19/10 para `yolo26s_512x320` sem quantizar**: o INT8 via o caminhão do canal 2 em 1,2% dos
+  quadros e marcava CARRO no clarão do refletor da Casa da Roça em 40% deles. Custa +4% de GPU
+  por inferência. Volta numa linha do `.env` (`ZELO_MODEL_NOITE`).
+- **Histerese da caixa:** `ZELO_HISTERESE_ANDA`, `_FICA` e `_FALHAS` existem e ficam **desligadas**
+  (medidas em 18/10: melhoram o enquadramento, mas sobem as caixas fantasmas 33–40%).
+- **Modo de recursos:** Manual · Híbrido · Automático no painel, valendo para **duas** trocas: o
+  preset do x264 (`recursos.py`; `veryfast` continua o melhor medido) e o **alvo de fila do
+  econômico** (`gateway/src/alvo.ts`, "Vídeo no celular": 1.500 ms tira as travadas do 4G que
+  engasga, 800 ms tira o atraso). O alvo é **por painel**, decidido pelo ritmo que o caminho
+  aguenta (abaixo de 7 q/s por câmera é aperto, acima de 9 é folga; desce em 15 s, volta em 45 s).
+  Ponto de partida do dono: `ZELO_ALVO_H264_MS=1500` desde 19/10.
+- **Vídeo:** normal JPEG até 15 q/s com escada automática; econômico H.264 (DVR repassado, HEVC recodificado);
+  painel desta máquina nunca vai ao econômico; celular escolhe pelo caminho medido.
+- **Avisos e zonas:** zonas sempre imediatas (por toque, cedo), push com conexão sempre pronta; som no painel
+  com reserva `<audio>` e fila (spec `som-do-alerta.md`). Avisos de pessoa/veículo desligados em todas as
+  câmeras (escolha do usuário). Aviso de local sem câmera (`ZELO_LOCAIS`).
+- **Licença mensal ativa** (`/saude`), conferida só no gateway.
+- **Produção:** tarefa do Windows "Zelo" (religa em 10 s), registro em `logs/servico.log` (não separa por dia),
+  backup diário do estado em `.zelo-backup/`.
+- **Decisões do dono em aberto:** DVR principal a 15 q/s (medido: detector −23 a −28 pontos de
+  um núcleo); canal 4 detectando; app nativo para som com o app fechado; UDP 41641/IPv6 no
+  roteador do escritório.
+
+## Lições que custaram caro
+
+- Smart App Control bloqueia binário novo: PyAV fixado em 18.0.0, scipy < 1.16, `turbo.exe` e `.exe` do uv
+  bloqueados. Se o detector não abrir: eventos 3077 em CodeIntegrity/Operational.
+- `create_infer_request()` com outra thread inferindo congela o Python: `model._Passagem`.
+- Medidor também erra: validar contra um caso conhecido; medir o processo inteiro (o navegador todo); nunca
+  comparar horários diferentes; medidor de vídeo confirma os quadros (`recebi`) e entra como aparelho de fora.
+- No Windows, parar uma tarefa em segundo plano não mata o `bash` filho: matar pelo PID.
+- Mudança no push só vale depois de um aviso de teste real aceito pela Apple (o push falso não pega tudo).

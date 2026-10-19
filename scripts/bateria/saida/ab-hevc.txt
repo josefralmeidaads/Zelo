@@ -1,0 +1,5 @@
+feito hz=0 rodada 1 11:28:37
+feito hz=10 rodada 1 11:31:20
+feito hz=0 rodada 2 11:34:01
+feito hz=10 rodada 2 11:36:44
+FIM-AB-HEVC

@@ -1,35 +1,35 @@
 ---
 name: zelo-build
-description: Buildar o Zelo e gerar os atalhos da Área de Trabalho. Use para empacotar painel+gateway, preparar a versão leve de produção e criar/atualizar ZELO_SECURY_LEVE(TERMINAL) e ZELO_SECURY_LEVE(PAINEL_LEVE).
+description: Buildar o Zelo, reiniciar a produção com segurança e manter os atalhos/tarefa do Windows. Use para empacotar painel+gateway, subir uma mudança para a produção, recriar atalhos da Área de Trabalho ou a tarefa "Zelo".
 ---
 
-# Build e atalhos do Zelo
+# Build e produção do Zelo
 
 ## Build
 ```bash
-pnpm install          # deps Node do monorepo
-pnpm build            # turbo: painel estático + gateway empacotado
-# detector (Python):
-cd apps/detector && uv sync && uv run --extra export zelo-export   # 1x p/ o modelo
+pnpm install                      # deps Node do monorepo
+node scripts/build-se-mudou.mjs   # = pnpm build: reconstrói painel e gateway só se mudaram (0,09 s sem mudança)
+cd apps/detector && uv sync       # detector; modelos já exportados em apps/detector/models/
 ```
-Saídas: `apps/panel/dist/`, `apps/gateway/dist/index.js`, `apps/detector/models/`.
+`turbo` (`pnpm dev`/`pnpm start`) **não roda nesta máquina** (Smart App Control bloqueou o `turbo.exe` em 11/10).
+Nunca usar o Vite dev para usar ou medir. Saídas: `apps/panel/dist/`, `apps/gateway/dist/index.js`.
 
-## Rodar buildado
-```bash
-pnpm start            # turbo run start: build com cache -> gateway (serve painel + sobe detector)
+## Subir uma mudança para a produção
+```powershell
+powershell -File scripts\reinicia-producao.ps1
 ```
-O gateway serve o painel em `http://localhost:${ZELO_PORT}` (padrão 4800) e inicia
-o detector Python automaticamente.
+Constrói, roda a fumaça (`scripts/fumaca.mjs`: pilha de teste, 7–8 câmeras, normal e econômico, teto; fumaça
+leve com < 1.200 MB livres) e só então reinicia; no fim confere a produção. Depois: `/saude` com o detector
+gastando CPU e quadros chegando — não só a porta 4800. Mexeu no detector? Suba a pilha de teste antes (um
+`NameError` no leitor de comandos só apareceu ao subir).
 
-## Atalhos (Windows, na Área de Trabalho)
-Gere com `scripts/make-shortcuts.ps1`:
-- **ZELO_SECURY_LEVE(TERMINAL)** — roda `scripts/start.cmd` -> `turbo run start` (build com cache + gateway buildado). É o
-  processo único que sobe tudo.
-- **ZELO_SECURY_LEVE(PAINEL_LEVE)** — abre o Edge em modo app
-  (`msedge --app=http://localhost:4800`), perfil próprio, sem abas nem extensões.
+## Serviço e atalhos
+- Tarefa do Windows **"Zelo"** (`scripts/instala-servico.ps1`; desfaz com `remove-servico.ps1`): sobe ao entrar
+  no Windows; `scripts/servico.cmd` religa o gateway 10 s depois de cair. Registro em `logs/servico.log` (não
+  separa por dia: conferir a data).
+- Atalhos (`scripts/make-shortcuts.ps1`): terminal = `scripts/start.cmd` (build-se-mudou + `node dist`);
+  painel = Edge em modo app em `http://localhost:4800`, perfil próprio.
 
 ## Invariantes
-- Produção não usa `turbo dev` nem Vite dev server; só os estáticos + gateway.
-- Nada de segredo embutido no build; tudo vem do `.env` em runtime.
-- O atalho do painel só abre; quem serve é o do terminal. Abrir o painel sem o
-  gateway no ar mostra "painel aguardando gateway".
+- Nada de segredo no build; tudo vem do `.env` em runtime.
+- O detector roda pela `.venv` (`python -m zelo_detector`), nunca pelos `.exe` do uv (App Control).

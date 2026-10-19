@@ -19,8 +19,9 @@ import time
 import cv2
 import numpy as np
 
-from .auto import Auto
-from .model import Detection, Model
+from . import auto as _auto
+from .auto import RAM_PARTIDA_MB, Auto
+from .model import Detection, Model, sozinho
 
 # Desvio médio da crominância (Cr/Cb) em relação ao neutro. Medido neste DVR:
 # IR 0,07–1,07; colorido 5,1–11,9. Histerese para não alternar na transição.
@@ -66,8 +67,10 @@ class Dia:
     def libera(self) -> None:
         with self._lock:
             if self._modelo is not None:
-                # Quem estiver no meio de um infer segura a própria referência.
-                self._modelo = None
+                # Solta sem ninguém inferindo (model.sozinho): o modelo e os InferRequests
+                # dele são destruídos aqui, não no meio da inferência de outra câmera.
+                with sozinho():
+                    self._modelo = None
                 print(f"[detector] {self.nome} liberado (modo 26s)", file=sys.stderr)
 
 
@@ -94,9 +97,16 @@ class SobDemanda:
 
     def define_modo(self, modo: str) -> None:
         if modo == "auto":
-            # Começa no híbrido (o padrão medido) e deixa a folga decidir.
+            # Parte no 26s quando há RAM para carregá-lo sem chegar à crítica (13/10, noite): é o
+            # modo em que o Auto passa o dia, e partir no híbrido deixava a produção no 26n depois
+            # de um reinício com a máquina apertada (subir pede 550 MB livres). Sem essa folga,
+            # começa no híbrido e a folga decide.
+            primeira = self.auto is None
             self.auto = self.auto or Auto()
-            self._aplica(self.efetivo if self.efetivo in ("hibrido", "s") else "hibrido")
+            if primeira and self.efetivo != "s" and _auto.ram_livre_mb() > RAM_PARTIDA_MB:
+                self._aplica("s")
+            else:
+                self._aplica(self.efetivo if self.efetivo in ("hibrido", "s") else "hibrido")
         else:
             self.auto = None
             self._aplica(modo)
@@ -123,7 +133,8 @@ class SobDemanda:
                 self._livre_desde = time.monotonic()
                 if self._modelo is not None:
                     # Libera já (não espera _LIBERA_S): quem escolhe 26n quer a RAM de volta.
-                    self._modelo = None
+                    with sozinho():
+                        self._modelo = None
                     print(f"[detector] {self.nome} liberado (modo YOLO26n)", file=sys.stderr)
 
     def entra(self, canal: int) -> Model | None:
@@ -148,8 +159,8 @@ class SobDemanda:
         with self._lock:
             ocioso = time.monotonic() - self._livre_desde
             if self._modelo is not None and not self._em_ir and ocioso > _LIBERA_S:
-                # Quem estiver no meio de um infer segura a própria referência.
-                self._modelo = None
+                with sozinho():
+                    self._modelo = None
                 print(f"[detector] {self.nome} liberado (nenhum canal em IR)", file=sys.stderr)
 
 
@@ -176,13 +187,13 @@ class Seletor:
         m = self._modelo_noite
         return m.name if m is not None else self._dia.nome
 
-    def infer(self, frame: np.ndarray) -> list[Detection]:
+    def infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         noite = self._noite
         if noite is None or noite.auto is None:
-            return self._infer(frame)
+            return self._infer(frame, conf_th)
         # Modo auto: mede a latência real (com a disputa entre câmeras) para o Auto.
         t = time.perf_counter()
-        dets = self._infer(frame)
+        dets = self._infer(frame, conf_th)
         ms = (time.perf_counter() - t) * 1000
         auto = noite.auto
         if auto is not None:
@@ -190,11 +201,22 @@ class Seletor:
         noite.ajusta(self._dia.nome)
         return dets
 
-    def infer_extra(self, frame: np.ndarray) -> list[Detection]:
+    def infer_extra(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         """Inferência extra (zoom) com o modelo em uso, sem decidir dia/noite nem medir."""
-        return (self._modelo_noite or self._dia.get()).infer(frame)
+        return self._modelo().infer(frame, conf_th)
 
-    def _infer(self, frame: np.ndarray) -> list[Detection]:
+    def _modelo(self) -> Model:
+        """Modelo a usar agora. Se o modo virou "26s sempre" entre a decisão deste canal e a
+        inferência, pega o 26s em vez de pedir o do dia: pedir recarregava o 26n que acabou
+        de ser liberado, e ele ficava na memória à toa até o próximo reinício (visto em 2 de
+        12 partidas em 12/10; os dois carregados custam ~65 MB a mais)."""
+        m = self._modelo_noite
+        if m is None and self._noite is not None and self._noite.sempre:
+            self._decide(True)
+            m = self._modelo_noite
+        return m or self._dia.get()
+
+    def _infer(self, frame: np.ndarray, conf_th: float = 0.35) -> list[Detection]:
         noite = self._noite
         agora = time.monotonic()
         mudou_modo = noite is not None and self._versao != noite.versao
@@ -210,15 +232,16 @@ class Seletor:
                 if noite.ativo:
                     # "26s sempre": modelo da noite em todo canal, IR ou não.
                     self._decide(noite.sempre or self.em_ir)
-        if noite is not None and not noite.ativo:
-            self._modelo_noite = None  # solta a referência para o modelo sair da memória
-        m = self._modelo_noite
-        return (m or self._dia.get()).infer(frame)
+        if noite is not None and not noite.ativo and self._modelo_noite is not None:
+            with sozinho():
+                self._modelo_noite = None  # solta a referência para o modelo sair da memória
+        return self._modelo().infer(frame, conf_th)
 
     def _decide(self, quer_noite: bool) -> None:
         assert self._noite is not None
         if self._modelo_noite is not None and not quer_noite:
-            self._modelo_noite = None
+            with sozinho():
+                self._modelo_noite = None
             self._noite.sai(self._canal)
         elif self._modelo_noite is None and quer_noite:
             self._modelo_noite = self._noite.entra(self._canal)

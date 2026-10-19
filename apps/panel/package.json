@@ -8,18 +8,17 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "echo 'no lint'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --no-warnings --test test/som.test.ts test/video.test.ts test/sw.test.ts test/compasso.test.ts test/diag.test.ts test/caixas.test.ts test/vista.test.ts"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "^1.1.1",
-    "@radix-ui/react-switch": "^1.1.2",
     "@zelo/protocol": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
+    "preact": "^11.0.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "tailwind-merge": "^2.6.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

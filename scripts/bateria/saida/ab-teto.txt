@@ -1,0 +1,5 @@
+feito A rodada 1 11:11:57
+feito B rodada 1 11:16:02
+feito A rodada 2 11:20:00
+feito B rodada 2 11:24:09
+FIM-AB-TETO

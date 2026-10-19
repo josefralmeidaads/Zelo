@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,7 +25,18 @@ COCO_TO_ZELO: dict[int, str] = {
     3: "MOTO",  # motorcycle
     5: "CARRO",  # bus
     7: "CARRO",  # truck
+    16: "CACHORRO",  # dog (grupo "animais": desligado até a câmera pedir)
 }
+# Tipo de veículo só para MOSTRAR (rótulo na imagem, texto do aviso). Por dentro o caminhão
+# continua sendo CARRO: rastreio, histerese, avisos e NMS não mudam — o mesmo veículo que o
+# modelo chama de "car" num quadro e de "truck" no outro não vira dois.
+# Carreta não existe no COCO: é o "truck" comprido e grande na imagem (visto de lado). De
+# frente ou de trás ela aparece como caminhão; é uma aproximação, não uma classe do modelo.
+SUB_CAMINHAO = 7
+# Medido em 12/10: com 2,4 e 40% o caminhão-baú estacionado do canal 1 saía "carreta" em 9 de
+# 988 quadros à noite; com 3,2 e 50% nunca.
+CARRETA_ASPECTO = 3.2  # largura/altura da caixa, em pixels
+CARRETA_LARGURA = 0.50  # fração da largura do quadro
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 INPUT_SIZE = 640
@@ -59,6 +72,60 @@ def _decode_raw_head(arr: np.ndarray, conf_th: float) -> np.ndarray:
     return np.stack([x1, y1, x1 + w, y1 + h, conf[idx], _COCO_IDS[best[idx]]], axis=1)
 
 
+class _Passagem:
+    """Várias inferências ao mesmo tempo, OU uma criação/destruição de InferRequest sozinha.
+
+    Causa do detector parado na partida (11–12/10), achada pelo despejo do cão de guarda e
+    reproduzida em 4 de 25 partidas: `create_infer_request()` não solta a trava do
+    interpretador (GIL) e, lá dentro, espera a memória da GPU; outra thread, no meio de
+    copiar o quadro para o tensor de entrada dela (`tensor.data[:] = ...`, com a memória da
+    GPU mapeada), espera o GIL para continuar. Um espera o outro para sempre e o Python
+    inteiro congela. Acontecia quando várias câmeras faziam a 1ª inferência num modelo
+    recém-carregado (partida no modo 26s, subida do Auto, 1ª câmera em IR).
+
+    Custo: duas travas sem disputa por inferência (~0,3 µs em ~10 ms)."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._inferindo = 0
+        self._sozinho = False
+
+    def entra(self) -> None:
+        with self._cond:
+            while self._sozinho:
+                self._cond.wait()
+            self._inferindo += 1
+
+    def sai(self) -> None:
+        with self._cond:
+            self._inferindo -= 1
+            if not self._inferindo:
+                self._cond.notify_all()
+
+    @contextmanager
+    def sozinho(self) -> Iterator[None]:
+        with self._cond:
+            while self._sozinho:
+                self._cond.wait()
+            self._sozinho = True  # quem chegar para inferir espera; os de dentro terminam
+            while self._inferindo:
+                self._cond.wait()
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._sozinho = False
+                self._cond.notify_all()
+
+
+_PASSAGEM = _Passagem()
+
+
+def sozinho():
+    """Para criar ou soltar modelo/InferRequest sem ninguém inferindo (ver _Passagem)."""
+    return _PASSAGEM.sozinho()
+
+
 @dataclass
 class Detection:
     cls: str
@@ -67,15 +134,19 @@ class Detection:
     y: float
     w: float
     h: float
+    sub: str = ""  # "CAMINHAO" | "CARRETA": só rótulo (ver SUB_CAMINHAO)
 
 
 def _ov_config(core: ov.Core, device: str) -> dict[str, str]:
     """ZELO_OV_CONFIG="CHAVE=valor;..." (ex.: GPU_QUEUE_THROTTLE=LOW) para A/B de
     propriedades do OpenVINO sem mexer no código. Chave que o device não suporta é
     ignorada (a mesma linha serve para GPU e CPU)."""
-    texto = os.environ.get("ZELO_OV_CONFIG", "").strip()
-    if not texto:
-        return {}
+    # Padrão GPU_QUEUE_THROTTLE=LOW: com MEDIUM (o padrão do OpenVINO) a thread que chama
+    # fica girando enquanto a GPU trabalha — a inferência gastava de CPU o mesmo que de
+    # relógio. Com LOW ela dorme: 26s 15,6 -> 6,2 ms de CPU por inferência, 26n 11,1 -> 6,6,
+    # +0,5 a +0,9 ms de latência e as mesmas caixas (medido em 11/10, 20 inferências/s).
+    padrao = "GPU_QUEUE_THROTTLE=LOW"
+    texto = f"{padrao};{os.environ.get('ZELO_OV_CONFIG', '').strip()}"
     suportadas = set(core.get_property(device, "SUPPORTED_PROPERTIES"))
     pares = (p.split("=", 1) for p in texto.split(";") if "=" in p)
     return {k.strip(): v.strip() for k, v in pares if k.strip() in suportadas}
@@ -146,8 +217,13 @@ class Model:
         # único e dá "Infer Request is busy" quando dois canais inferem ao mesmo tempo.
         req = getattr(self._local, "req", None)
         if req is None:
-            req = self._local.req = self.compiled.create_infer_request()
-        raw = req.infer([blob])[self.out]
+            with _PASSAGEM.sozinho():
+                req = self._local.req = self.compiled.create_infer_request()
+        _PASSAGEM.entra()
+        try:
+            raw = req.infer([blob])[self.out]
+        finally:
+            _PASSAGEM.sai()
         return self._postprocess(raw, nw, nh, conf_th)
 
     def _postprocess(self, raw: np.ndarray, nw: int, nh: int, conf_th: float) -> list[Detection]:
@@ -176,10 +252,15 @@ class Model:
             by = y1 / nh
             bw = (x2 - x1) / nw
             bh = (y2 - y1) / nh
+            sub = ""
+            if int(cls_id) == SUB_CAMINHAO:
+                comprida = (x2 - x1) >= CARRETA_ASPECTO * (y2 - y1) and bw >= CARRETA_LARGURA
+                sub = "CARRETA" if comprida else "CAMINHAO"
             dets.append(
                 Detection(
                     cls=zelo,
                     conf=float(conf),
+                    sub=sub,
                     x=float(np.clip(bx, 0, 1)),
                     y=float(np.clip(by, 0, 1)),
                     w=float(np.clip(bw, 0, 1)),

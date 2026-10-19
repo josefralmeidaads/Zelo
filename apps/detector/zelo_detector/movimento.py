@@ -60,5 +60,12 @@ class Portao:
             return True
         return False
 
+    def mexeu(self, mini: np.ndarray) -> bool:
+        """Só olha (não troca a referência): a cena mudou desde a última inferência?"""
+        if self._ref is None:
+            return True
+        dif = cv2.absdiff(cv2.blur(mini, (3, 3)), self._ref)
+        return bool(np.count_nonzero(dif > _NIVEL) >= _FRACAO * mini.size)
+
     def reinicia(self) -> None:
         self._ref = None

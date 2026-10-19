@@ -1,0 +1,183 @@
+serviço falso h2 em 8443, atraso de conexão 0 ms
+central de mentira em 127.0.0.1:9915
+[rtsp-teste] 8680: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-tarde.mkv
+[rtsp-teste] 8670: hevc 800x448 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam7-1310-manha.mkv
+[rtsp-teste] 8660: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-manha.mkv
+[rtsp-teste] 8650: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam5-1310-manha.mkv
+[alarme] TESTE: central de mentira em 127.0.0.1:9915
+[20:17:39] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5,8); aviso depois de 300 s fora
+Zelo gateway em http://127.0.0.1:4801
+  canais=8 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=8
+[20:17:40] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[painel] modo -> auto
+[20:17:40] [painel] detecção ao mesmo tempo -> auto
+[20:17:40] [painel] detecção -> câmeras 1,2,3,5,6
+[detector] yolo26n_640x384 liberado (modo 26s)
+[20:17:41] [painel] detecção -> câmeras 2,3,5,6,1
+[20:17:41] [painel] detecção -> câmeras 3,5,6,1,2
+[20:17:41] [painel] detecção -> câmeras 5,6,1,2,3
+[20:17:41] [painel] detecção -> câmeras 6,1,2,3,5
+[20:17:41] [painel] detecção -> câmeras 1,2,3,5,6
+[20:17:41] [painel] detecção -> câmeras 1,2,3,5,6,7
+[detector] yolo26s_int8_640x384 carregado (288 ms)
+[20:17:41] [alarme] vigia: lê a central a cada 30 s
+(node:8624) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:8624) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
+CONEXAO 1 23:17:41.026
+[20:17:41] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 20:17)
+[20:17:41] [avisos] Pessoa em Canal 3 (1 pessoa · 20:17) caixa=0.6203,0.2028,0.082,0.5104
+LAT 103 322 campainha h1.1 c1
+[20:17:41] [push] 127.0.0.1:8443 aceitou em 23 ms (conexão pronta)
+CONEXAO 2 23:17:41.131
+LAT 113 283 aviso h1.1 c2
+[20:17:41] [push] 127.0.0.1:8443 aceitou em 15 ms (conexão aberta agora)
+PILHA9 NO AR: 8 câmeras, dia, porta 4801
+[20:17:43] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:17)
+[20:17:43] [avisos] Pessoa em Canal 1 (1 pessoa · 20:17) caixa=0.1461,0.775,0.0844,0.2236
+LAT 48 329 invasao h1.1 c2
+[20:17:43] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+LAT 49 283 aviso h1.1 c1
+[20:17:43] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:17:46] [avisos] Veículo em Canal 2 (1 carro · 20:17) caixa=0.4539,0.0622,0.1688,0.1892
+LAT 38 284 aviso h1.1 c1
+[20:17:46] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+[20:17:47] [avisos] Veículo em Canal 1 (1 carro · 20:17) caixa=0.7215,0.2987,0.2789,0.3089
+LAT 25 284 aviso h1.1 c1
+[20:17:47] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+[20:17:49] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 20:17)
+[20:17:49] [avisos] Pessoa em Canal 2 (1 pessoa · 20:17) caixa=0.6625,0.7594,0.1172,0.2424
+LAT 22 322 campainha h1.1 c1
+[20:17:49] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+LAT 24 283 aviso h1.1 c2
+[20:17:49] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:17:51] [zona] 🔔 Campainha — Recanto (teste) (Pessoa na entrada · 20:17)
+[20:17:51] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:17) caixa=0.7674,0.7448,0.1277,0.2535
+LAT 25 330 campainha h1.1 c2
+[20:17:51] [push] 127.0.0.1:8443 aceitou em 8 ms (conexão pronta)
+LAT 29 291 aviso h1.1 c1
+[20:17:51] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+[20:17:52] [zona] 🚨 INVASÃO — Recanto (teste) (Pessoa na área de invasão · 20:17)
+LAT 20 337 invasao h1.1 c1
+[20:17:52] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:17:57] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:17) caixa=0.6406,0.3101,0.0398,0.139
+LAT 26 291 aviso h1.1 c1
+[20:17:57] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+LAT 21738 314 silencioso h1.1 c1
+[20:18:02] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+LAT 16706 319 silencioso h1.1 c1
+[20:18:03] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:03] [painel] outro cliente (nesta máquina) assiste em econômico (H.264)
+LAT 15503 314 silencioso h1.1 c1
+[20:18:04] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+LAT 23203 318 silencioso h1.1 c1
+[20:18:06] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:06] [avisos] Veículo em Canal 3 (1 carro · 20:18) caixa=0.6896,0.0635,0.2723,0.2108
+LAT 22 284 aviso h1.1 c1
+[20:18:06] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+[20:18:06] [avisos] Pessoa em Canal 1 (1 pessoa · 20:18) caixa=0.142,0.305,0.0623,0.3038
+LAT 48 283 aviso h1.1 c1
+[20:18:06] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+[20:18:07] [avisos] Veículo em Canal 2 (1 carro · 20:18) caixa=0,0.355,0.3535,0.5747
+LAT 21 284 aviso h1.1 c1
+[20:18:07] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:18:08] [avisos] Pessoa em Canal 2 (1 pessoa · 20:18) caixa=0.2016,0.149,0.0805,0.2472
+LAT 32 283 aviso h1.1 c1
+[20:18:08] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+[20:18:09] [avisos] Veículo em Canal 1 (1 carro · 20:18) caixa=0.2346,0.1554,0.052,0.0823
+LAT 46 284 aviso h1.1 c1
+[20:18:09] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+[20:18:09] [avisos] Veículo em Recanto (teste) (1 carro · 20:18) caixa=0.5713,0.1707,0.0824,0.1203
+LAT 83 292 aviso h1.1 c1
+[20:18:09] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+[20:18:10] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:18) caixa=0.7992,0.2945,0.0234,0.1302
+LAT 17 291 aviso h1.1 c1
+[20:18:10] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:11] [avisos] Pessoa em Canal 1 (1 pessoa · 20:18) caixa=0.4689,0.1575,0.0387,0.066
+LAT 36 283 aviso h1.1 c1
+[20:18:11] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+LAT 23398 315 silencioso h1.1 c1
+[20:18:11] [push] 127.0.0.1:8443 aceitou em 1 ms (conexão pronta)
+[20:18:12] [avisos] Veículo em Canal 3 (1 carro · 20:18) caixa=0.6188,0.0568,0.2766,0.2236
+LAT 21 284 aviso h1.1 c1
+[20:18:12] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:18:13] [avisos] Veículo em Canal 2 (1 carro · 20:18) caixa=0,0.4354,0.307,0.5556
+LAT 20 284 aviso h1.1 c1
+[20:18:13] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:14] [avisos] Veículo em Canal 1 (1 carro · 20:18) caixa=0.2341,0.1605,0.0607,0.0865
+LAT 39 284 aviso h1.1 c1
+[20:18:14] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 18600 326 silencioso h1.1 c1
+[20:18:16] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 15202 315 silencioso h1.1 c1
+[20:18:21] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+LAT 15736 314 silencioso h1.1 c1
+[20:18:23] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 16535 315 silencioso h1.1 c1
+[20:18:24] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:25] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:18) caixa=0.7297,0.1101,0.0352,0.2673
+LAT 19 291 aviso h1.1 c1
+[20:18:25] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 15188 326 silencioso h1.1 c1
+[20:18:25] [push] 127.0.0.1:8443 aceitou em 1 ms (conexão pronta)
+LAT 15874 318 silencioso h1.1 c1
+[20:18:27] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 18372 319 silencioso h1.1 c1
+[20:18:27] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 15620 315 silencioso h1.1 c1
+[20:18:27] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 16740 319 silencioso h1.1 c1
+[20:18:30] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 22078 327 silencioso h1.1 c1
+[20:18:31] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:32] [zona] 🚨 INVASÃO — Canal 3 (Pessoa na área de invasão · 20:18)
+[20:18:32] [avisos] Pessoa em Canal 3 (1 pessoa · 20:18) caixa=0.257,0.679,0.2211,0.3226
+LAT 24 329 invasao h1.1 c1
+LAT 26 283 aviso h1.1 c2
+[20:18:32] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:18:32] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:32] [zona] 🚨 INVASÃO — Canal 2 (Pessoa na área de invasão · 20:18)
+[20:18:32] [avisos] Pessoa em Canal 2 (1 pessoa · 20:18) caixa=0.0428,0.4368,0.1612,0.5625
+LAT 24 329 invasao h1.1 c2
+[20:18:32] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+LAT 28 283 aviso h1.1 c1
+[20:18:32] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 19161 319 silencioso h1.1 c1
+[20:18:33] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:36] [avisos] Pessoa em Garagem (teste) (1 pessoa · 20:18) caixa=0.1618,0.0778,0.053,0.1205
+LAT 33 291 aviso h1.1 c1
+[20:18:36] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:18:37] [zona] 🔔 Campainha — Garagem (teste) (Pessoa na entrada · 20:18)
+LAT 34 330 campainha h1.1 c1
+[20:18:37] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+LAT 48435 327 silencioso h1.1 c1
+[20:18:40] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+LAT 15678 326 silencioso h1.1 c1
+[20:18:41] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:43] [zona] 🚨 INVASÃO — Garagem (teste) (Pessoa na área de invasão · 20:18)
+LAT 53 337 invasao h1.1 c1
+[20:18:43] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+[20:18:43] [avisos] Pessoa em Canal 1 (1 pessoa · 20:18) caixa=0.2429,0.1559,0.0197,0.1018
+LAT 38 283 aviso h1.1 c1
+[20:18:43] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+[20:18:43] [avisos] Pessoa em Canal 3 (1 pessoa · 20:18) caixa=0.7053,0.033,0.066,0.2403
+LAT 19 283 aviso h1.1 c1
+[20:18:43] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:18:47] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:18)
+[20:18:47] [zona] 🔔 Campainha — Canal 1 (Pessoa na entrada · 20:18)
+LAT 47 329 invasao h1.1 c1
+[20:18:47] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 50 322 campainha h1.1 c2
+[20:18:47] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+LAT 16834 314 silencioso h1.1 c2
+[20:18:49] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:18:50] [zona] 🔔 Campainha — Chácara (teste) (Pessoa na entrada · 20:18)
+[20:18:50] [avisos] Pessoa em Chácara (teste) (1 pessoa · 20:18) caixa=0.6346,0.7899,0.1465,0.2118
+LAT 25 331 campainha h1.1 c2
+[20:18:50] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 28 292 aviso h1.1 c1
+[20:18:50] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+[20:18:50] [avisos] Veículo em Canal 2 (1 moto · 20:18) caixa=0,0.4021,0.14,0.3097
+LAT 22 283 aviso h1.1 c1
+[20:18:50] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
