@@ -55,7 +55,9 @@ Pesquise na web (docs oficiais, papers recentes) antes de técnica nova e cite a
 - **Teste com o celular do usuário: um push por vez**, esperando a confirmação; zonas reais pausadas e
   religadas como estavam.
 - Modelo: PyTorch/Ultralytics só no export (`apps/detector/zelo_detector/export.py`), nunca no runtime.
-- Classes: `person`→PESSOA (azul); `car`/`truck`/`bus`→CARRO e `motorcycle`→MOTO (branco).
+- Classes: `person`→PESSOA (azul); `car`/`truck`/`bus`→CARRO e `motorcycle`→MOTO (branco). O tipo
+  do veículo é só rótulo: `truck`→CAMINHÃO/CARRETA e `bus`→ÔNIBUS, e o `porte.py` só o mantém em
+  quem tem porte para isso (a régua de altura por faixa, guardada em `.zelo-porte.json`).
 - Overlay desenhado no navegador (canvas), nunca gravado no JPEG.
 
 ## Comandos
@@ -117,6 +119,10 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
   em 19/10 para `yolo26s_512x320` sem quantizar**: o INT8 via o caminhão do canal 2 em 1,2% dos
   quadros e marcava CARRO no clarão do refletor da Casa da Roça em 40% deles. Custa +4% de GPU
   por inferência. Volta numa linha do `.env` (`ZELO_MODEL_NOITE`).
+- **Rótulo de veículo grande (19/10):** ônibus passou a ter rótulo (era `bus` no COCO e só
+  `truck` ganhava um) e a régua do `porte.py` é guardada por câmera e completada por reta — sem
+  isso, numa câmera por onde só passa caminhão a régua nunca enchia e o rótulo sumia de todos à
+  noite. Piso de confiança do rótulo em 0,35 (medido: baixar só acrescenta onde é caminhão).
 - **Histerese da caixa:** `ZELO_HISTERESE_ANDA`, `_FICA` e `_FALHAS` existem e ficam **desligadas**
   (medidas em 18/10: melhoram o enquadramento, mas sobem as caixas fantasmas 33–40%).
 - **Modo de recursos:** Manual · Híbrido · Automático no painel, valendo para **duas** trocas: o
