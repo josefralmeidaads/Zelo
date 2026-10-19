@@ -982,3 +982,43 @@ segundo a mais de atraso vale a pena?** No 4G que o dono usa, vale. Num enlace d
 1,6 s de atraso num vídeo que já não entrega.
 
 Com o padrão em 800 nada muda hoje: os 81 testes do gateway passam e a produção segue igual.
+
+### 16.9 A escolha virou do usuário: "Vídeo no celular" em Ajustes
+
+O dono pediu, em 19/10, que o 1500 × 800 não ficasse num arquivo: que ele pudesse escolher na
+tela, nos mesmos modos do resto. **Entrou dentro do seletor que já existia** — o painel não ganhou
+mais um menu, que era a outra exigência dele (ultra simples).
+
+*Quem decide o custo do ao vivo econômico* — **Manual · Híbrido · Automático** — agora vale para
+**duas** trocas, não uma:
+
+| | o que puxa para um lado | o que puxa para o outro |
+|---|---|---|
+| **Ponto de partida** (preset do x264) | menos dados na rede | menos processador |
+| **Vídeo no celular** (alvo de fila) | **menos travada** (1,5 s) | **menos atraso** (0,8 s) |
+
+E a decisão do alvo é **por aparelho**, que é onde a diferença existe: o celular no 4G e o painel
+do PC no cabo não vivem a mesma rede. Cada painel aberto tem o seu (`apps/gateway/src/alvo.ts`).
+
+**O sinal é o ritmo que o caminho está aguentando**, e ele separa os dois casos sem sobreposição:
+
+| | q/s por câmera que o painel recebe |
+|---|---:|
+| 4G de banda média (onde o 1500 ganha) | 12 a 14 |
+| 4G de 1 Mbps (onde o 800 ganha) | 2,4 a 3,3 |
+
+Abaixo de 7 q/s por câmera é aperto; acima de 9, folga; no meio não mexe. Histerese no molde do
+`detector/recursos.py`: **desce em 15 s** de aperto, **só volta com 45 s** de folga, e painel
+recém-aberto tem 10 s de carência. **Manual** não muda nada sozinho; **Híbrido** parte da escolha
+do dono e só protege (nunca SOBE o alvo por conta própria); **Automático** busca o melhor dos dois.
+
+**Provado na pilha, com a rede de mentira:**
+
+| rede | o que o Zelo decidiu sozinho |
+|---|---|
+| 4G de 1 Mbps | desceu para **800** — *"o caminho não está levando o vídeo (0,7 q/s por câmera)"* |
+| 4G médio e nervoso + 4G médio | **ficou em 1.500** o tempo todo |
+
+8 testes novos só para essa decisão (`test/alvo.test.ts`), 89 no gateway e 54 no painel. Um
+defeito meu achado aqui: a primeira janela de medida do ritmo contava desde que o processo subiu,
+e um painel recém-aberto parecia apertado — corrigido.
