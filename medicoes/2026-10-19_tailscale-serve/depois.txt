@@ -1,0 +1,6 @@
+https://iluminar.tail0e007e.ts.net:10000 (tailnet only)
+|-- / proxy http://127.0.0.1:4800
+
+https://iluminar.tail0e007e.ts.net (tailnet only)
+|-- / proxy http://127.0.0.1:4800
+
