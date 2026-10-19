@@ -659,7 +659,7 @@ comparável, está escrito, em vez de virar ganho.
 | canal 2 à noite, o caminhão | visto em **8 de 641 quadros (1,2%)** | **641 de 641** com o 26s 512×320 | medido nas gravações desta noite; **troca ainda não feita** |
 | canal 1 à noite, veículo | 1.474 quadros | 1.474 quadros | empate |
 | canal 1, pessoa | 137 quadros | 131 quadros | erram em momentos diferentes |
-| custo da troca | 28,3 ms por inferência | 29,4 ms | +4% de GPU |
+| custo da troca | 28,3 ms por inferência | 29,4 ms | +4% no banco; na produção, **−42 MB de RAM e GPU igual ou menor** (§14) |
 
 ### 10.5 Confiabilidade e testes
 
@@ -707,8 +707,9 @@ carro e 10 de pessoa, nas duas câmeras onde elas aparecem.
 | por inferência | 28,3 ms | **29,4 ms** |
 | inferências/s | 35,4 | 34,0 |
 
-**+4% de GPU por inferência.** Na linha de base da noite a GPU do detector está em 3,5–5,3%, então
-isto é ~0,2 ponto. É o único custo, e é o preço de ver o caminhão.
+**+4% de GPU por inferência** no banco de prova. Mas na produção não custou nada — custou menos
+(§14): o banco mede uma inferência isolada, e na máquina inteira a entrada menor paga o preço de
+tirar a quantização.
 
 ### 11.3 Defeitos dos medidores achados no caminho (e corrigidos)
 
@@ -757,3 +758,51 @@ da noite enxerga em 16. Não é falta de capacidade do modelo — é a quantiza�
 
 **Volta numa linha:** `ZELO_MODEL_NOITE=yolo26s_int8_640x384` no `.env` e o atalho
 `ZELO SECURY (INICIAR-REINICIAR)`. O modelo antigo continua em `apps/detector/models/`.
+
+
+## 14. O que a troca do modelo fez na produção (noite contra noite)
+
+A linha de base de 23h25 (INT8) e a de 03h21 (512×320) são as duas de **madrugada, cena parada,
+mesma máquina, mesmas 8 câmeras**. Não é A/B intercalado — são 4 h de distância — mas é a mesma
+faixa de condição, ao contrário da comparação dia × noite da §7.1.
+
+| critério | INT8 640×384 (23h25) | **512×320 (03h21)** | |
+|---|---:|---:|---|
+| CPU do detector, parado | 47,1 | **42,0** | % de um núcleo |
+| CPU do detector, normal | 62,7 | **59,5** | |
+| CPU do detector, econômico | 62,3 | **60,8** | |
+| GPU do detector, normal | 5,3 | **3,1** | % |
+| GPU do detector, econômico | 3,5 | **3,0** | |
+| **RAM privada do detector** | 727 · 732 · 754 MB | **683 · 691 · 711 MB** | **−42 MB** |
+| RAM de trabalho do detector | 173 · 191 · 205 MB | **163 · 180 · 192 MB** | −11 MB |
+| RAM livre da máquina | 1.079–1.362 MB | **1.276–1.541 MB** | +180 a +265 MB |
+| rede, 8 câmeras econômico | 1.296 kbps | **1.237 kbps** | −5% |
+| travadas no econômico | 4 | **0** | |
+| q/s médio | 14,0 | 14,0 | igual |
+
+**Nenhum eixo piorou, e a RAM — o alvo que o dono fixou — caiu 42 MB.** O detalhe que surpreende:
+o arquivo de pesos do modelo novo é **quatro vezes maior** (38 MB contra 9,7 MB do INT8), e ainda
+assim o processo ficou menor. Quem manda na memória do detector não são os pesos: são os buffers de
+ativação, e 512×320 tem 1,5× menos área que 640×384.
+
+O banco de prova dizia +4% de GPU por inferência. Na máquina inteira, com 6 câmeras detectando, o
+custo não apareceu: medir uma inferência isolada não é medir o detector.
+
+## 15. Conferências finais
+
+- **Atalho `ZELO SECURY (PAINEL)`** — executado de verdade: abriu
+  `msedge.exe --app=http://localhost:4800/` com o perfil enxuto do Zelo. É o painel, não o
+  navegador. Os dois atalhos apontam para alvos que existem e usam `scripts/zelo.ico`.
+- **Tarefa "Zelo"** — gatilho `MSFT_TaskLogonTrigger`, ao entrar no Windows, como o dono decidiu;
+  nenhum gatilho de boot.
+- **Painel no celular EM PÉ** (375×812, produção, 03h33): a linha
+  `detecção 6/6 · 26s 512x320 ×4 · 26n 640x384 ×2 · GPU` aparece inteira, sem deitar o aparelho —
+  teto de detecção, modelo do YOLO e GPU, que era o pedido. Print em
+  `medicoes/2026-10-19_modelo-noite/painel-celular-depois.jpg`, com o **Canal 2 mostrando
+  CARRO 39% no caminhão**.
+- **2 h de carga** (etapa `longa`, 24 voltas de 01h24 às 02h47): RAM privada do detector entre 643
+  e 671 MB, média das 6 primeiras voltas 655,7 e das 6 últimas 661,5 — **sem vazamento**; fluidez
+  constante em 13,9 q/s com 1 a 2 travadas por volta, do começo ao fim.
+- **Ponta a ponta**: `zonas-todas` 185 de 185, licença ponta a ponta e no painel OK, abertura no PC
+  5 vezes sem câmera congelada. Fumaça completa OK.
+- **Testes**: painel 54, gateway 81, detector 18 arquivos — todos passando.
