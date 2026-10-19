@@ -609,3 +609,64 @@ Achado de passagem, com número: em 1 Mbps o `pedeChaveNaPerda` **piora** o que 
 234 quadros-chave onde o relógio pediria 135, e cada um deles é descartado. Pedir a cada 3 s em vez
 de 1 s dá 3,8 q/s no lugar de 3,4 e 57 buracos no lugar de 67 — mas o pior buraco sobe de 11,5 s
 para 16 s. Troca, de novo: fica como está, registrado.
+
+## 10. Como estava × como ficou, critério por critério
+
+Esta é a tabela que o dono pediu. Cada linha diz **de onde** vem o número; onde não há medida
+comparável, está escrito, em vez de virar ganho.
+
+### 10.1 O que o dono vê
+
+| | como estava | como ficou |
+|---|---|---|
+| **Escolher quais câmeras ficam ao vivo** | não existia: as 8 sempre ao vivo | vista **Escolher**, marca e desmarca; com 3 em vez de 8 a rede cai **−50%** e a CPU da máquina **−8,9 pontos** |
+| **Cabeçalho no celular em pé** | teto de detecção cortado ("de…"); **modelo do YOLO e GPU/CPU nunca apareciam** (eram `hidden md:inline`) | linha própria, sem caixa nem borda: detecção *n*/teto, pausadas, modelo e GPU/CPU, tudo com o celular em pé |
+| **Atalhos na Área de Trabalho** | três (PAINEL PC, PAINEL CELULAR, REINICIAR); o do painel chamava o Edge direto e, com o Zelo ainda subindo, **abria só o navegador** | **dois**: `ZELO SECURY (INICIAR-REINICIAR)` e `ZELO SECURY (PAINEL)`. O do painel confere `/saude`, **sobe o Zelo pela tarefa do Windows se preciso** (espera até 60 s) e só então abre o painel em modo app |
+| **Partida** | tarefa "Zelo" ao entrar no Windows | **igual, por decisão do dono** (sem gatilho de boot) |
+| **Quem decide o custo do ao vivo econômico** | só na mão, no `.env` | **Manual · Híbrido · Automático** no painel, com ponto de partida *Menos dados · Meio-termo · Menos CPU*, e o motivo da escolha à vista |
+| **Caixas do overlay** | — | **não foram tocadas** (ordem do dono) |
+| **Licença** | mensal, conferida no gateway | **não foi tocada** |
+
+### 10.2 Desempenho (medido intercalado, na pilha de teste)
+
+| critério | antes | depois | |
+|---|---:|---:|---|
+| rede, 8 câmeras no normal | 20.754 kbps | **10.384 kbps com 3** | −50% |
+| rede, 8 câmeras no econômico | 1.630 kbps | **845 kbps com 3** | −48% |
+| CPU da máquina, normal | 27,6% | **18,7% com 3** | −8,9 pontos |
+| GPU do detector, econômico | 16,5% | 14,4% com 3 | −2,1 pontos |
+| q/s das câmeras que você está vendo | 13,9 | **15,0** | +1,1 |
+| CPU do navegador, econômico, 8 câmeras | 108,3% | 108,3% | igual (a cópia do quadro custaria 111,0%) |
+| RAM do navegador | 379,5 MB | 379,5 MB | igual (a cópia custaria 398,0 MB) |
+| tamanho do painel buildado | 102.345 B | 102.870 B | +525 B pelo seletor e pela legenda |
+
+### 10.3 O que foi medido e **recusado** (para não voltar a custar caro)
+
+| ideia | o que ganhava | o que custava | decisão |
+|---|---|---|---|
+| guardar cópia do último quadro no econômico | nada (54,1 → 55,0 q/s, dentro do ruído) | **+13% de CPU** na página, +18,5 MB | fora |
+| lote 2 na Garagem | −45% de CPU por par de lentes | **+110 MB de RAM** | fora, pelo dono |
+| preset `ultrafast` no x264 | — | **+16% de rede e +5,1 pontos de CPU** | fora (é pior nos dois eixos) |
+| as três chaves de histerese juntas | caixa mais firme | fantasmas 2,5% → **11,6%** | fora |
+| `tolera 1 falha` sozinha | enquadramento perdido −2,6 a −2,7 pontos | fantasmas **+33 a +40%** | desligada, fica no `.env` |
+| recalibrar o INT8 da noite com quadros noturnos | nada (0,495 → 0,455) | — | fora |
+| resgate do quadro-chave no `fluxo.ts` | pior buraco −26% no 4G de 1 Mbps | −0,1 q/s e +10% de buracos curtos; **inerte nos perfis que travam** | fora, guardado em `medicoes/` |
+
+### 10.4 Precisão
+
+| critério | antes | depois | |
+|---|---|---|---|
+| canal 2 à noite, o caminhão | visto em **8 de 641 quadros (1,2%)** | **641 de 641** com o 26s 512×320 | medido nas gravações desta noite; **troca ainda não feita** |
+| canal 1 à noite, veículo | 1.474 quadros | 1.474 quadros | empate |
+| canal 1, pessoa | 137 quadros | 131 quadros | erram em momentos diferentes |
+| custo da troca | 28,3 ms por inferência | 29,4 ms | +4% de GPU |
+
+### 10.5 Confiabilidade e testes
+
+| | antes | depois |
+|---|---:|---:|
+| testes do painel | 44 | **54** |
+| testes do gateway | 81 | 81 |
+| arquivos de teste do detector | 17 | **18** |
+| queda e volta de câmera (4, 7, 12 s) | 8/8 voltam | igual |
+| push com a conexão quente | 5 ms | igual |
