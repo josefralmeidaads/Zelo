@@ -903,3 +903,31 @@ oito câmeras perdem pacote juntas. Mas um engasgo de rádio **não é congestio
 na fila, o caminho simplesmente parou e voltou. O controle de atraso lê os dois do mesmo jeito.
 
 É esse o próximo experimento, e é de uma constante só.
+
+### 16.6 A constante que resolve: `ALVO_H264_MS` de 800 para 1.500 ms
+
+`ALVO_H264_MS` é quanto vídeo parado no caminho o controle tolera antes de encolher a janela. Com
+800 ms, o engasgo de 400 ms da rádio basta para estourá-lo: os quadros que ficaram presos durante
+a parada chegam todos atrasados, o controle lê "fila demais", corta a janela ao mínimo, e as oito
+câmeras perdem pacote juntas. Com 1.500 ms o engasgo passa sem derrubar a janela.
+
+A·C·C·A, mesma semente, os dois perfis que congelam, 60 s cada:
+
+| | A — alvo 800 ms (hoje) | **C — alvo 1.500 ms** |
+|---|---|---|
+| tempo de câmera no escuro | 145,5 s · 161,9 s | **84,3 s · 66,6 s** |
+| buracos de mais de 1 s | 14 · 20 | **5 · 0** |
+| q/s no "4G médio 3 Mbps" | 12,8 · 12,6 | **13,2 · 13,7** |
+| q/s no "2–8 Mbps nervoso" | 13,5 · 13,6 | **13,9 · 13,9** |
+| quadros comuns recusados | 1.097 · 1.223 | **615 · 462** |
+
+**Metade do escuro, 34 buracos viram 5, e os quadros/s SOBEM.** Nenhum eixo de fluidez piorou, e
+os dois blocos C são consistentes entre si, como os dois A.
+
+O preço é o esperado: mais vídeo tolerado na fila é mais atraso no pior caso. No "4G médio 3 Mbps"
+o atraso p95 foi 848 e 791 ms com o alvo de hoje, e 1.415 e 848 ms com 1.500. A mediana quase não
+muda (365/186 contra 361/333). É a troca que a própria constante anuncia — e trocar 3 s de tela
+parada por meio segundo de atraso no pior caso é a troca certa para quem está olhando câmera.
+
+> A spec `video-rede-movel.md` registra que um alvo **menor** no H.264 já foi testado e rejeitado.
+> Maior nunca tinha sido testado.
