@@ -138,7 +138,12 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
   câmeras (escolha do usuário). Aviso de local sem câmera (`ZELO_LOCAIS`).
 - **Licença mensal ativa** (`/saude`), conferida só no gateway.
 - **Produção:** tarefa do Windows "Zelo" (religa em 10 s), registro em `logs/servico.log` (não separa por dia),
-  backup diário do estado em `.zelo-backup/`.
+  backup diário do estado em `.zelo-backup/` (o arquivo começa com ponto: `ls -a` para vê-lo).
+- **Estado (zonas, agendamentos, avisos):** `.zelo-estado.json`, **fora do git** (rastreado, um
+  `checkout`/`stash` o revertia). Gravação **atômica** e leitura com reserva — arquivo, cópia
+  anterior, backups diários (`gateway/src/estado.ts`). A fumaça da produção compara o que o
+  gateway carregou com o que está no arquivo e **reprova o build** se não bater; `/saude` mostra
+  as contagens.
 - **Decisões do dono em aberto:** DVR principal a 15 q/s (medido: detector −23 a −28 pontos de
   um núcleo); canal 4 detectando; app nativo para som com o app fechado; UDP 41641/IPv6 no
   roteador do escritório.
@@ -148,6 +153,10 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 - Smart App Control bloqueia binário novo: PyAV fixado em 18.0.0, scipy < 1.16, `turbo.exe` e `.exe` do uv
   bloqueados. Se o detector não abrir: eventos 3077 em CodeIntegrity/Operational.
 - `create_infer_request()` com outra thread inferindo congela o Python: `model._Passagem`.
+- **`catch` mudo apaga dado.** Em 19/10 as zonas do dono sumiram porque `carregaEstado()` roda
+  antes de um validador declarado com `const` (zona morta temporal), estourava, e o `catch` sem
+  mensagem devolvia o padrão vazio — que o primeiro ajuste gravava por cima. Validador usado na
+  carga do estado é `function`, nunca `const`, e todo `catch` diz o porquê.
 - Medidor também erra: validar contra um caso conhecido; medir o processo inteiro (o navegador todo); nunca
   comparar horários diferentes; medidor de vídeo confirma os quadros (`recebi`) e entra como aparelho de fora.
 - No Windows, parar uma tarefa em segundo plano não mata o `bash` filho: matar pelo PID.
