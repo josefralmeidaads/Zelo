@@ -129,8 +129,11 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 - **Licença mensal ativa** (`/saude`), conferida só no gateway.
 - **Produção:** tarefa do Windows "Zelo" (religa em 10 s), registro em `logs/servico.log` (não separa por dia),
   backup diário do estado em `.zelo-backup/`.
-- **Decisões do dono em aberto:** DVR principal a 15 q/s (medido: detector −23 a −28 pontos de um núcleo);
-  canal 4 detectando; app nativo para som com o app fechado; UDP 41641/IPv6 no roteador do escritório.
+- **Decisões do dono em aberto:** `ZELO_ALVO_H264_MS=1500` (conserta o congelamento do celular em
+  4G de banda média — buracos 33 → 0 nos sete perfis — ao preço de dobrar o atraso no 4G de
+  1 Mbps; §16 do relatório de 18/10); DVR principal a 15 q/s (medido: detector −23 a −28 pontos de
+  um núcleo); canal 4 detectando; app nativo para som com o app fechado; UDP 41641/IPv6 no
+  roteador do escritório.
 
 ## Lições que custaram caro
 

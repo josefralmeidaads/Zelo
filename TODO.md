@@ -55,23 +55,29 @@ Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-
 - [x] **DONO decidiu em 18/10: a partida continua AO LOGAR.** Nada de gatilho de boot; o Zelo
   sobe quando o usuário entra no Windows, como é hoje. O item "início ao LIGAR a máquina" sai
   da lista.
-- [ ] **Congelamento do celular em banda média: a hipótese do `fluxo.ts` NÃO reproduziu.**
-  Medido: só nos perfis de banda média (2–8 Mbps e 3 Mbps) aparecem buracos de 1,9 a 3,8 s. O
-  mecanismo da armadilha do `esperaChave` existe no código, mas na carga de verdade ele não
-  dispara: `apps/gateway/test/buracos-lte.ts` (novo, modela as câmeras como são — 1–5 passagem
-  com chave a cada 2 s, 6–8 recodificadas com chave a cada 6 s mas a pedido, e o gateway pedindo
-  chave a cada descarte) dá **zero buraco** nesses dois perfis. De passagem foram corrigidos dois
-  erros dos medidores: o `fluxo-lte.ts` nunca entrava no caminho do H.264 (chamava `passa` com
-  `video=false`) e o perfil "4G médio e nervoso" dele tinha 6–25 Mbps contra os 2–8 Mbps da rede
-  de mentira com que se mede.
-  A correção (resgate do quadro-chave da câmera congelada, com quatro travas, 81 testes do
-  gateway passando) está guardada em `medicoes/2026-10-18_resgate-chave/resgate-chave.patch` e
-  **não entrou**: no simulador é inerte em 7 dos 8 perfis e, no 1 Mbps, troca 0,1 q/s por 26% a
-  menos no pior buraco e 10% mais buracos curtos.
-  **Próximo passo:** medir na pilha com contador — por câmera, quanto tempo passa esperando
-  quadro-chave e quantos quadros-chave o `passa` recusa, nos dois perfis de banda média. Se os
-  buracos coincidirem com chave recusada, o resgate entra com número; se não, o buraco está no
-  painel (compasso/decodificador) ou no caminho.
+- [x] **Congelamento do celular em banda média: CAUSA PROVADA (19/10).** Não com simulador — com
+  o gateway de verdade. `apps/gateway/src/espia.ts` (novo, só com `ZELO_FLUXO_DEBUG=1`) anota por
+  câmera e por segundo quanto tempo ela ficou no escuro esperando quadro-chave e quantos quadros o
+  controle recusou; o `medir4g.mjs` passou a anotar a hora de cada buraco. Rodando os dois juntos
+  (`scripts/bateria/buraco-4g.sh`): **100% do tempo de buraco é tempo de câmera no escuro e 80%
+  dos buracos têm uma chave recusada dentro deles**. O engasgo de 400 ms da rádio estoura o
+  `ALVO_H264_MS` de 800 ms, a janela cai ao mínimo e as OITO câmeras perdem pacote juntas.
+- [x] **Resgate do quadro-chave: medido e REJEITADO.** A·B·B·A, mesma semente: 224,8 e 223,7 s de
+  escuro contra 194,5 e 140,0 sem ele, e o dobro de buracos. Empurrar 30 KB num caminho com fila
+  aumenta o em voo e empurra a câmera seguinte para o escuro. Patch em
+  `medicoes/2026-10-18_resgate-chave/`, com o resultado anotado — não tentar de novo.
+- [x] **Separar parada da rádio de fila: medido e REJEITADO.** Ajuda na banda média (escuro 256 →
+  214 s) e destrói o 1 Mbps (atraso mediano 882 → 4.104 ms): num enlace lento as confirmações já
+  chegam espaçadas e toda confirmação parecia parada. Com limite adaptativo (triplo do intervalo
+  normal) o 1 Mbps continuou ruim e o ganho da banda média virou ruído.
+- [ ] **DONO: ligar `ZELO_ALVO_H264_MS=1500`?** É o único conserto que funciona de ponta a ponta.
+  Nos sete perfis: buracos de mais de 1 s **33 → 0**, tempo sem imagem −38%, q/s sobem nos dois
+  perfis que congelavam e nada muda nos perfis bons. O preço: no "4G ruim de 1 Mbps" o atraso
+  dobra (mediana 967 → 1.964 ms) num vídeo que já é slide show dos dois jeitos — e dois testes do
+  gateway guardam esse caso, por isso o padrão fica em 800. Uma linha do `.env`. §16 do relatório.
+- [x] **Defeito do medidor achado aqui:** a rede de mentira sorteava o instante dos engasgos sem
+  semente, e a MESMA configuração dava 20 buracos numa corrida e 0 na seguinte. `ZELO_REDE_SEMENTE`
+  dá a mesma rede aos dois lados do A/B.
 
 - [ ] **Devolver RAM (novo alvo do dono, 18/10).** Hoje o detector compromete 684–701 MB (working
   set 181–204: o Windows está paginando) e a máquina vive com 579–661 MB livres. Já feito e
