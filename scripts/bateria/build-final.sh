@@ -102,23 +102,37 @@ fi
 # ── 3. 10 minutos de gravação de cada câmera (produção, só lê) ─────────────────────────────
 if quer grava10; then
   echo "== grava10 $(hora)"
+  # A lista do que foi gravado sai daqui, não de `ls *-$(date)-*`: a etapa começa às 23h e
+  # atravessa a meia-noite, e em 19/10 isso fez a etapa `deteccao` perder os canais 1, 2 e 3
+  # (gravados no dia 18) e analisar só o canal 4 em diante.
+  : > "$O/grava10.lista"
   {
     for c in $GRAVA_CAMS; do
       echo "-- canal $c $(hora)"
       (cd apps/detector && .venv/Scripts/python.exe -I -m zelo_detector.gravar "$c" 10)
+      f=$(ls -t $G/canal$c-*.mkv 2> /dev/null | head -1)
+      [ -n "$f" ] && echo "$c $f" >> "$O/grava10.lista"
     done
   } > "$O/grava10.log" 2>&1
-  ls -l $G/*-$(date +%Y%m%d)-*.mkv >> "$O/grava10.log" 2>&1
+  (cd "$(dirname "$G")" && ls -l "$(basename "$G")"/*.mkv) >> "$O/grava10.log" 2>&1
 fi
 
 # ── 4. detecção nas gravações de hoje: falsos positivos, 26s × 26n ─────────────────────────
 if quer deteccao; then
   echo "== deteccao $(hora)"
   args=""
-  for c in $GRAVA_CAMS; do
-    f=$(ls -t $G/canal$c-$(date +%Y%m%d)-*.mkv 2> /dev/null | head -1)
-    [ -n "$f" ] && args="$args canal$c=../../$f$([ "$c" = 6 ] && echo ':2')"
-  done
+  # A Garagem (6) tem duas lentes numa imagem só: o sufixo é `:lentes`, que é o que o
+  # avalia_deteccao.py entende (com `:2` ele tentava abrir um arquivo com `:2` no nome).
+  if [ -s "$O/grava10.lista" ]; then
+    while read -r c f; do
+      [ -n "$f" ] && args="$args canal$c=../../$f$([ "$c" = 6 ] && echo ':lentes')"
+    done < "$O/grava10.lista"
+  else
+    for c in $GRAVA_CAMS; do
+      f=$(ls -t $G/canal$c-*.mkv 2> /dev/null | head -1)
+      [ -n "$f" ] && args="$args canal$c=../../$f$([ "$c" = 6 ] && echo ':lentes')"
+    done
+  fi
   if [ -n "$args" ]; then
     (cd apps/detector && .venv/Scripts/python.exe -I ../../$B/avalia_deteccao.py "../../$O/deteccao" $args) \
       > "$O/deteccao.log" 2>&1
