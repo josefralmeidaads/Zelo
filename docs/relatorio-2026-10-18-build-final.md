@@ -853,3 +853,19 @@ No simulador os quadros-chave das câmeras caíam defasados e nunca disputavam a
 apertada. Na rede de verdade um engasgo da rádio derruba **todas as oito de uma vez**, e aí oito
 quadros-chave disputam a janela no instante em que ela está no menor. É isso que transforma um
 engasgo de 400 ms em 3 segundos de tela parada.
+
+### 16.3 Um defeito do medidor achado aqui: a rede de mentira não era a mesma nos dois lados
+
+A primeira varredura dos ajustes do resgate deu um resultado impossível: **a mesma configuração,
+sem mudança nenhuma de código, deu 20 buracos numa corrida e 0 na seguinte.** Não é o Zelo que
+muda — é a rede. O `scripts/rede4g.mjs` sorteava o instante de cada engasgo com `Math.random()`,
+sem semente, então cada corrida era uma rede diferente, e num perfil que só engasga a cada ~6 s o
+instante do engasgo decide quase tudo.
+
+Corrigido: `ZELO_REDE_SEMENTE=<n>` faz a rede ser **a mesma** nos dois lados do A/B; sem a
+variável continua sorteio de verdade. É o mesmo tipo de armadilha já registrada no `CLAUDE.md`
+("o medidor também erra"), e sem ela qualquer conclusão sobre o resgate seria sorte.
+
+Um segundo cuidado que a varredura ensinou: a corrida tem de ter **a mesma forma** da que
+reproduziu o problema (os dois perfis em sequência, 4906 e depois 4902). Medindo só o 4902, logo
+depois do aquecimento, a pilha nem chega a apertar.
