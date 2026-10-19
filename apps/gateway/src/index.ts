@@ -57,6 +57,7 @@ import { Locais } from "./locais.js";
 import { Push } from "./push.js";
 import { type CabecalhoQuadro, Detector } from "./detector.js";
 import { Fluxo } from "./fluxo.js";
+import { Espia } from "./espia.js";
 import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
 import { Licenca, chavePublica } from "./licenca.js";
 import { CHAVE_PUBLICA_LICENCA } from "./licenca-chave.js";
@@ -428,6 +429,18 @@ const wss = new WebSocketServer({ server: http, path: "/ws" });
 const clients = new Map<WebSocket, Set<number>>();
 // Controle de atraso do vídeo e formato (JPEG ou H.264) de cada painel: ver fluxo.ts.
 const fluxos = new WeakMap<WebSocket, Fluxo>();
+
+// Espião do ao vivo (só com ZELO_FLUXO_DEBUG=1, nunca na produção): ver `espia.ts`. Pergunta a
+// cada painel econômico quais câmeras estão no escuro esperando quadro-chave; desligado, é `null`.
+const espia = Espia.liga(() => {
+  const m = new Map<number, boolean>();
+  for (const [ws, vendo] of clients) {
+    const f = fluxos.get(ws);
+    if (!f || !f.h264) continue;
+    for (const ch of vendo) if (!m.get(ch)) m.set(ch, f.aguardaChave(ch));
+  }
+  return m;
+});
 // O ao vivo econômico repassa o H.264 do stream de exibição: só existe quando esse stream
 // é o substream do DVR (fonte "hibrido" ou "substream"; o principal é H.265).
 const h264Disponivel = config.fonte !== "principal";
@@ -941,7 +954,9 @@ detector.on("quadro", (cab: CabecalhoQuadro, bin: Buffer) => {
     const ponte = cab.ponte === true && querVideo && !video && f.aguardaChave(cab.channel);
     if (video !== querVideo && !ponte) continue;
     const filaCheia = ws.bufferedAmount > MAX_BUFFERED;
-    if (f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora)) ws.send(bin);
+    const passou = f.passa(cab.channel, video, cab.key === true, bin.length, filaCheia, agora);
+    if (video) espia?.quadro(cab.channel, cab.key === true, passou);
+    if (passou) ws.send(bin);
     else if (video) pedeChaveNaPerda(cab.channel, agora);
   }
 });

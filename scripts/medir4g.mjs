@@ -53,7 +53,7 @@ async function uma(porta, n) {
   await new Promise((ok, erro) => ((ws.onopen = ok), (ws.onerror = erro)));
   const conectou = Date.now();
   let emH264 = H264;
-  const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, rtt: [], tipos: {}, chaves: 0, alertas: [], inf: [] };
+  const m = { atrasos: [], porCam: {}, porSeg: {}, bytes: 0, buracos: 0, piorBuraco: 0, lista: [], rtt: [], tipos: {}, chaves: 0, alertas: [], inf: [] };
   const ultimo = {};
   let medindo = false, recebidos = 0, ultAck = 0, pedido = 0, depois, trocou = 0;
   const canais = Array.from({ length: n }, (_, i) => i + 1);
@@ -105,6 +105,9 @@ async function uma(porta, n) {
     if (ultimo[ch] && agora - ultimo[ch] > 1000) {
       m.buracos++;
       m.piorBuraco = Math.max(m.piorBuraco, agora - ultimo[ch]);
+      // A HORA de cada buraco, não só a contagem (19/10): sem ela não dá para casar o buraco
+      // com o que o gateway estava fazendo naquele segundo (ver apps/gateway/src/espia.ts).
+      if (m.lista.length < 200) m.lista.push({ ch, de: Date.now() - (agora - ultimo[ch]), ate: Date.now(), ms: Math.round(agora - ultimo[ch]) });
     }
     ultimo[ch] = agora;
   };
@@ -167,6 +170,7 @@ async function uma(porta, n) {
     atraso_ms_p95: pct(m.atrasos, 0.95),
     buracos_1s: m.buracos,
     pior_buraco_ms: m.piorBuraco,
+    buracos: m.lista,
     mbps: +((m.bytes * 8) / seg / 1e6).toFixed(2),
     controle_ms_mediana: pct(m.rtt, 0.5),
     controle_ms_pior: m.rtt.length ? Math.max(...m.rtt) : null,
