@@ -722,3 +722,38 @@ isto é ~0,2 ponto. É o único custo, e é o preço de ver o caminhão.
    `compara_modelos.py` agora percebe o salto e passa a contar pelo índice do quadro.
 4. **O teto de recortes era global** (30), e era gasto todo nos CARRO do começo do vídeo: não
    sobrava nenhum recorte de PESSOA, justo a classe que decide. Agora é por lado e por classe.
+
+## 12. Etapa `deteccao` da bateria: as 8 gravações inteiras
+
+10 minutos de cada câmera, 5 inferências/s (~3.000 por câmera), como o detector faz. Aqui são os
+dois modelos que o Zelo usa hoje: **26s INT8** (noite) e **26n** (dia). Conta quadros com pelo
+menos uma caixa forte.
+
+| câmera | 26s INT8 (noite) | 26n (dia) | leitura |
+|---|---:|---:|---|
+| 1 Canal 1 | veículo em 2.992 | 2.991 | empate; a rua tem carro parado a noite toda |
+| **2 Canal 2** | **veículo em 16** | **225** | **até o 26n, que é o modelo leve do dia, vê o caminhão 14× mais** |
+| 3 Canal 3 | veículo 2.979 · **pessoa 33** | veículo 14 · pessoa 11 | não há pessoa na cena: as 33 são falsas |
+| 4 Canal 4 | 0 | veículo 5 | canal que não detecta |
+| 5 Chácara | 0 | 0 | cena vazia, nenhum falso |
+| 6 Garagem | veículo 2.121 | 117 | a caminhonete parada |
+| 7 Recanto | 0 | 0 | cena vazia, nenhum falso |
+| **8 Casa da Roça** | **veículo em 1.032 de 2.564 (40%)** | **9** | **o clarão do refletor; 1.032 caixas falsas de CARRO** |
+
+O canal 2 fecha o caso: o modelo **mais leve**, o do dia, enxerga o caminhão em 225 quadros onde o
+da noite enxerga em 16. Não é falta de capacidade do modelo — é a quantização.
+
+## 13. A troca foi feita
+
+`ZELO_MODEL_NOITE=yolo26s_int8_640x384` → **`yolo26s_512x320`**, em 19/10 às 03h20, pelo
+`reinicia-producao.ps1`. Conferido depois do reinício, como manda o `CLAUDE.md`:
+
+- fumaça completa **OK duas vezes**, as 8 câmeras entregando (15,0 · 15,0 · 15,0 · 15,0 · 15,0 ·
+  12,6 · 12,0 · 12,4 q/s no normal e no econômico);
+- o detector **gasta CPU e chega quadro**: 3,78 s de CPU em 8 s, 320 MB;
+- no registro: `[detector] yolo26s_512x320 carregado (171 ms)` e
+  `modelo=yolo26n_640x384 noite=yolo26s_512x320 device=GPU canais=8`;
+- `/saude`: ok, 0 conexões com problema, teto automático com 6 ativas, licença ativa.
+
+**Volta numa linha:** `ZELO_MODEL_NOITE=yolo26s_int8_640x384` no `.env` e o atalho
+`ZELO SECURY (INICIAR-REINICIAR)`. O modelo antigo continua em `apps/detector/models/`.
