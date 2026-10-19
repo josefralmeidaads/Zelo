@@ -30,7 +30,7 @@ export const CLASS_COLOR: Record<ZeloClass, string> = {
  * avisos não mudam). Carreta = caminhão comprido visto de lado (aproximação, não é classe do
  * modelo).
  */
-export type ZeloSub = "CAMINHAO" | "CARRETA";
+export type ZeloSub = "CAMINHAO" | "CARRETA" | "ONIBUS";
 export const ROTULO: Record<ZeloClass | ZeloSub, string> = {
   PESSOA: "PESSOA",
   CARRO: "CARRO",
@@ -38,6 +38,7 @@ export const ROTULO: Record<ZeloClass | ZeloSub, string> = {
   CACHORRO: "CACHORRO",
   CAMINHAO: "CAMINHÃO",
   CARRETA: "CARRETA",
+  ONIBUS: "ÔNIBUS",
 };
 
 /** Uma caixa de detecção. Coordenadas normalizadas [0..1] sobre o frame. */

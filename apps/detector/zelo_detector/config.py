@@ -153,6 +153,13 @@ def arquivo_enderecos() -> Path:
     return Path(os.environ.get("ZELO_DADOS", "").strip() or (env.parent if env else Path.cwd())) / ".zelo-enderecos.json"
 
 
+def arquivo_porte() -> Path:
+    """Régua de porte de cada câmera (altura de um carro por faixa da imagem), aprendida de dia
+    e guardada para valer à noite. Mesma pasta dos outros dados, como os endereços da busca."""
+    env = _find_env()
+    return Path(os.environ.get("ZELO_DADOS", "").strip() or (env.parent if env else Path.cwd())) / ".zelo-porte.json"
+
+
 def _enderecos(busca: dict[int, str]) -> dict[int, str]:
     try:
         lido = json.loads(arquivo_enderecos().read_text(encoding="utf-8"))
