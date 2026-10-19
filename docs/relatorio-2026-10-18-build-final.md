@@ -164,4 +164,91 @@ pilha 4801, menos as gravações, que só leem a produção.
 A **Chácara (câmera 5) fica de fora da gravação**: o CLAUDE.md proíbe gravá-la com o cliente
 usando. `GRAVA_CAMS="1 2 3 4 5 6 7 8"` inclui, se o dono liberar.
 
-> Resultados e o antes × depois fechado entram aqui quando a bateria terminar.
+## 6. Resultados da fase 1 (19h00–20h34, 7 etapas, nenhuma falha)
+
+### 6.1 Vista "Escolher": o maior ganho da rodada
+
+8 câmeras ao vivo × 3, na pilha, intercalado:
+
+| cenário | rede | q/s | CPU da máquina | GPU |
+|---|---:|---:|---:|---:|
+| 8 câmeras, normal | 20.754 kbps | 13,9 | 27,6% | 16,7% |
+| **3 câmeras, normal** | **10.384 kbps** | **15,0** | **18,7%** | 15,4% |
+| 8 câmeras, econômico | 1.630 kbps | 13,9 | 18,2% | 16,5% |
+| **3 câmeras, econômico** | **845 kbps** | **15,0** | 17,9% | 14,4% |
+
+**Metade da rede e −8,9 pontos de CPU** no normal — e as câmeras que ficam passam a receber
+*todos* os quadros (13,9 → 15,0 q/s), porque não disputam mais com as outras cinco.
+
+### 6.2 Cópia do último quadro no econômico: REJEITADA
+
+4 blocos de cada lado (A·B·B·A), Edge de verdade, WebCodecs:
+
+| | A (antes) | B (cópia) | |
+|---|---:|---:|---|
+| quadros pintados/s | 52,0 | 55,0 | +5,9%, dentro do ruído (49–60) |
+| tarefas, ms/s | 194,3 | 210,2 | **+8,2%** |
+| script, ms/s | 120,4 | 139,5 | **+15,8%** |
+| RAM do navegador | 379,5 MB | 398,0 MB | **+4,9%** |
+
+A hipótese de que segurar o quadro do decodificador travava a decodificação **não se
+sustentou**. Ficou só devolver o quadro na hora, sem cópia — mais leve que os dois lados.
+
+### 6.3 Celular em rede móvel: o congelamento é só em banda média
+
+40 medidas, 5 perfis de rede, normal e econômico:
+
+| rede | buracos de 1 s | pior buraco |
+|---|---:|---:|
+| 4G rápido e estreito 5 Mbps | 0 | 0 |
+| 4G bom e nervoso 20–70 Mbps | 0 | 0 |
+| 4G bom 8 Mbps | 0 | 0 |
+| **4G médio e nervoso 2–8 Mbps** | **5 a 8,5** | **1.912 a 3.758 ms** |
+| **4G médio 3 Mbps** | **2 a 6,5** | **1.159 a 3.045 ms** |
+
+Duas leituras honestas:
+
+1. O A × B do painel **nesta etapa não diz nada**, por construção: o `medir4g` é um cliente
+   sintético e não roda o painel. O que ele dá é o **piso de ruído** — diferenças como 60,5 × 82,5
+   segundos abaixo de 11 q/s entre dois blocos do mesmo lado são ruído, não efeito.
+2. O congelamento é real e **concentrado nas redes de banda média**. A causa está identificada no
+   `fluxo.ts` (ver o TODO): a câmera que perde um pacote fica sem imagem e sem gastar byte nenhum,
+   e o quadro-chave que a tiraria do escuro é o MAIOR quadro chegando quando a janela está no
+   MENOR — então é descartado de novo. É assim que um engasgo vira 3,8 s de tela parada.
+
+### 6.4 Preset do x264: `ultrafast` é pior nos DOIS eixos
+
+| preset | rede | q/s | GPU | CPU da máquina | RAM livre |
+|---|---:|---:|---:|---:|---:|
+| **veryfast** (hoje) | **1.700 kbps** | 13,9 | **13,7%** | **13,2%** | 1.262 MB |
+| ultrafast | 1.972 kbps | 13,9 | 19,3% | 18,3% | 1.319 MB |
+
+Resultado contra a expectativa: o preset mais rápido gastou **+16% de rede e +5,1 pontos de CPU**
+da máquina. Os bytes a mais custam mais no resto do caminho (enviar, confirmar, decodificar) do
+que se economiza codificando. **A escada do modo de recursos, portanto, não tem para onde descer**:
+`veryfast` é o melhor dos dois eixos ao mesmo tempo. O modo fica como proteção desenhada e testada,
+mas na prática nunca vai querer sair do `veryfast` — e isso é um resultado, não uma falha.
+
+### 6.5 Quedas de câmera: todas voltam
+
+Câmera fora por 4, 7 e 12 s: **8 de 8 streams voltaram** nas três, mediana de 472, 535 e 554 ms,
+pior caso 646 ms. Sem regressão.
+
+### 6.6 Push: a conexão quente continua valendo muito
+
+32 envios de cada lado:
+
+| | mediana | pior | conexão já pronta |
+|---|---:|---:|---:|
+| sem aquecer | 13 ms | 428 ms | 18 de 32 |
+| **aquecida** | **5 ms** | **17 ms** | **32 de 32** |
+
+Nada a mexer: o que sobra do atraso que o dono sente é a rede da Apple, não o Zelo.
+
+### 6.7 Lote 2 na Garagem: medido e REJEITADO pelo dono
+
+CPU por par de lentes **9,7 → 5,3 ms** (−45%), saídas idênticas (diferença máxima 0,0) — mas
+**+110 MB de RAM**. O dono decidiu em 18/10: não entra. Com a RAM apertada o rumo é devolver
+memória, não gastar.
+
+> O A/B das caixas dos canais 1 e 2 e o antes × depois fechado entram aqui em seguida.
