@@ -60,6 +60,7 @@ def main() -> int:
     ap.add_argument("--recortes", default="")
     ap.add_argument("--saida", default="")
     ap.add_argument("--max-recortes", type=int, default=MAX_POR_CASO, help="por lado e classe")
+    ap.add_argument("--lentes", action="store_true", help="Garagem: duas lentes numa imagem só")
     a = ap.parse_args()
     psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
 
@@ -73,6 +74,11 @@ def main() -> int:
     c = av.open(a.video)
     s = c.streams.video[0]
     s.thread_type = "AUTO"
+    # Relógio: normalmente o pts do quadro. A gravação da Chácara (CareCam) vem com pts
+    # quebrado — 402 quadros espalhados por 169.440 s, quase dois dias — e com ele a amostra
+    # saía com 19 quadros de uma gravação de 10 min. Quando o pts dá um salto absurdo, o
+    # relógio passa a ser o índice do quadro sobre a taxa declarada.
+    taxa = float(s.average_rate or 15) or 15.0
     so_a: Counter = Counter()
     so_b: Counter = Counter()
     ambos: Counter = Counter()
@@ -85,8 +91,18 @@ def main() -> int:
     t0 = None
     prox = 0.0
     quadros = 0
+    lidos = 0
+    ant = None
+    porIndice = False
     for f in c.decode(s):
         t = float(f.time or 0)
+        if not porIndice and ant is not None and (t - ant > 5.0 or t < ant):
+            porIndice = True
+        ant = t
+        if porIndice:
+            t = lidos / taxa
+            t0 = 0.0
+        lidos += 1
         t0 = t if t0 is None else t0
         r = t - t0
         if r < a.inicio:
@@ -97,8 +113,8 @@ def main() -> int:
             continue
         prox = r + 1 / a.hz
         img = _bgr(f)
-        da = [d for d in A.infer(img, ENTRA) if d.conf >= ENTRA]
-        db = [d for d in B.infer(img, ENTRA) if d.conf >= ENTRA]
+        da = [d for d in _infere(A, img, a.lentes) if d.conf >= ENTRA]
+        db = [d for d in _infere(B, img, a.lentes) if d.conf >= ENTRA]
         quadros += 1
         ca, cb = {d.cls for d in da}, {d.cls for d in db}
         for k in ca | cb:
@@ -125,6 +141,8 @@ def main() -> int:
         "modelo_a": a.modelo_a,
         "modelo_b": a.modelo_b,
         "quadros": quadros,
+        "relogio": "indice" if porIndice else "pts",
+        "lentes": a.lentes,
         "ambos": dict(ambos),
         "so_a": dict(so_a),
         "so_b": dict(so_b),
@@ -138,6 +156,20 @@ def main() -> int:
         with open(a.saida, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(res, ensure_ascii=False) + "\n")
     return 0
+
+
+def _infere(m, img, lentes: bool):
+    """Como o detector: na câmera de duas lentes, uma inferência por metade. Inferir a imagem
+    empilhada inteira achataria cada lente e mediria outra coisa."""
+    if not lentes:
+        return m.infer(img, ENTRA)
+    h, tot = img.shape[0] // 2, img.shape[0]
+    out = []
+    for k, parte in enumerate((img[:h], img[h:])):
+        for d in m.infer(parte, ENTRA):
+            d.y, d.h = (d.y * h + k * h) / tot, d.h * h / tot
+            out.append(d)
+    return out
 
 
 def _corte(pasta, img, d, nome, r, tag, n: Counter, teto: int) -> None:

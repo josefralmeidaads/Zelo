@@ -670,3 +670,55 @@ comparável, está escrito, em vez de virar ganho.
 | arquivos de teste do detector | 17 | **18** |
 | queda e volta de câmera (4, 7, 12 s) | 8/8 voltam | igual |
 | push com a conexão quente | 5 ms | igual |
+
+## 11. O modelo da noite nas OITO câmeras: a decisão
+
+As gravações de 10 minutos desta noite (etapa `grava10`, 23h37 às 00h57, uma por câmera), 5 min de
+cada a 5 Hz, os dois modelos no mesmo quadro. O número é **cobertura**: quantos quadros têm pelo
+menos uma caixa forte (≥ 0,35) daquela classe — é o que faz a caixa aparecer e a zona disparar.
+
+| câmera | classe | INT8 640×384 (no ar) | 26s 512×320 | conferido a olho |
+|---|---|---:|---:|---|
+| 1 Canal 1 | CARRO | 1.474 / 1.474 | 1.474 / 1.474 | empate |
+| **2 Canal 2** | **CARRO** | **8** | **641** | **o caminhão do print; o novo acerta, o de hoje não** |
+| 3 Canal 3 | CARRO | 1.470 | 1.438 | o mesmo carro parado; o novo perde 32 quadros em 1.470 (2%) |
+| 3 Canal 3 | PESSOA | **22 falsas** | **12 falsas** | não há pessoa na cena; os dois inventam, o novo inventa menos |
+| 4 Canal 4 | — | 0 | 0 | empate (este canal não detecta) |
+| 5 Chácara | — | 0 | 0 | empate, cena vazia, nenhum falso dos dois |
+| 6 Garagem | CARRO | 697 | **839** | a caminhonete parada; os dois a perdem às vezes, o novo bem menos |
+| 7 Recanto | — | 0 | 0 | empate, cena vazia |
+| **8 Casa da Roça** | **CARRO** | **396 falsas** | **0** | **o clarão do poste no chão; o de hoje chama de CARRO em 45% dos quadros** |
+
+### 11.1 A surpresa: quem inventa é o modelo que está no ar
+
+O medo que segurou a troca era "o novo é mais sensível a ruído em cena vazia". **É o contrário.**
+Na Casa da Roça, cena vazia, o modelo que vigia a casa hoje marca CARRO em **396 dos 871 quadros**
+— é o clarão do refletor no chão, com 0,36 a 0,40 de confiança. O novo marca **zero**. No Canal 3,
+que é depósito cheio de caixa empilhada, os dois inventam PESSOA; o de hoje em 22 quadros, o novo
+em 12.
+
+Isso responde direto ao pedido de **reduzir falso positivo**: a troca tira 396 caixas falsas de
+carro e 10 de pessoa, nas duas câmeras onde elas aparecem.
+
+### 11.2 O que a troca custa
+
+| | INT8 640×384 | 26s 512×320 |
+|---|---:|---:|
+| por inferência | 28,3 ms | **29,4 ms** |
+| inferências/s | 35,4 | 34,0 |
+
+**+4% de GPU por inferência.** Na linha de base da noite a GPU do detector está em 3,5–5,3%, então
+isto é ~0,2 ponto. É o único custo, e é o preço de ver o caminhão.
+
+### 11.3 Defeitos dos medidores achados no caminho (e corrigidos)
+
+1. **A etapa `deteccao` perdia tudo que foi gravado antes da meia-noite.** A lista vinha de
+   `ls *-$(date +%Y%m%d)-*`, e a bateria começa às 23h: os canais 1, 2 e 3 ficaram de fora e só o
+   canal 4 em diante foi analisado. Agora a `grava10` escreve a lista do que gravou.
+2. **O sufixo da Garagem era `:2`**, que o `avalia_deteccao.py` não entende (ele espera `:lentes`):
+   a etapa morria ali, no meio.
+3. **A gravação da Chácara vem com o relógio quebrado**: 402 quadros espalhados por 169.440 s
+   (quase dois dias). Com ele, 10 minutos de gravação viravam uma amostra de 19 quadros. O
+   `compara_modelos.py` agora percebe o salto e passa a contar pelo índice do quadro.
+4. **O teto de recortes era global** (30), e era gasto todo nos CARRO do começo do vídeo: não
+   sobrava nenhum recorte de PESSOA, justo a classe que decide. Agora é por lado e por classe.
