@@ -806,3 +806,50 @@ custo não apareceu: medir uma inferência isolada não é medir o detector.
 - **Ponta a ponta**: `zonas-todas` 185 de 185, licença ponta a ponta e no painel OK, abertura no PC
   5 vezes sem câmera congelada. Fumaça completa OK.
 - **Testes**: painel 54, gateway 81, detector 18 arquivos — todos passando.
+
+## 16. O buraco do 4G de banda média: provado no gateway de verdade
+
+A §9 deixou isto em aberto: a armadilha do `fluxo.ts` existe no código, mas o simulador fiel não a
+reproduzia. Quando o simulador e o relato do dono discordam, quem decide é a máquina.
+
+**O que faltava era olhar o gateway enquanto o buraco acontece.** Dois medidores novos:
+
+- `apps/gateway/src/espia.ts` — por câmera e por segundo, quanto tempo ela ficou **no escuro**
+  esperando quadro-chave e quantos quadros o controle de atraso **recusou**, separando quadro
+  comum de quadro-chave. Liga só com `ZELO_FLUXO_DEBUG=1`; desligado é `null` e não custa nada.
+  Amostra o escuro a cada 50 ms em vez de instrumentar o caminho do quadro, para não perturbar o
+  que está medindo.
+- `scripts/medir4g.mjs` passou a anotar a **hora** de cada buraco, não só a contagem. Sem isso não
+  há como casar o buraco com o que o gateway fazia naquele segundo.
+
+`scripts/bateria/buraco-4g.sh` roda os dois juntos na pilha 4801 com a rede de mentira.
+
+### 16.1 O resultado
+
+Rede "4G médio 3 Mbps", 8 câmeras no econômico, 60 s: **20 buracos de mais de 1 s, o pior de
+3.132 ms** — o congelamento do dono, reproduzido.
+
+| | |
+|---|---|
+| tempo de buraco que é tempo de câmera **no escuro** esperando quadro-chave | **100%** (39.454 de 39.454 ms) |
+| buracos com pelo menos **uma chave recusada** dentro deles | **16 de 20 (80%)** |
+
+**A armadilha está provada.** A câmera perde um pacote, entra em `esperaChave`, para de mostrar
+imagem e para de gastar byte; o quadro-chave que a tiraria do escuro chega, é o maior quadro de
+todos, não cabe na janela encolhida e é descartado — e ela fica mais 2 s no escuro.
+
+### 16.2 E tem um detalhe que o simulador não tinha: elas caem JUNTAS
+
+O registro do espião mostra o padrão, a cada 5–6 s (o engasgo de 400 ms da rádio no perfil):
+
+```
+05:33:14  as OITO câmeras entram no escuro ao mesmo tempo (~850 ms cada)
+05:33:15  c4 c5 c6 c8: chave recusada, 11 a 14 quadros comuns recusados, ZERO passou
+05:33:16  c4 c5: mais 1.004 ms no escuro, 15 comuns recusados, ZERO passou
+05:33:17  c4 volta com 3.283 ms de escuro; c5 com 2.966 ms
+```
+
+No simulador os quadros-chave das câmeras caíam defasados e nunca disputavam a mesma janela
+apertada. Na rede de verdade um engasgo da rádio derruba **todas as oito de uma vez**, e aí oito
+quadros-chave disputam a janela no instante em que ela está no menor. É isso que transforma um
+engasgo de 400 ms em 3 segundos de tela parada.
