@@ -519,7 +519,11 @@ const hello = (): HelloMsg => ({
   recursos: {
     modo: estado.recursos ?? "hibrido",
     escolha: estado.preset ?? "veryfast",
+    // O `hello` é o mesmo para todos, então aqui vai a escolha do dono; o alvo DESTE painel chega
+    // na 1ª mensagem `recursos` dele (msgRecursos(ws)), no máximo um pulso depois.
+    alvo: alvoEscolhido(),
     alvoEscolha: alvoEscolhido(),
+    alvoMotivo: "escolha do dono",
     preset: recursosAgora.preset,
     ...(recursosAgora.motivo ? { motivo: recursosAgora.motivo } : {}),
   },

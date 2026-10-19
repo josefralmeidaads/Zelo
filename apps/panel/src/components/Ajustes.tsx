@@ -307,8 +307,9 @@ export function Ajustes({
             Automático o Zelo faz essa troca sozinho, por aparelho, olhando o que a rede está aguentando.
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Neste aparelho agora: {ALVOS.find((a) => a.valor === recursos.alvo)?.texto ?? "—"}
-            {recursos.alvoMotivo ? ` (${recursos.alvoMotivo})` : ""}.
+            Neste aparelho agora:{" "}
+            {ALVOS.find((a) => a.valor === recursos.alvo)?.texto ?? "esperando a primeira medida"}
+            {recursos.alvo && recursos.alvoMotivo ? ` (${recursos.alvoMotivo})` : ""}.
           </p>
         </section>
       )}
