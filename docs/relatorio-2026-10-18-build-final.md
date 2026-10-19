@@ -508,6 +508,21 @@ lente (0,83 de confiança no novo), o novo perde um pedestre no meio da rua (0,7
 é "o novo perde 8% das pessoas": é ruído de borda, com o novo ganhando em veículo e perdendo
 empate em pessoa.
 
+**Segunda amostra, independente, nas gravações de 10 minutos desta noite** (23h37 e 23h47, outro
+trecho, 5 min a 5 Hz):
+
+| | canal 1 (1.474 quadros) | canal 2 (1.471 quadros) |
+|---|---|---|
+| quadros com CARRO, os dois | 1.474 | 8 |
+| quadros com CARRO, **só o de hoje** | 0 | **0** |
+| quadros com CARRO, **só o 512×320** | 0 | **633** |
+| quadros com PESSOA, só um / só o outro | — | 1 / 1 |
+
+No canal 2 o modelo que está no ar **enxerga o caminhão em 8 dos 641 quadros em que ele está lá —
+1,2%**. O novo enxerga nos 641. E o recorte confere a olho: é a carreta do print do dono, parada
+encostada na câmera, detectada a 0,54. No canal 1 (noite parada, carros estacionados) os dois
+cobrem os 1.474 quadros: **empate, sem fantasma novo**.
+
 Falta medir o terceiro sinal antes de trocar: **falso positivo em cena vazia**, nas câmeras 5, 6 e
 8 (o modelo da noite vale para todas). Entra com as gravações de 10 minutos desta noite.
 

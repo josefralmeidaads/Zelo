@@ -1,0 +1,170 @@
+[
+  {
+    "dispositivo": "celular",
+    "nome": "testar campainha: o som sai no toque",
+    "passou": true,
+    "detalhe": "364 ms"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar campainha: toca uma vez só",
+    "passou": true,
+    "detalhe": "4 osciladores (esperado 4)"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar campainha: banner aparece",
+    "passou": true,
+    "detalhe": "381 ms"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar campainha: alerta vai ao celular (push)",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar invasão: o som sai no toque",
+    "passou": true,
+    "detalhe": "83 ms"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar invasão: toca uma vez só",
+    "passou": true,
+    "detalhe": "1 osciladores (esperado 1)"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar invasão: banner aparece",
+    "passou": true,
+    "detalhe": "196 ms"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "testar invasão: alerta vai ao celular (push)",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "toque duplo no interruptor muda uma vez só",
+    "passou": true,
+    "detalhe": "1 mudança(s) no gateway"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "zona desligada aparece em vermelho na câmera",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "aba Avisos avisa a zona desligada",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "\"ligar\" na aba Avisos religa a zona",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "alerta de verdade toca o som sem toque",
+    "passou": true,
+    "detalhe": "esperou 13 s"
+  },
+  {
+    "dispositivo": "celular",
+    "nome": "alerta de verdade mostra o banner",
+    "passou": true,
+    "detalhe": "INVASÃO Canal 1 · 14:51:26"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar campainha: o som sai no toque",
+    "passou": true,
+    "detalhe": "267 ms"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar campainha: toca uma vez só",
+    "passou": true,
+    "detalhe": "4 osciladores (esperado 4)"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar campainha: banner aparece",
+    "passou": true,
+    "detalhe": "317 ms"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar campainha: alerta vai ao celular (push)",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar invasão: o som sai no toque",
+    "passou": true,
+    "detalhe": "64 ms"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar invasão: toca uma vez só",
+    "passou": true,
+    "detalhe": "1 osciladores (esperado 1)"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar invasão: banner aparece",
+    "passou": true,
+    "detalhe": "173 ms"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "testar invasão: alerta vai ao celular (push)",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "toque duplo no interruptor muda uma vez só",
+    "passou": true,
+    "detalhe": "1 mudança(s) no gateway"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "zona desligada aparece em vermelho na câmera",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "aba Avisos avisa a zona desligada",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "\"ligar\" na aba Avisos religa a zona",
+    "passou": true,
+    "detalhe": ""
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "alerta de verdade toca o som sem toque",
+    "passou": true,
+    "detalhe": "esperou 4 s"
+  },
+  {
+    "dispositivo": "pc",
+    "nome": "alerta de verdade mostra o banner",
+    "passou": true,
+    "detalhe": "INVASÃO Canal 2 · 14:51:55"
+  }
+]

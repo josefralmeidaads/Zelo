@@ -1,0 +1,187 @@
+serviço falso h2 em 8443, atraso de conexão 0 ms
+central de mentira em 127.0.0.1:9915
+[rtsp-teste] 8612: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-m1310-canal1.mkv
+[rtsp-teste] 8660: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-manha.mkv
+[rtsp-teste] 8641: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-dia4-canal4.dav
+[rtsp-teste] 8622: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-m1310-canal2.mkv
+[rtsp-teste] 8632: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-m1310-canal3.mkv
+[rtsp-teste] 8621: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-m1310-canal2.dav
+[rtsp-teste] 8670: hevc 800x448 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam7-1310-manha.mkv
+[rtsp-teste] 8611: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-m1310-canal1.dav
+[rtsp-teste] 8631: hevc 1280x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/dvr-m1310-canal3.dav
+[rtsp-teste] 8642: h264 352x240 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/sub2-dvr-dia4-canal4.mkv
+[rtsp-teste] 8680: hevc 640x720 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam6-1310-tarde.mkv
+[rtsp-teste] 8650: h264 640x360 de C:/Users/ilumi/Documents/Zelo/apps/detector/gravacoes/cam5-1310-manha.mkv
+[alarme] TESTE: central de mentira em 127.0.0.1:9915
+[20:13:06] [local] vigiando Escritório (1,2,3,4,6,7), Chácara (5,8); aviso depois de 300 s fora
+Zelo gateway em http://127.0.0.1:4801
+  canais=8 modelo=yolo26n_640x384 / noite yolo26s_int8_640x384 device=AUTO
+[painel] modo -> auto
+[20:13:07] [painel] detecção ao mesmo tempo -> 6
+[painel] detecção -> câmeras 1,2,3,5,6
+[painel] detecção -> câmeras 2,3,5,6,1
+[painel] detecção -> câmeras 3,5,6,1,2
+[painel] detecção -> câmeras 5,6,1,2,3
+[painel] detecção -> câmeras 6,1,2,3,5
+[painel] detecção -> câmeras 1,2,3,5,6
+[painel] detecção -> câmeras 1,2,3,5,6,7
+[20:13:07] [alarme] vigia: lê a central a cada 30 s
+(node:26264) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26264) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. This will be ignored in a future version.
+CONEXAO 1 23:13:07.835
+PILHA9 NO AR: 8 câmeras, dia, porta 4801
+[detector] modelo=yolo26n_640x384 noite=yolo26s_int8_640x384 device=GPU canais=8
+[20:13:08] [fps] vídeo normal: 15 quadros/s (auto), resolução inteira (auto)
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (797 ms)
+[20:13:10] [zona] 🔔 Campainha — Canal 3 (Pessoa na entrada · 20:13)
+[20:13:10] [avisos] Pessoa em Canal 3 (1 pessoa · 20:13) caixa=0.6266,0.1903,0.0813,0.4743
+LAT 103 322 campainha h1.1 c1
+[20:13:10] [push] 127.0.0.1:8443 aceitou em 43 ms (conexão pronta)
+CONEXAO 2 23:13:10.195
+LAT 124 283 aviso h1.1 c2
+[20:13:10] [push] 127.0.0.1:8443 aceitou em 27 ms (conexão aberta agora)
+[20:13:11] [zona] 🚨 INVASÃO — Canal 1 (Pessoa na área de invasão · 20:13)
+[20:13:11] [avisos] Pessoa em Canal 1 (1 pessoa · 20:13) caixa=0.1567,0.7684,0.0862,0.2299
+LAT 58 329 invasao h1.1 c2
+[20:13:11] [push] 127.0.0.1:8443 aceitou em 11 ms (conexão pronta)
+LAT 62 283 aviso h1.1 c1
+[20:13:11] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+[20:13:15] [avisos] Veículo em Canal 2 (1 carro · 20:13) caixa=0.4539,0.0622,0.1688,0.1892
+LAT 34 284 aviso h1.1 c1
+[20:13:15] [push] 127.0.0.1:8443 aceitou em 9 ms (conexão pronta)
+[20:13:16] [avisos] Veículo em Canal 1 (1 carro · 20:13) caixa=0.7756,0.3247,0.2223,0.3396
+LAT 57 284 aviso h1.1 c1
+[20:13:16] [push] 127.0.0.1:8443 aceitou em 7 ms (conexão pronta)
+[20:13:17] [zona] 🔔 Campainha — Canal 2 (Pessoa na entrada · 20:13)
+[20:13:17] [avisos] Pessoa em Canal 2 (1 pessoa · 20:13) caixa=0.6676,0.7434,0.1125,0.2576
+LAT 84 322 campainha h1.1 c1
+[20:13:17] [push] 127.0.0.1:8443 aceitou em 11 ms (conexão pronta)
+LAT 90 283 aviso h1.1 c2
+[20:13:17] [push] 127.0.0.1:8443 aceitou em 8 ms (conexão pronta)
+[20:13:19] [zona] 🔔 Campainha — Recanto (teste) (Pessoa na entrada · 20:13)
+[20:13:19] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:13) caixa=0.799,0.7703,0.1191,0.2291
+LAT 68 330 campainha h1.1 c2
+LAT 73 291 aviso h1.1 c1
+[20:13:19] [push] 127.0.0.1:8443 aceitou em 17 ms (conexão pronta)
+[20:13:19] [push] 127.0.0.1:8443 aceitou em 9 ms (conexão pronta)
+[20:13:20] [zona] 🚨 INVASÃO — Recanto (teste) (Pessoa na área de invasão · 20:13)
+LAT 121 337 invasao h1.1 c1
+[20:13:20] [push] 127.0.0.1:8443 aceitou em 9 ms (conexão pronta)
+[20:13:25] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:13) caixa=0.6406,0.3101,0.0398,0.139
+LAT 31 291 aviso h1.1 c1
+[20:13:25] [push] 127.0.0.1:8443 aceitou em 7 ms (conexão pronta)
+LAT 21039 318 silencioso h1.1 c1
+[20:13:31] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+LAT 16597 319 silencioso h1.1 c1
+[20:13:31] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+LAT 15395 314 silencioso h1.1 c1
+[20:13:32] [push] 127.0.0.1:8443 aceitou em 2 ms (conexão pronta)
+[20:13:32] [painel] zona invasao da câmera 1 -> ligada
+[20:13:32] [painel] zona campainha da câmera 1 -> ligada
+[20:13:32] [painel] zona invasao da câmera 2 -> ligada
+[20:13:32] [painel] zona campainha da câmera 2 -> ligada
+[20:13:32] [painel] zona invasao da câmera 3 -> ligada
+[20:13:32] [painel] zona campainha da câmera 3 -> ligada
+[20:13:32] [painel] zona invasao da câmera 4 -> ligada
+[20:13:32] [painel] zona campainha da câmera 4 -> ligada
+[20:13:32] [painel] zona invasao da câmera 5 -> ligada
+[20:13:32] [painel] zona campainha da câmera 5 -> ligada
+[20:13:32] [painel] zona invasao da câmera 6 -> ligada
+[20:13:32] [painel] zona campainha da câmera 6 -> ligada
+[20:13:32] [painel] zona invasao da câmera 7 -> ligada
+[20:13:32] [painel] zona campainha da câmera 7 -> ligada
+[20:13:32] [painel] zona invasao da câmera 8 -> ligada
+[20:13:32] [painel] zona campainha da câmera 8 -> ligada
+[20:13:33] [painel] zona invasao da câmera 1 -> desligada
+[20:13:33] [painel] zona campainha da câmera 1 -> desligada
+[20:13:33] [painel] zona invasao da câmera 2 -> desligada
+[20:13:33] [painel] zona campainha da câmera 2 -> desligada
+[20:13:33] [painel] zona invasao da câmera 3 -> desligada
+[20:13:33] [painel] zona campainha da câmera 3 -> desligada
+[20:13:33] [painel] zona invasao da câmera 5 -> desligada
+[20:13:33] [painel] zona campainha da câmera 5 -> desligada
+[20:13:33] [painel] zona invasao da câmera 6 -> desligada
+[20:13:33] [painel] zona campainha da câmera 6 -> desligada
+[20:13:33] [painel] zona invasao da câmera 7 -> desligada
+[20:13:33] [painel] zona campainha da câmera 7 -> desligada
+[20:13:35] [avisos] Veículo em Canal 3 (1 carro · 20:13) caixa=0.6639,0.0557,0.2941,0.217
+LAT 70 284 aviso h1.1 c1
+[20:13:35] [push] 127.0.0.1:8443 aceitou em 17 ms (conexão pronta)
+LAT 23315 318 silencioso h1.1 c1
+[20:13:35] [push] 127.0.0.1:8443 aceitou em 8 ms (conexão pronta)
+[20:13:35] [avisos] Pessoa em Canal 1 (1 pessoa · 20:13) caixa=0.1436,0.3036,0.064,0.3066
+LAT 119 283 aviso h1.1 c1
+[20:13:35] [push] 127.0.0.1:8443 aceitou em 10 ms (conexão pronta)
+[20:13:35] [painel] iPhone (nesta máquina) assiste em normal (JPEG), ajuste "auto", não decodifica H.264
+[20:13:35] [alarme] vigia: lê a central a cada 10 s
+[20:13:36] [avisos] Veículo em Canal 2 (1 carro · 20:13) caixa=0.0004,0.3222,0.3992,0.4917
+LAT 184 284 aviso h1.1 c1
+[20:13:36] [push] 127.0.0.1:8443 aceitou em 15 ms (conexão pronta)
+[20:13:36] [avisos] Pessoa em Canal 2 (1 pessoa · 20:13) caixa=0.3892,0.067,0.0584,0.1957
+LAT 131 283 aviso h1.1 c1
+[20:13:36] [push] 127.0.0.1:8443 aceitou em 18 ms (conexão pronta)
+[20:13:37] [avisos] Veículo em Recanto (teste) (1 carro · 20:13) caixa=0.5713,0.1707,0.0824,0.1203
+LAT 174 292 aviso h1.1 c1
+[20:13:37] [push] 127.0.0.1:8443 aceitou em 16 ms (conexão pronta)
+[20:13:38] [avisos] Veículo em Canal 1 (1 carro · 20:13) caixa=0.2456,0.1595,0.065,0.0964
+LAT 211 284 aviso h1.1 c1
+[20:13:38] [push] 127.0.0.1:8443 aceitou em 14 ms (conexão pronta)
+[20:13:38] [som] iPhone (nesta máquina): testar campainha: running, ativação true
+[20:13:38] [zona] 🔔 Teste da campainha — Canal 1 (Teste do alerta · 20:13)
+LAT 42 342 campainha h1.1 c1
+[20:13:38] [push] 127.0.0.1:8443 aceitou em 14 ms (conexão pronta)
+[20:13:38] [som] iPhone (nesta máquina): campainha: RELÓGIO PARADO (mudo?) (relógio andou 0 ms em 400; running)
+[20:13:38] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:13) caixa=0.7992,0.2945,0.0234,0.1302
+LAT 91 291 aviso h1.1 c1
+[20:13:38] [push] 127.0.0.1:8443 aceitou em 15 ms (conexão pronta)
+[20:13:39] [avisos] Pessoa em Canal 1 (1 pessoa · 20:13) caixa=0.5348,0.1698,0.0477,0.0809
+LAT 170 283 aviso h1.1 c1
+[20:13:39] [push] 127.0.0.1:8443 aceitou em 12 ms (conexão pronta)
+LAT 23943 319 silencioso h1.1 c1
+[20:13:40] [push] 127.0.0.1:8443 aceitou em 14 ms (conexão pronta)
+[20:13:40] [som] iPhone (nesta máquina): elemento de áudio liberado (reserva)
+[20:13:40] [som] iPhone (nesta máquina): toque: recria o áudio (suspeito; estava running, suspeito)
+[20:13:40] [avisos] Veículo em Canal 3 (1 carro · 20:13) caixa=0.6188,0.0568,0.2766,0.2236
+LAT 106 284 aviso h1.1 c1
+[20:13:40] [push] 127.0.0.1:8443 aceitou em 13 ms (conexão pronta)
+[20:13:41] [avisos] Veículo em Canal 2 (1 carro · 20:13) caixa=0,0.3937,0.3504,0.584
+LAT 164 284 aviso h1.1 c1
+[20:13:42] [push] 127.0.0.1:8443 aceitou em 17 ms (conexão pronta)
+[20:13:45] [som] iPhone (nesta máquina): toque: recria o áudio (pedido; estava running)
+[20:13:45] [som] iPhone (nesta máquina): testar invasao: running, ativação true
+[20:13:46] [zona] 🚨 TESTE DE INVASÃO — Canal 1 (Teste do alerta · 20:13)
+LAT 51 339 invasao h1.1 c1
+[20:13:46] [push] 127.0.0.1:8443 aceitou em 20 ms (conexão pronta)
+[20:13:46] [som] iPhone (nesta máquina): invasao: tocou (relógio andou 261 ms em 400; running)
+[detector] v�deo normal: 15 quadros/s, resolu��o menor (pain�is perdendo 10%)
+[20:13:48] [fps] vídeo normal: 15 quadros/s (auto), resolução menor (auto)
+LAT 15241 315 silencioso h1.1 c1
+[20:13:50] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 15190 314 silencioso h1.1 c1
+[20:13:52] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:13:52] [painel] zona invasao da câmera 1 -> ligada
+LAT 16762 315 silencioso h1.1 c1
+[20:13:52] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+[20:13:53] [avisos] Pessoa em Recanto (teste) (1 pessoa · 20:13) caixa=0.7637,0.1145,0.0359,0.2741
+LAT 31 291 aviso h1.1 c1
+[20:13:53] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 15409 326 silencioso h1.1 c1
+[20:13:54] [push] 127.0.0.1:8443 aceitou em 3 ms (conexão pronta)
+LAT 15690 318 silencioso h1.1 c1
+[20:13:55] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+[20:13:55] [painel] zona invasao da câmera 1 -> desligada
+LAT 15584 315 silencioso h1.1 c1
+[20:13:56] [push] 127.0.0.1:8443 aceitou em 4 ms (conexão pronta)
+[20:13:56] [painel] zona campainha da câmera 1 -> ligada
+LAT 16566 315 silencioso h1.1 c1
+[20:13:58] [push] 127.0.0.1:8443 aceitou em 5 ms (conexão pronta)
+LAT 40011 327 silencioso h1.1 c1
+[20:13:59] [push] 127.0.0.1:8443 aceitou em 8 ms (conexão pronta)
+LAT 22082 327 silencioso h1.1 c2
+[20:13:59] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)
+[20:14:00] [painel] zona campainha da câmera 1 -> desligada
+[20:14:00] [avisos] Pessoa em Canal 3 (1 pessoa · 20:14) caixa=0.245,0.7181,0.2021,0.2819
+LAT 50 283 aviso h1.1 c2
+[20:14:00] [push] 127.0.0.1:8443 aceitou em 6 ms (conexão pronta)

@@ -1,0 +1,10 @@
+produção: gateway 14192; saída C:\Users\ilumi\Documents\Zelo\medicoes\2026-10-19_2324_depois-build-final\base.jsonl
+parado-1: detector 72% 394 MB · gateway 4.1% 67 MB · GPU 2.5% · livre 856.5 MB
+normal-1: detector 75.9% 206 MB · gateway 5% 63 MB · GPU 2.4% · livre 833.3 MB · 14 q/s, travadas 6 (pintura 6)
+economico-1: detector 71.8% 204 MB · gateway 4.6% 58 MB · GPU 3.5% · livre 975.8 MB · 14 q/s, travadas 4 (pintura 4)
+normal-2: detector 60.1% 190 MB · gateway 2.8% 63 MB · GPU 5.7% · livre 1078.7 MB · 14 q/s, travadas 4 (pintura 11)
+economico-2: detector 56% 203 MB · gateway 2.6% 66 MB · GPU 3.7% · livre 1172.9 MB · 14 q/s, travadas 2 (pintura 4)
+parado-2: detector 47.1% 173 MB · gateway 0.1% 71 MB · GPU 5% · livre 1362.1 MB
+economico-3: detector 62.3% 205 MB · gateway 3% 62 MB · GPU 3.4% · livre 1423.4 MB · 14 q/s, travadas 8 (pintura 4)
+parado-3: detector 45.2% 170 MB · gateway 0.1% 69 MB · GPU 3.3% · livre 1426.3 MB
+normal-3: detector 62.7% 189 MB · gateway 2.9% 60 MB · GPU 5.3% · livre 1420.9 MB · 14 q/s, travadas 3 (pintura 4)

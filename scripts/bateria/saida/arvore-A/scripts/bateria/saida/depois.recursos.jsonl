@@ -1,0 +1,6 @@
+{"rotulo":"depois-dia-jpeg","gpu_detector":4,"ram_detector_mb":257.2,"ram_gateway_mb":63.6,"maquina_cpu":16.6,"ram_livre_mb":956.8}
+{"rotulo":"depois-dia-h264","gpu_detector":11.8,"ram_detector_mb":319.4,"ram_gateway_mb":65.6,"maquina_cpu":15.2,"ram_livre_mb":740.8}
+{"rotulo":"depois-dia-fechado","gpu_detector":12.4,"ram_detector_mb":306.8,"ram_gateway_mb":67.6,"maquina_cpu":11.8,"ram_livre_mb":1084.6}
+{"rotulo":"depois-noite-jpeg","gpu_detector":4,"ram_detector_mb":357.4,"ram_gateway_mb":62.6,"maquina_cpu":15.4,"ram_livre_mb":966.2}
+{"rotulo":"depois-noite-h264","gpu_detector":5.6,"ram_detector_mb":322.2,"ram_gateway_mb":67,"maquina_cpu":8.8,"ram_livre_mb":1030.4}
+{"rotulo":"depois-noite-fechado","gpu_detector":5.8,"ram_detector_mb":307.4,"ram_gateway_mb":68,"maquina_cpu":11.2,"ram_livre_mb":1053.6}

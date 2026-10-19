@@ -1,0 +1,44 @@
+node_modules/
+dist/
+.turbo/
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# segredos: NUNCA abertos no git. Ficam cifrados em segredos/zelo-segredos.tar.gpg (gpg, senha do dono):
+# .env e backups, chave do push (.zelo-push.json), backup da configuração do DVR, certificados de teste
+.env
+.env.*
+# Nenhuma CÓPIA do .env pode entrar no git, com qualquer nome ou em qualquer pasta. Em 17/10 um
+# ".zelo-backup/env-antes-2026-10-17.bak" (cópia byte a byte do .env, com as 6 senhas) chegou ao
+# stage: o `.env`/`.env.*` acima não pega nome assim.
+**/.env
+**/.env.*
+*env*.bak
+.zelo-backup/*env*
+!.env.example
+.zelo-push.json
+.dvr-*
+scripts/bateria/*.pem
+scripts/bateria/inscricao.json
+
+# perfil do Edge do painel (cookies e sessão; o atalho o recria) e arquivos que se refazem sozinhos
+.edge-profile/
+*.log
+kernel.errors.txt
+scripts/bateria/*.pid
+scripts/bateria/saida/*.tmp
+
+# skills de terceiros: baixar de novo (endereço e versão no memory.md)
+.claude/skills/ui-ux-pro-max-skill/
+
+# 17/10/2026, a pedido do dono (sem acesso futuro a esta máquina): entram no repositório os dados desta
+# instalação — gravações, modelos, calibração, fotos e eventos (no Git LFS: .gitattributes), medições,
+# registros, estado do painel, licença da instalação e resultados das baterias. Os registros entram apesar
+# do *.log acima:
+!logs/
+!logs/**
+!scripts/bateria/saida/
+!scripts/bateria/saida/**
+!apps/detector/export-setup.log

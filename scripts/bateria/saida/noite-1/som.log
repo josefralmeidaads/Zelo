@@ -1,0 +1,32 @@
+-- A 19:00:36
+FALHOU [celular] testar campainha: o som sai no toque — 1102 ms
+OK   [celular] testar invasão: o som sai no toque — 100 ms
+FALHOU [celular] toque duplo no interruptor muda uma vez só — 2 mudança(s) no gateway
+OK   [pc] testar campainha: o som sai no toque — 363 ms
+OK   [pc] testar invasão: o som sai no toque — 53 ms
+FALHOU [pc] toque duplo no interruptor muda uma vez só — 2 mudança(s) n-- B 19:03:14
+FALHOU [celular] testar campOK   [celular] testar campainha: o som sai no toque — 366 ms
+FALHOU [celular] testar campainha: alerta vai ao celular (push)
+OK   [celular] testar invasão: o som sai no toque — 282 ms
+FALHOU [celular] testar invasão: alerta vai ao celular (push)
+OK   [pc] testar campainha: o som sai no toque — 153 ms
+FALHOU [pc] testar campainha: alerta vai ao celular (push)
+OK   [pc] testar invasão: o som sai no-- B 19:05:56
+FALHOU [celular] testar campainha: o som sai no toque — 1180 ms
+FALHOU [celular] testar campainha: toca uma vez só — 8 osciladores (esperado 4)
+FALHOU [celular] testar campainha: alerta vai ao celular (push)
+OK   [celular] testar invasão: o som sai no toque — 348 ms
+FALHOU [celular] testar invasão: alerta vai ao celular (push)
+OK   [pc] testar campainha: o som sai no toque — 150 ms
+FALHOU [pc] testar campainha: alerta vai ao celular (push)
+OK   [pc] testar invasão: o som sai no toque — 190 ms
+FALHOU [pc] testar-- A 19:07:50
+FALHOU [celular] testar campainha: o som sai no toque — 935 ms
+OK   [celular] testar invasão: o som sai no toque — 87 ms
+FALHOU [celular] toque duplo no interruptor muda uma vez só — 2 mudança(s) no gateway
+OK   [pc] testar campainha: o som sai no toque — 303 ms
+OK   [pc] testar invasão: o som sai no toque — 57 ms
+FALHOU [pc] toque duplo no interruptor muda uma vez só — 2 mudança(s) no gateway
+19 de 22 passaram
+] testar invasão: alerta vai ao celular (push)
+19 de 22 passaram

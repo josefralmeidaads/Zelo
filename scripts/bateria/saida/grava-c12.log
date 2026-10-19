@@ -1,0 +1,20 @@
+canal 1: 17954 quadros, 39.2 MB -> canal1-20261018-1848.mkv
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\ilumi\Documents\Zelo\apps\detector\zelo_detector\gravar.py", line 72, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\Users\ilumi\Documents\Zelo\apps\detector\zelo_detector\gravar.py", line 41, in main
+    for pkt in entrada.demux(vin):
+               ^^^^^^^^^^^^^^^^^^
+  File "av/container/input.py", line 193, in demux
+    self.err_check(ret)
+
+  File "av/container/core.py", line 369, in av.container.core.Container.err_check
+    return err_check(value, filename=self.name)
+^^^^^^^
+  File "av/error.py", line 354, in av.error.err_check
+    raise cls(code, message, filename, log)
+^^^^^^^
+av.error.ExitError: [Errno 1414092869] Immediate exit requested: 'rtsp://admin:colina1059@10.0.0.30:554/cam/realmonitor?channel=2&subtype=0'

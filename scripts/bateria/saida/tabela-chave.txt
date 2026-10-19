@@ -1,0 +1,112 @@
+rodadas chave2: ['chave2-1', 'chave2-2']  chave6: ['chave6-1', 'chave6-2']
+medida                                                               chave2       chave6
+abrir 4g todas: Casa da Roça (8)                                     1064.5         1081
+abrir 4g todas: DVR detectando (1-3)                                  189.0        124.2
+abrir 4g todas: DVR sem detectar (4)                                    947        965.5
+abrir 4g todas: um stream (5-7)                                       741.1        767.7
+abrir 4g todas: última câmera                                        1044.0       1077.8
+abrir 4g uma: Casa da Roça (8)                                        946.5          940
+abrir 4g uma: DVR detectando (1-3)                                    131.5        134.5
+abrir 4g uma: DVR sem detectar (4)                                      805          807
+abrir 4g uma: um stream (5-7)                                         640.0        634.5
+abrir pc todas: Casa da Roça (8)                                      896.5        864.5
+abrir pc todas: DVR detectando (1-3)                                  268.1        120.3
+abrir pc todas: DVR sem detectar (4)                                    758        726.5
+abrir pc todas: um stream (5-7)                                       621.2        565.9
+abrir pc todas: última câmera                                         877.0        860.5
+abrir pc uma: Casa da Roça (8)                                          845          851
+abrir pc uma: DVR detectando (1-3)                                    260.5        278.0
+abrir pc uma: DVR sem detectar (4)                                    721.5          720
+abrir pc uma: um stream (5-7)                                         544.5        554.1
+aviso aviso: mediana ms                                                  41           43
+aviso aviso: n                                                          440          447
+aviso aviso: p95 ms                                                      92           94
+aviso campainha: mediana ms                                              45           52
+aviso campainha: n                                                       39           39
+aviso campainha: p95 ms                                                 114           94
+aviso invasao: mediana ms                                                47           53
+aviso invasao: n                                                         43           43
+aviso invasao: p95 ms                                                   102          122
+cede 4G rápido e estreito 5 Mbps: atraso_ms_mediana                    19.5           20
+cede 4G rápido e estreito 5 Mbps: atraso_ms_p95                        72.5         30.5
+cede 4G rápido e estreito 5 Mbps: buracos_1s                              0            0
+cede 4G rápido e estreito 5 Mbps: detector_cpu                        101.4        107.9
+cede 4G rápido e estreito 5 Mbps: gateway_cpu                           6.4          5.9
+cede 4G rápido e estreito 5 Mbps: mbps                                  1.9          1.6
+cede 4G rápido e estreito 5 Mbps: passou ao econômico (s)               2.8          2.7
+cede 4G rápido e estreito 5 Mbps: pior_camera_q_s                      11.8         11.8
+cede 4G rápido e estreito 5 Mbps: pior_segundo                          4.5            5
+cede 4G rápido e estreito 5 Mbps: quadros_s_por_camera                 13.9         13.9
+cede 4G rápido e estreito 5 Mbps: segundos_abaixo_de_11                 1.5          1.5
+h264 4G bom 8 Mbps: atraso_ms_mediana                                    49           49
+h264 4G bom 8 Mbps: atraso_ms_p95                                      58.5           59
+h264 4G bom 8 Mbps: buracos_1s                                            0            0
+h264 4G bom 8 Mbps: detector_cpu                                       92.6         94.1
+h264 4G bom 8 Mbps: gateway_cpu                                         5.9          5.3
+h264 4G bom 8 Mbps: mbps                                                2.1          1.8
+h264 4G bom 8 Mbps: pior_camera_q_s                                    11.8         11.8
+h264 4G bom 8 Mbps: pior_segundo                                          6            6
+h264 4G bom 8 Mbps: quadros_s_por_camera                               13.9         13.9
+h264 4G bom 8 Mbps: segundos_abaixo_de_11                                 2            2
+h264 4G médio 3 Mbps: atraso_ms_mediana                                 371          175
+h264 4G médio 3 Mbps: atraso_ms_p95                                  1001.5          606
+h264 4G médio 3 Mbps: buracos_1s                                        9.5            4
+h264 4G médio 3 Mbps: detector_cpu                                     90.3         96.9
+h264 4G médio 3 Mbps: gateway_cpu                                       5.4          5.4
+h264 4G médio 3 Mbps: mbps                                              1.8          1.7
+h264 4G médio 3 Mbps: pior_camera_q_s                                     9         10.9
+h264 4G médio 3 Mbps: pior_segundo                                        0          1.5
+h264 4G médio 3 Mbps: quadros_s_por_camera                             11.4         13.2
+h264 4G médio 3 Mbps: segundos_abaixo_de_11                              82         33.5
+h264 sem limite: atraso_ms_mediana                                        1            1
+h264 sem limite: atraso_ms_p95                                            2            2
+h264 sem limite: buracos_1s                                               0            0
+h264 sem limite: detector_cpu                                          94.4         89.8
+h264 sem limite: gateway_cpu                                            5.2          5.0
+h264 sem limite: mbps                                                   2.1          1.8
+h264 sem limite: pior_camera_q_s                                       12.1         12.1
+h264 sem limite: pior_segundo                                          11.5         11.5
+h264 sem limite: quadros_s_por_camera                                    14           14
+h264 sem limite: segundos_abaixo_de_11                                    0            0
+jpeg 4G bom 8 Mbps: atraso_ms_mediana                                 281.5        402.5
+jpeg 4G bom 8 Mbps: atraso_ms_p95                                       475          653
+jpeg 4G bom 8 Mbps: buracos_1s                                          4.5          4.5
+jpeg 4G bom 8 Mbps: detector_cpu                                       91.8         91.0
+jpeg 4G bom 8 Mbps: gateway_cpu                                         4.7          3.5
+jpeg 4G bom 8 Mbps: mbps                                                5.2          5.2
+jpeg 4G bom 8 Mbps: pior_camera_q_s                                       3          2.9
+jpeg 4G bom 8 Mbps: pior_segundo                                        0.5          0.5
+jpeg 4G bom 8 Mbps: quadros_s_por_camera                                  4          4.2
+jpeg 4G bom 8 Mbps: segundos_abaixo_de_11                               196          196
+jpeg 5G 50 Mbps: atraso_ms_mediana                                     30.5           31
+jpeg 5G 50 Mbps: atraso_ms_p95                                         38.5           39
+jpeg 5G 50 Mbps: buracos_1s                                               0            0
+jpeg 5G 50 Mbps: detector_cpu                                          85.7         88.1
+jpeg 5G 50 Mbps: gateway_cpu                                            6.2          5.8
+jpeg 5G 50 Mbps: mbps                                                  20.7         20.7
+jpeg 5G 50 Mbps: pior_camera_q_s                                       12.1         12.1
+jpeg 5G 50 Mbps: pior_segundo                                            12           12
+jpeg 5G 50 Mbps: quadros_s_por_camera                                  13.9         13.9
+jpeg 5G 50 Mbps: segundos_abaixo_de_11                                    0            0
+jpeg sem limite: atraso_ms_mediana                                        3          3.5
+jpeg sem limite: atraso_ms_p95                                          6.5          7.5
+jpeg sem limite: buracos_1s                                               0            0
+jpeg sem limite: detector_cpu                                         114.1        113.4
+jpeg sem limite: gateway_cpu                                            6.7          7.1
+jpeg sem limite: mbps                                                  20.1         20.1
+jpeg sem limite: pior_camera_q_s                                       11.8         11.8
+jpeg sem limite: pior_segundo                                             5            4
+jpeg sem limite: quadros_s_por_camera                                  13.8         13.8
+jpeg sem limite: segundos_abaixo_de_11                                  3.5            4
+recursos fechado: gpu_detector                                          8.4          9.1
+recursos fechado: ram_detector_mb                                     146.2        148.4
+recursos fechado: ram_gateway_mb                                       60.7         69.6
+recursos fechado: ram_livre_mb                                        732.2        607.4
+recursos h264: gpu_detector                                             8.8          9.7
+recursos h264: ram_detector_mb                                        196.5        194.6
+recursos h264: ram_gateway_mb                                          61.1         65.6
+recursos h264: ram_livre_mb                                           677.2        607.7
+recursos jpeg: gpu_detector                                            12.3         12.1
+recursos jpeg: ram_detector_mb                                        220.3        180.1
+recursos jpeg: ram_gateway_mb                                          60.1         63.9
+recursos jpeg: ram_livre_mb                                           617.9        596.8

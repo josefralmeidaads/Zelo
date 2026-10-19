@@ -1,0 +1,37 @@
+[project]
+name = "zelo-detector"
+version = "0.1.0"
+description = "Zelo: detecção de pessoas/veículos em RTSP com YOLO26 + OpenVINO"
+requires-python = ">=3.12"
+dependencies = [
+    "openvino>=2025.0.0",
+    "opencv-python-headless>=4.10.0",
+    # Fixo em 18.0.0: em 09/10 o Smart App Control do Windows passou a bloquear a DLL
+    # resampler.pyd do av 19.0.1 (e do 14.4); 15–18 carregam. Ver CLAUDE.md.
+    "av==18.0.0",
+    "numpy>=2.0.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+# Só para exportar/benchmark o modelo. Não entra no runtime.
+# nncf = quantização INT8; scipy<1.16 porque o App Control do Windows bloqueia
+# a DLL _linalg_pythran do scipy 1.18 nesta máquina.
+export = [
+    "nncf>=3.4.0",
+    "scipy<1.16",
+    "ultralytics>=8.3.0",
+]
+
+[project.scripts]
+zelo-detector = "zelo_detector.__main__:main"
+zelo-export = "zelo_detector.export:main"
+zelo-bench = "zelo_detector.bench:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

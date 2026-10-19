@@ -1,0 +1,8 @@
+{"camera": "canal1", "inferencias": 948, "26s_quadros_pessoa": 356, "26n_quadros_pessoa": 307, "26s_quadros_veiculo": 948, "so_26s": 78, "so_26n": 29}
+{"camera": "canal2", "inferencias": 963, "26s_quadros_pessoa": 233, "26n_quadros_pessoa": 225, "26s_quadros_veiculo": 659, "so_26s": 9, "so_26n": 1}
+{"camera": "canal3", "inferencias": 1013, "26s_quadros_pessoa": 986, "26n_quadros_pessoa": 683, "26s_quadros_veiculo": 652, "so_26s": 320, "so_26n": 17}
+{"camera": "canal4", "inferencias": 480, "26s_quadros_pessoa": 6, "26n_quadros_pessoa": 0, "26s_quadros_veiculo": 7, "so_26s": 6, "so_26n": 0}
+{"camera": "chacara", "inferencias": 1090, "26s_quadros_pessoa": 59, "26n_quadros_pessoa": 69, "26s_quadros_veiculo": 11, "so_26s": 1, "so_26n": 11}
+{"camera": "garagem", "inferencias": 432, "26s_quadros_pessoa": 302, "26n_quadros_pessoa": 0, "26s_quadros_veiculo": 0, "so_26s": 302, "so_26n": 0}
+{"camera": "garagem_b", "inferencias": 594, "26s_quadros_pessoa": 314, "26n_quadros_pessoa": 0, "26s_quadros_veiculo": 0, "so_26s": 314, "so_26n": 0}
+{"camera": "recanto", "inferencias": 1367, "26s_quadros_pessoa": 0, "26n_quadros_pessoa": 0, "26s_quadros_veiculo": 0, "so_26s": 0, "so_26n": 0}

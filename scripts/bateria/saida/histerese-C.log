@@ -1,0 +1,59 @@
+== canal1-20261018-1848  variante C  22:50:26
+-- A 22:50:27
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (301 ms)
+canal1-20261018-1848: canal 1, 2700 quadros exibidos, 1179 listas publicadas, 1083 inferências do canal, 1.0 min de máquina; zoom sim
+  lat 120 ms hoje    : {'casos': 1223, 'iou_med': 0.625, 'iou_p10': 0.449, 'perdeu_pct': 20.3, 'erro_centro_med': 5.4, 'erro_centro_p90': 15.0, 'fantasmas': 340, 'fantasmas_zoom': 293, 'mostradas': 6501, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.7, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 7.7, 'casos_lento': 273, 'perdeu_medio': 23.3, 'casos_medio': 938, 'perdeu_rapido': 66.7, 'casos_rapido': 12}
+  lat 120 ms desloca : {'casos': 1223, 'iou_med': 0.58, 'iou_p10': 0.252, 'perdeu_pct': 33.0, 'erro_centro_med': 7.0, 'erro_centro_p90': 20.1, 'fantasmas': 452, 'fantasmas_zoom': 310, 'mostradas': 6501, 'piscadas': 4, 'objetos': 502, 'sem_caixa_pct': 1.2, 'piscadas_por_objeto': 0.01, 'perdeu_lento': 13.6, 'casos_lento': 273, 'perdeu_medio': 38.8, 'casos_medio': 938, 'perdeu_rapido': 25.0, 'casos_rapido': 12}
+  lat 120 ms campo   : {'casos': 1223, 'iou_med': 0.603, 'iou_p10': 0.262, 'perdeu_pct': 30.5, 'erro_centro_med': 6.3, 'erro_centro_p90': 19.7, 'fantasmas': 426, 'fantasmas_zoom': 316, 'mostradas': 6501, 'piscadas': 3, 'objetos': 502, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.01, 'perdeu_lento': 13.2, 'casos_lento': 273, 'perdeu_medio': 35.6, 'casos_medio': 938, 'perdeu_rapido': 25.0, 'casos_rapido': 12}
+-- C 22:51:30
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (306 ms)
+canal1-20261018-1848: canal 1, 2700 quadros exibidos, 1207 listas publicadas, 1092 inferências do canal, 0.4 min de máquina; zoom sim
+  lat 120 ms hoje    : {'casos': 1223, 'iou_med': 0.64, 'iou_p10': 0.49, 'perdeu_pct': 16.9, 'erro_centro_med': 4.3, 'erro_centro_p90': 14.8, 'fantasmas': 1199, 'fantasmas_zoom': 519, 'mostradas': 8278, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.3, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 6.6, 'casos_lento': 273, 'perdeu_medio': 19.4, 'casos_medio': 938, 'perdeu_rapido': 58.3, 'casos_rapido': 12}
+  lat 120 ms desloca : {'casos': 1223, 'iou_med': 0.623, 'iou_p10': 0.408, 'perdeu_pct': 26.7, 'erro_centro_med': 6.0, 'erro_centro_p90': 15.3, 'fantasmas': 1382, 'fantasmas_zoom': 555, 'mostradas': 8278, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.2, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 12.5, 'casos_lento': 273, 'perdeu_medio': 30.8, 'casos_medio': 938, 'perdeu_rapido': 25.0, 'casos_rapido': 12}
+  lat 120 ms campo   : {'casos': 1223, 'iou_med': 0.631, 'iou_p10': 0.422, 'perdeu_pct': 24.2, 'erro_centro_med': 5.9, 'erro_centro_p90': 15.2, 'fantasmas': 1319, 'fantasmas_zoom': 553, 'mostradas': 8278, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.2, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 12.1, 'casos_lento': 273, 'perdeu_medio': 27.8, 'casos_medio': 938, 'perdeu_rapido': 16.7, 'casos_rapido': 12}
+-- C 22:51:53
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (269 ms)
+canal1-20261018-1848: canal 1, 2700 quadros exibidos, 1207 listas publicadas, 1092 inferências do canal, 0.4 min de máquina; zoom sim
+  lat 120 ms hoje    : {'casos': 1223, 'iou_med': 0.64, 'iou_p10': 0.49, 'perdeu_pct': 16.9, 'erro_centro_med': 4.3, 'erro_centro_p90': 14.8, 'fantasmas': 1199, 'fantasmas_zoom': 519, 'mostradas': 8278, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.3, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 6.6, 'casos_lento': 273, 'perdeu_medio': 19.4, 'casos_medio': 938, 'perdeu_rapido': 58.3, 'casos_rapido': 12}
+  lat 120 ms desloca : {'casos': 1223, 'iou_med': 0.623, 'iou_p10': 0.408, 'perdeu_pct': 26.7, 'erro_centro_med': 6.0, 'erro_centro_p90': 15.3, 'fantasmas': 1382, 'fantasmas_zoom': 555, 'mostradas': 8278, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.2, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 12.5, 'casos_lento': 273, 'perdeu_medio': 30.8, 'casos_medio': 938, 'perdeu_rapido': 25.0, 'casos_rapido': 12}
+  lat 120 ms campo   : {'casos': 1223, 'iou_med': 0.631, 'iou_p10': 0.422, 'perdeu_pct': 24.2, 'erro_centro_med': 5.9, 'erro_centro_p90': 15.2, 'fantasmas': 1319, 'fantasmas_zoom': 553, 'mostradas': 8278, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.2, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 12.1, 'casos_lento': 273, 'perdeu_medio': 27.8, 'casos_medio': 938, 'perdeu_rapido': 16.7, 'casos_rapido': 12}
+-- A 22:52:15
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (275 ms)
+canal1-20261018-1848: canal 1, 2700 quadros exibidos, 1179 listas publicadas, 1083 inferências do canal, 0.3 min de máquina; zoom sim
+  lat 120 ms hoje    : {'casos': 1223, 'iou_med': 0.625, 'iou_p10': 0.449, 'perdeu_pct': 20.3, 'erro_centro_med': 5.4, 'erro_centro_p90': 15.0, 'fantasmas': 340, 'fantasmas_zoom': 293, 'mostradas': 6501, 'piscadas': 0, 'objetos': 502, 'sem_caixa_pct': 0.7, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 7.7, 'casos_lento': 273, 'perdeu_medio': 23.3, 'casos_medio': 938, 'perdeu_rapido': 66.7, 'casos_rapido': 12}
+  lat 120 ms desloca : {'casos': 1223, 'iou_med': 0.58, 'iou_p10': 0.252, 'perdeu_pct': 33.0, 'erro_centro_med': 7.0, 'erro_centro_p90': 20.1, 'fantasmas': 452, 'fantasmas_zoom': 310, 'mostradas': 6501, 'piscadas': 4, 'objetos': 502, 'sem_caixa_pct': 1.2, 'piscadas_por_objeto': 0.01, 'perdeu_lento': 13.6, 'casos_lento': 273, 'perdeu_medio': 38.8, 'casos_medio': 938, 'perdeu_rapido': 25.0, 'casos_rapido': 12}
+  lat 120 ms campo   : {'casos': 1223, 'iou_med': 0.603, 'iou_p10': 0.262, 'perdeu_pct': 30.5, 'erro_centro_med': 6.3, 'erro_centro_p90': 19.7, 'fantasmas': 426, 'fantasmas_zoom': 316, 'mostradas': 6501, 'piscadas': 3, 'objetos': 502, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.01, 'perdeu_lento': 13.2, 'casos_lento': 273, 'perdeu_medio': 35.6, 'casos_medio': 938, 'perdeu_rapido': 25.0, 'casos_rapido': 12}
+== canal2-20261018-1858  variante C  22:52:38
+-- A 22:52:38
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (295 ms)
+canal2-20261018-1858: canal 2, 2700 quadros exibidos, 389 listas publicadas, 564 inferências do canal, 1.0 min de máquina; zoom não
+  lat 120 ms hoje    : {'casos': 111, 'iou_med': 0.639, 'iou_p10': 0.404, 'perdeu_pct': 18.9, 'erro_centro_med': 5.2, 'erro_centro_p90': 16.7, 'fantasmas': 247, 'fantasmas_zoom': 0, 'mostradas': 1001, 'piscadas': 1, 'objetos': 40, 'sem_caixa_pct': 2.7, 'piscadas_por_objeto': 0.03, 'perdeu_lento': 12.7, 'casos_lento': 55, 'perdeu_medio': 24.5, 'casos_medio': 53, 'perdeu_rapido': 33.3, 'casos_rapido': 3}
+  lat 120 ms desloca : {'casos': 111, 'iou_med': 0.657, 'iou_p10': 0.334, 'perdeu_pct': 18.0, 'erro_centro_med': 2.5, 'erro_centro_p90': 21.3, 'fantasmas': 247, 'fantasmas_zoom': 0, 'mostradas': 1001, 'piscadas': 1, 'objetos': 40, 'sem_caixa_pct': 2.7, 'piscadas_por_objeto': 0.03, 'perdeu_lento': 14.5, 'casos_lento': 55, 'perdeu_medio': 22.6, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+  lat 120 ms campo   : {'casos': 111, 'iou_med': 0.66, 'iou_p10': 0.334, 'perdeu_pct': 18.0, 'erro_centro_med': 2.5, 'erro_centro_p90': 21.4, 'fantasmas': 247, 'fantasmas_zoom': 0, 'mostradas': 1001, 'piscadas': 1, 'objetos': 40, 'sem_caixa_pct': 2.7, 'piscadas_por_objeto': 0.03, 'perdeu_lento': 14.5, 'casos_lento': 55, 'perdeu_medio': 22.6, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+-- C 22:53:40
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (342 ms)
+canal2-20261018-1858: canal 2, 2700 quadros exibidos, 386 listas publicadas, 553 inferências do canal, 0.3 min de máquina; zoom não
+  lat 120 ms hoje    : {'casos': 111, 'iou_med': 0.644, 'iou_p10': 0.466, 'perdeu_pct': 18.0, 'erro_centro_med': 5.5, 'erro_centro_p90': 15.6, 'fantasmas': 332, 'fantasmas_zoom': 0, 'mostradas': 1101, 'piscadas': 0, 'objetos': 40, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 12.7, 'casos_lento': 55, 'perdeu_medio': 22.6, 'casos_medio': 53, 'perdeu_rapido': 33.3, 'casos_rapido': 3}
+  lat 120 ms desloca : {'casos': 111, 'iou_med': 0.688, 'iou_p10': 0.482, 'perdeu_pct': 12.6, 'erro_centro_med': 2.4, 'erro_centro_p90': 16.7, 'fantasmas': 333, 'fantasmas_zoom': 0, 'mostradas': 1101, 'piscadas': 0, 'objetos': 40, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 16.4, 'casos_lento': 55, 'perdeu_medio': 9.4, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+  lat 120 ms campo   : {'casos': 111, 'iou_med': 0.688, 'iou_p10': 0.482, 'perdeu_pct': 12.6, 'erro_centro_med': 2.4, 'erro_centro_p90': 17.0, 'fantasmas': 333, 'fantasmas_zoom': 0, 'mostradas': 1101, 'piscadas': 0, 'objetos': 40, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 16.4, 'casos_lento': 55, 'perdeu_medio': 9.4, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+-- C 22:53:59
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (317 ms)
+canal2-20261018-1858: canal 2, 2700 quadros exibidos, 386 listas publicadas, 553 inferências do canal, 0.3 min de máquina; zoom não
+  lat 120 ms hoje    : {'casos': 111, 'iou_med': 0.644, 'iou_p10': 0.466, 'perdeu_pct': 18.0, 'erro_centro_med': 5.5, 'erro_centro_p90': 15.6, 'fantasmas': 332, 'fantasmas_zoom': 0, 'mostradas': 1101, 'piscadas': 0, 'objetos': 40, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 12.7, 'casos_lento': 55, 'perdeu_medio': 22.6, 'casos_medio': 53, 'perdeu_rapido': 33.3, 'casos_rapido': 3}
+  lat 120 ms desloca : {'casos': 111, 'iou_med': 0.688, 'iou_p10': 0.482, 'perdeu_pct': 12.6, 'erro_centro_med': 2.4, 'erro_centro_p90': 16.7, 'fantasmas': 333, 'fantasmas_zoom': 0, 'mostradas': 1101, 'piscadas': 0, 'objetos': 40, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 16.4, 'casos_lento': 55, 'perdeu_medio': 9.4, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+  lat 120 ms campo   : {'casos': 111, 'iou_med': 0.688, 'iou_p10': 0.482, 'perdeu_pct': 12.6, 'erro_centro_med': 2.4, 'erro_centro_p90': 17.0, 'fantasmas': 333, 'fantasmas_zoom': 0, 'mostradas': 1101, 'piscadas': 0, 'objetos': 40, 'sem_caixa_pct': 0.9, 'piscadas_por_objeto': 0.0, 'perdeu_lento': 16.4, 'casos_lento': 55, 'perdeu_medio': 9.4, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+-- A 22:54:16
+[detector] yolo26n_640x384 liberado (modo 26s)
+[detector] yolo26s_int8_640x384 carregado (346 ms)
+canal2-20261018-1858: canal 2, 2700 quadros exibidos, 389 listas publicadas, 564 inferências do canal, 0.3 min de máquina; zoom não
+  lat 120 ms hoje    : {'casos': 111, 'iou_med': 0.639, 'iou_p10': 0.404, 'perdeu_pct': 18.9, 'erro_centro_med': 5.2, 'erro_centro_p90': 16.7, 'fantasmas': 247, 'fantasmas_zoom': 0, 'mostradas': 1001, 'piscadas': 1, 'objetos': 40, 'sem_caixa_pct': 2.7, 'piscadas_por_objeto': 0.03, 'perdeu_lento': 12.7, 'casos_lento': 55, 'perdeu_medio': 24.5, 'casos_medio': 53, 'perdeu_rapido': 33.3, 'casos_rapido': 3}
+  lat 120 ms desloca : {'casos': 111, 'iou_med': 0.657, 'iou_p10': 0.334, 'perdeu_pct': 18.0, 'erro_centro_med': 2.5, 'erro_centro_p90': 21.3, 'fantasmas': 247, 'fantasmas_zoom': 0, 'mostradas': 1001, 'piscadas': 1, 'objetos': 40, 'sem_caixa_pct': 2.7, 'piscadas_por_objeto': 0.03, 'perdeu_lento': 14.5, 'casos_lento': 55, 'perdeu_medio': 22.6, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+  lat 120 ms campo   : {'casos': 111, 'iou_med': 0.66, 'iou_p10': 0.334, 'perdeu_pct': 18.0, 'erro_centro_med': 2.5, 'erro_centro_p90': 21.4, 'fantasmas': 247, 'fantasmas_zoom': 0, 'mostradas': 1001, 'piscadas': 1, 'objetos': 40, 'sem_caixa_pct': 2.7, 'piscadas_por_objeto': 0.03, 'perdeu_lento': 14.5, 'casos_lento': 55, 'perdeu_medio': 22.6, 'casos_medio': 53, 'perdeu_rapido': 0.0, 'casos_rapido': 3}
+== fim 22:54:34  -> scripts/bateria/saida/histerese/ab.jsonl
