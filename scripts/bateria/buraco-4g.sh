@@ -42,7 +42,8 @@ grep -q "\[espia\] ligado" "$O/pilha-$ROTULO.log" || echo "AVISO: o espião não
 sleep 20
 
 # A rede de mentira sobe depois da pilha e cai junto com ela no próximo `mata9.ps1 -Rede`.
-node scripts/rede4g.mjs 4801 > "$O/rede-$ROTULO.log" 2>&1 &
+# ZELO_REDE_SEMENTE: a MESMA rede nos dois lados do A/B (ver rede4g.mjs).
+env ZELO_REDE_SEMENTE="${SEMENTE:-0}" node scripts/rede4g.mjs 4801 > "$O/rede-$ROTULO.log" 2>&1 &
 sleep 3
 GW=$(cat $B/pilha9.pid)
 

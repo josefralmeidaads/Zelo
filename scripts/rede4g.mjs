@@ -6,6 +6,16 @@ import { createConnection, createServer } from "node:net";
 
 const ALVO = Number(process.argv[2] ?? 4801);
 // kbps de descida, ms de atraso por sentido, engasgo: a cada ~cadaS segundos, paraMs parado.
+// Sorteio com semente (19/10): sem ela, dois blocos A e B do mesmo A/B pegam redes DIFERENTES —
+// no 4G médio de 3 Mbps a mesma configuração deu 0 e 20 buracos em corridas seguidas, só pelo
+// instante dos engasgos. Com ZELO_REDE_SEMENTE=<n> a rede é a mesma nas duas, e o que sobra de
+// diferença é do Zelo. Sem a variável, continua sorteio de verdade.
+const SEMENTE = Number(process.env.ZELO_REDE_SEMENTE || 0);
+let _s = SEMENTE >>> 0;
+const sorte = SEMENTE
+  ? () => ((_s = (Math.imul(_s, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  : Math.random;
+
 const PERFIS = {
   4900: { nome: "sem limite (Wi-Fi/cabo)", kbps: 0, ms: 0, cadaS: 0, paraMs: 0 },
   4901: { nome: "4G bom (8 Mbps, 40 ms)", kbps: 8000, ms: 40, cadaS: 0, paraMs: 0 },
@@ -39,7 +49,7 @@ for (const [porta, p] of Object.entries(PERFIS)) {
     let subidaEm = 0;
     cli.on("data", (d) => {
       if (!p.ms) return void srv.write(d);
-      subidaEm = Math.max(subidaEm, Date.now() + p.ms + (p.ackMs ?? 0) * Math.random());
+      subidaEm = Math.max(subidaEm, Date.now() + p.ms + (p.ackMs ?? 0) * sorte());
       setTimeout(() => srv.writable && srv.write(d), subidaEm - Date.now());
     });
     // descida (gateway -> painel): atraso + banda + engasgo
@@ -53,7 +63,7 @@ for (const [porta, p] of Object.entries(PERFIS)) {
     let paradoAte = 0;
     let kbps = p.kbps;
     let mudaEm = 0;
-    let proximoEngasgo = p.cadaS ? Date.now() + p.cadaS * 1000 * (0.5 + Math.random()) : Infinity;
+    let proximoEngasgo = p.cadaS ? Date.now() + p.cadaS * 1000 * (0.5 + sorte()) : Infinity;
     srv.on("data", (d) => {
       fila.push({ d, em: Date.now() + p.ms });
       naFila += d.length;
@@ -63,13 +73,13 @@ for (const [porta, p] of Object.entries(PERFIS)) {
     const t = setInterval(() => {
       const agora = Date.now();
       if (agora >= proximoEngasgo) {
-        paradoAte = agora + p.paraMs * (0.5 + Math.random());
-        proximoEngasgo = agora + p.cadaS * 1000 * (0.5 + Math.random());
+        paradoAte = agora + p.paraMs * (0.5 + sorte());
+        proximoEngasgo = agora + p.cadaS * 1000 * (0.5 + sorte());
       }
       if (agora < paradoAte) return;
       if (p.kbpsMin && agora >= mudaEm) {
-        kbps = p.kbpsMin + (p.kbps - p.kbpsMin) * Math.random();
-        mudaEm = agora + p.mudaMs * (0.5 + Math.random());
+        kbps = p.kbpsMin + (p.kbps - p.kbpsMin) * sorte();
+        mudaEm = agora + p.mudaMs * (0.5 + sorte());
       }
       fichas = Math.min(fichas + (kbps * 125 * PASSO) / 1000, kbps * 125 * 0.1); // rajada de até 100 ms
       while (fila.length && fila[0].em <= agora && fichas > 0) {

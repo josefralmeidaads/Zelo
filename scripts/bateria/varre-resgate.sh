@@ -37,7 +37,7 @@ for cfg in "$@"; do
   fi
   echo "== $nome (negadas>=$neg, entre=${entre}ms) $(date +%T)"
   node scripts/build-se-mudou.mjs > /dev/null 2>&1
-  SEG="$SEG" bash $B/buraco-4g.sh "$nome" "$PORTAS" > "$O/corrida-$nome.log" 2>&1
+  SEG="$SEG" SEMENTE="${SEMENTE:-7}" bash $B/buraco-4g.sh "$nome" "$PORTAS" > "$O/corrida-$nome.log" 2>&1
   grep -o '"buracos_1s":[0-9]*,"pior_buraco_ms":[0-9]*' "$O/medida-$nome.jsonl" | tail -1
   grep -o '"quadros_s_por_camera":[0-9.]*' "$O/medida-$nome.jsonl" | tail -1
 done
