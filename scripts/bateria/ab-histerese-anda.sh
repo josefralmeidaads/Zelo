@@ -59,7 +59,7 @@ env_de() {
 : > "$O/ab.jsonl"
 for v in $VIDEOS; do
   nome=$(basename "$v" .mkv)
-  cache="$PWD/$O/verdade-$nome.pkl" # a verdade não depende do código: vale para todas as variantes
+  cache="$PWD/$O/verdade-$nome-${VCONF:-0.35}.pkl" # a verdade não depende do código: vale para todas as variantes
   for x in ${VARIANTES//,/ }; do
     vars=$(env_de "$x")
     [ -z "$vars" ] && { echo "variante desconhecida: $x"; continue; }
@@ -68,7 +68,7 @@ for v in $VIDEOS; do
       echo "-- $l $(date +%T)"
       (cd apps/detector && env $(env_de "$l") VARIANTE="$l" .venv/Scripts/python.exe -I \
         ../../$B/avalia_caixa_canal.py "../../$v" --min "$MIN" --lat "$LAT" \
-        --verdade "$cache" --saida "../../$O/ab.jsonl")
+        --verdade-conf "${VCONF:-0.35}" --verdade "$cache" --saida "../../$O/ab.jsonl")
     done
   done
 done

@@ -103,6 +103,11 @@ def main() -> int:
     ap.add_argument("--inicio", type=float, default=0.0)
     ap.add_argument("--lat", default="40,120,300")
     ap.add_argument("--saida", default="")
+    # Limiar da VERDADE (18/10). O padrão 0,35 é o limiar de entrada do detector, mas ele
+    # penaliza por construção qualquer mecanismo que SEGURE caixa abaixo disso (a histerese):
+    # a caixa segurada vira "fantasma" mesmo com o objeto na tela. Para julgar a histerese, a
+    # verdade tem de enxergar tão fundo quanto ela (0,20 ou 0,10).
+    ap.add_argument("--verdade-conf", type=float, default=0.35, dest="verdade_conf")
     ap.add_argument("--verdade", default="")
     a = ap.parse_args()
     psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
@@ -151,7 +156,7 @@ def main() -> int:
     publicadas: list[tuple[float, list[dict]]] = []  # (instante, lista) a cada troca da lista
     ultima = None
     exibidos: list[tuple[float, list[dict]]] = []  # (instante, verdade)
-    chave_v = (Path(a.video).name, a.min, a.inicio)
+    chave_v = (Path(a.video).name, a.min, a.inicio, round(a.verdade_conf, 3))
     cache = None
     if a.verdade and Path(a.verdade).exists():
         cache = pickle.loads(Path(a.verdade).read_bytes())
@@ -178,7 +183,7 @@ def main() -> int:
         if r >= prox and cache is None:
             prox += 1 / EXIBE
             img = _bgr(f)
-            dets = canal.model.infer(img)
+            dets = canal.model.infer(img, a.verdade_conf)
             if zoom is not None and not canal.model.em_ir:
                 dets = zoom.junta(dets, canal.model.infer_extra(zoom.recorte(img)))
             exibidos.append((r, _filtra(dets, canal.state.toggles, canal._ignorar, canal._ignorar_tip)))
@@ -295,6 +300,7 @@ def main() -> int:
         with open(a.saida, "a", encoding="utf-8") as fh:
             fh.write(json.dumps({"video": nome, "min": a.min, "inicio": a.inicio, "inferencias": inferencias[0],
                                  "rapido": os.environ.get("ZELO_DETECT_RAPIDO", ""),
+                                 "verdade_conf": a.verdade_conf,
                                  "variante": os.environ.get("VARIANTE", ""), **res}, ensure_ascii=False) + "\n")
     return 0
 
