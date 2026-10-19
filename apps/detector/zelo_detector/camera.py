@@ -44,7 +44,7 @@ from .farol import Farol
 from .model import Detection
 from .movimento import Portao, mini_luma
 from .recodifica import Recodificador
-from .porte import Porte
+from .porte import Porte, regua_guardada
 from .zoom import Zoom
 
 # group por classe, espelha @zelo/protocol CLASS_GROUP
@@ -487,6 +487,12 @@ class Canal:
         self._farol = Farol() if cfg.farol else None
         # rótulo de caminhão só para quem tem porte de caminhão (ver porte.py)
         self._porte = Porte(cfg.miudo) if cfg.porte else None
+        # A régua aprendida antes (de dia) vale agora: ela é geometria, não luz. Sem isto, numa
+        # câmera por onde só passa caminhão a régua nunca enchia e o rótulo sumia de todos.
+        if self._porte is not None:
+            semeadas = self._porte.semeia(regua_guardada().get(str(channel), {}))
+            if semeadas:
+                print(f"[detector] canal {channel}: régua de porte em {semeadas} faixas", file=sys.stderr)
         self._preset_econ = cfg.econ_preset  # modo de recursos troca este (recursos.py)
         # Piso de confiança para CONTINUAR na tela (estabiliza.Histerese). Pode ser menor que o
         # FICA de sempre: aí o modelo precisa inferir até lá para a caixa fraca chegar aqui.
@@ -898,6 +904,10 @@ class Canal:
         if self.sem_h264 != sem:
             self.sem_h264 = sem
             emit({"type": "semH264", "channel": self.channel, "sem": sem})
+
+    def regua_porte(self) -> dict[str, float]:
+        """Régua de porte desta câmera, para guardar entre partidas (ver porte.py)."""
+        return self._porte.estado() if self._porte is not None else {}
 
     def pede_chave(self) -> None:
         """Um painel econômico entrou nesta câmera: se ela é recodificada aqui, o próximo quadro

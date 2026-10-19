@@ -16,6 +16,7 @@ from .dianoite import Dia, Seletor, SobDemanda
 from .fps import Regente
 from .recursos import Recursos
 from .model import MODELS_DIR
+from .porte import guarda_reguas
 from .teto import Teto
 
 # Espelha MAX_DETECCOES do @zelo/protocol: até 6 câmeras × 5 det/s (13/10; eram 4). Quantas
@@ -38,6 +39,7 @@ except ValueError:
 # ZELO_VIGIA_DETECTOR=0 desliga.
 VIGIA_S = 45.0
 _VIGIA_CADA_S = 5.0
+_GUARDA_PORTE_CADA_S = 300.0  # a régua muda devagar; gravar de 5 em 5 min basta
 
 
 _GRUPO_IGNORAR = {1: "pessoas", 2: "veiculos", 3: "animais"}
@@ -91,6 +93,7 @@ def _vigia(
     ordem: list[int] | None = None,
     recursos: Recursos | None = None,
 ) -> None:
+    guardou = [time.monotonic()]
     while True:
         if teto is not None and ordem is not None:
             lats = [c.state.boxes.infer_ms for c in canais.values() if c.detectando() and c.state.boxes.infer_ms > 0]
@@ -122,6 +125,12 @@ def _vigia(
         # saída daqui entupir, este envio fica preso, o prazo acima não é rearmado e o
         # processo sai; e se nem isso acontecer, o gateway vê o silêncio e mata o processo.
         emit({"type": "vivo"})
+        # Régua de porte (porte.py): guardada de tempos em tempos para a próxima partida já
+        # começar com ela — é o que faz o caminhão continuar sendo caminhão à noite, numa câmera
+        # por onde só passa caminhão. Um dicionário de 10 números por câmera, a cada 5 min.
+        if time.monotonic() - guardou[0] >= _GUARDA_PORTE_CADA_S:
+            guardou[0] = time.monotonic()
+            guarda_reguas({ch: c.regua_porte() for ch, c in canais.items()})
         time.sleep(_VIGIA_CADA_S)
 
 

@@ -42,3 +42,15 @@ scripts/bateria/saida/*.tmp
 !scripts/bateria/saida/
 !scripts/bateria/saida/**
 !apps/detector/export-setup.log
+
+# Imagem das câmeras do cliente NÃO vai para o repositório (19/10, decisão do dono). O Zelo roda
+# inteiro na máquina e sem nuvem; as gravações e as fotos de evento ficam aqui, não no GitHub.
+# (As regras vêm depois do "!scripts/bateria/saida/**" de cima de propósito: a última vale.)
+apps/detector/gravacoes/
+.zelo-eventos/
+scripts/bateria/saida/arvore-A/
+apps/detector/calib/
+apps/detector/models/cache/
+
+# Régua de porte aprendida por câmera (porte.py): dado da máquina, como o estado e os endereços.
+.zelo-porte.json

@@ -33,6 +33,11 @@ COCO_TO_ZELO: dict[int, str] = {
 # Carreta não existe no COCO: é o "truck" comprido e grande na imagem (visto de lado). De
 # frente ou de trás ela aparece como caminhão; é uma aproximação, não uma classe do modelo.
 SUB_CAMINHAO = 7
+# Ônibus (19/10): o COCO tem classe própria para ele e o modelo acerta com folga — no ônibus
+# escolar parado nos canais 1 e 2, 166 detecções de "bus" com 0,81 a 0,94 de confiança e
+# altura sempre entre 0,70 e 0,72 do quadro. Sem rótulo ele saía "CARRO 93%", que foi o
+# relato do dono. Custa uma comparação de inteiro por detecção.
+SUB_ONIBUS = 5
 # Medido em 12/10: com 2,4 e 40% o caminhão-baú estacionado do canal 1 saía "carreta" em 9 de
 # 988 quadros à noite; com 3,2 e 50% nunca.
 CARRETA_ASPECTO = 3.2  # largura/altura da caixa, em pixels
@@ -134,7 +139,7 @@ class Detection:
     y: float
     w: float
     h: float
-    sub: str = ""  # "CAMINHAO" | "CARRETA": só rótulo (ver SUB_CAMINHAO)
+    sub: str = ""  # "CAMINHAO" | "CARRETA" | "ONIBUS": só rótulo (ver SUB_CAMINHAO/SUB_ONIBUS)
 
 
 def _ov_config(core: ov.Core, device: str) -> dict[str, str]:
@@ -256,6 +261,8 @@ class Model:
             if int(cls_id) == SUB_CAMINHAO:
                 comprida = (x2 - x1) >= CARRETA_ASPECTO * (y2 - y1) and bw >= CARRETA_LARGURA
                 sub = "CARRETA" if comprida else "CAMINHAO"
+            elif int(cls_id) == SUB_ONIBUS:
+                sub = "ONIBUS"
             dets.append(
                 Detection(
                     cls=zelo,
