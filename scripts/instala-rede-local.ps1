@@ -36,6 +36,16 @@ $marcaMetrica = Join-Path $raiz '.zelo-metricas.json'
 # da placa desempata. Medido em 20/10: nada mais empata hoje, então o efeito fica nessas rotas.
 # A métrica anterior de cada placa vai para .zelo-metricas.json e volta com -Remover.
 function AjustaMetricas {
+  # Rodar o instalador duas vezes não pode apagar a métrica de ORIGEM: na segunda vez o que
+  # está valendo já é 2/3, e guardar isso como "antes" deixaria o -Remover sem para onde voltar.
+  if (Test-Path $marcaMetrica) {
+    Write-Output '  (a métrica de origem já está guardada de uma instalação anterior; mantida)'
+    foreach ($nome in 'Ethernet', 'Wi-Fi') {
+      $ip = Get-NetIPInterface -InterfaceAlias $nome -AddressFamily IPv4 -ErrorAction SilentlyContinue
+      if ($ip) { Write-Output ("  {0,-10} métrica {1}" -f $nome, $ip.InterfaceMetric) }
+    }
+    return
+  }
   $antes = @()
   $i = 2
   foreach ($nome in 'Ethernet', 'Wi-Fi') {
@@ -156,8 +166,11 @@ $dono = (Get-ScheduledTask -TaskName 'Zelo' -ErrorAction SilentlyContinue).Princ
 if (-not $dono) { $dono = "$env:USERDOMAIN\$env:USERNAME" }
 try {
   $sid = (New-Object Security.Principal.NTAccount($dono)).Translate([Security.Principal.SecurityIdentifier]).Value
-  # SY/BA = SYSTEM e administradores mandam; GRGX = o dono só LÊ e EXECUTA (não altera a tarefa).
-  $sddl = "O:SYG:SYD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;$sid)"
+  # Só a lista de permissões, sem mexer no DONO da tarefa: pôr SYSTEM como dono dá
+  # 0x8007051B (medido em 20/10) — nem administrador faz isso sem privilégio de restauração,
+  # e não é preciso. SY/BA = SYSTEM e administradores mandam; GRGX = o dono do Zelo só LÊ e
+  # EXECUTA (não altera a tarefa).
+  $sddl = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;$sid)"
   $svc = New-Object -ComObject Schedule.Service
   $svc.Connect()
   $svc.GetFolder('\').GetTask($Nome).SetSecurityDescriptor($sddl, 0)
