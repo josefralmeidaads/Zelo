@@ -105,10 +105,30 @@ Register-ScheduledTask -TaskName $Nome -Action $acao -Trigger $gatilhos -Princip
   -Description 'Zelo: poe as cameras da rede local no caminho direto (sem o Tailscale no meio). Ver docs/specs/rede-local.md' | Out-Null
 Write-Output "tarefa '$Nome' criada"
 
-# O Zelo (sem privilégio) precisa conseguir PEDIR a reavaliação. Confere isso agora, já, em vez
-# de descobrir no dia em que a câmera cair.
+# Tarefa de SYSTEM é fechada: sem isto, o Zelo (que roda SEM privilégio) leva "Acesso negado" ao
+# tentar pedir a reavaliação — medido em 20/10. Aqui se dá ao DONO do Zelo o direito de LER e
+# EXECUTAR esta tarefa, e só isso: ele continua sem poder mudá-la. Como o Register-ScheduledTask
+# não aceita descritor de segurança, a tarefa é regravada pela interface do próprio Agendador.
+$dono = (Get-ScheduledTask -TaskName 'Zelo' -ErrorAction SilentlyContinue).Principal.UserId
+if (-not $dono) { $dono = "$env:USERDOMAIN\$env:USERNAME" }
+try {
+  $sid = (New-Object Security.Principal.NTAccount($dono)).Translate([Security.Principal.SecurityIdentifier]).Value
+  # SY/BA = SYSTEM e administradores mandam; GRGX = o dono só lê e executa.
+  $sddl = "O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;$sid)"
+  $xml = Export-ScheduledTask -TaskName $Nome
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  # 6 = criar ou atualizar; 5 = entrar como conta de serviço (SYSTEM)
+  $svc.GetFolder('\').RegisterTaskDefinition($Nome, $xml, 6, 'SYSTEM', $null, 5, $sddl) | Out-Null
+  Write-Output "permissão dada a $dono para o Zelo poder pedir reavaliação (só ler e executar)"
+} catch {
+  Write-Output "AVISO: não deu para liberar o pedido do Zelo ($($_.Exception.Message))."
+  Write-Output "       A tarefa funciona pelos gatilhos do Windows; só a reavaliação sob demanda fica de fora."
+}
+
+# Confere agora, já, em vez de descobrir no dia em que a câmera cair.
 Start-ScheduledTask -TaskName $Nome
-Start-Sleep -Seconds 4
+Start-Sleep -Seconds 5
 $ultimo = (Get-ScheduledTaskInfo -TaskName $Nome).LastTaskResult
 Write-Output "primeira execução: resultado $ultimo (0 = tudo certo)"
 
