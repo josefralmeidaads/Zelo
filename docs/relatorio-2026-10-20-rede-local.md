@@ -136,3 +136,40 @@ desvio — para elas o Tailscale é o único caminho mesmo, e está certo.
    no próximo reinício do Windows.
 2. A·B·B·A intercalado na pilha 4801 depois das 19h, se quiser o número de CPU com o mesmo
    conjunto de câmeras.
+
+## 7. Aplicado no fim do dia (20/10, 13h20)
+
+O dono instalou a tarefa (`instala-rede-local.ps1 -Instalar -ComMetrica`, como administrador).
+Três coisas que só a instalação de verdade mostrou, e que estão consertadas:
+
+1. **Tarefa de SYSTEM é fechada**: o gateway levava "Acesso negado" no `schtasks /run`. A
+   tarefa passou a dar ao dono do Zelo o direito de **ler e executar** (e só isso).
+2. **Pôr SYSTEM como DONO da tarefa dá `0x8007051B`** — nem administrador faz sem privilégio
+   de restauração, e não é preciso: basta a lista de permissões.
+3. **A rota de host sozinha não resolvia as câmeras 6 e 7**: o Tailscale anuncia as duas em
+   `/32`, o prefixo mais específico que existe, então empata com a nossa rota e decide a
+   métrica (5 do túnel contra 35/40 das placas). `-ComMetrica` baixou Ethernet para 2 e Wi-Fi
+   para 3. O DVR não precisava disso: para ele o anúncio é `/24`, e `/32` ganha de `/24`.
+
+### Antes × agora, com tudo aplicado
+
+| câmera | caminho antes | caminho agora | q/s |
+|---|---|---|---|
+| 1–4 (DVR) | Tailscale, 28,1 ms | **direto** | 15,0 |
+| 5 Chácara | Tailscale | Tailscale (único caminho) | 15,0 |
+| 6 Garagem | Tailscale | **direto** | 12,5 |
+| 7 Recanto | Tailscale | **direto** | 11,6 |
+| 8 Casa da Roça | Tailscale | Tailscale (único caminho) | 12,5 |
+
+`/saude`: `ok: true`, 0 conexões com problema, **0 desvios**, média de 14 q/s com as 8 ao vivo
+(eram 6,5 no começo do dia, com 4 câmeras mortas). Registro do gateway na partida:
+`[rota] tarefa "Zelo rede" encontrada: o Zelo pode pedir reavaliação das rotas`.
+
+### Como desfazer
+
+```bash
+powershell -File scripts\instala-rede-local.ps1 -Remover
+```
+Tira as rotas, devolve as métricas (Ethernet 35 e Wi-Fi 40, as duas automáticas, guardadas em
+`.zelo-metricas.json`) e apaga a tarefa. As rotas também somem sozinhas num reinício do
+Windows — a tarefa as repõe.

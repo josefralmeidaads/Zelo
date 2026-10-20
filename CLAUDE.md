@@ -113,9 +113,15 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
   detector sonda e fica com o que responde, preferindo o caminho que não passa pelo
   Tailscale. Painel: Ajustes > Rede das câmeras (Local · Automático · Externa), **modo da
   máquina que lê as câmeras**, não do aparelho que assiste. Nenhum modo derruba câmera.
-  Dentro da rede local, as rotas do Tailscale (métrica 5) ganham da placa de rede (35/40) e
-  tudo dá a volta pelo túnel: o Zelo aponta o desvio, e a rota de host fica com o dono
-  (`scripts/rede-local.ps1`, **não aplicada**). Spec: `docs/specs/rede-local.md`.
+  Dentro da rede local, as rotas do Tailscale ganhavam da placa de rede e tudo dava a volta
+  pelo túnel. **Aplicado em 20/10** (pelo dono, com administrador): tarefa do Windows
+  "Zelo rede" acordada por evento (ligar a máquina, rede conecta/cai) + pedido do gateway
+  quando câmera cai ou dá a volta; `scripts/instala-rede-local.ps1 -Instalar -ComMetrica`
+  (`-Remover` desfaz tudo). Métricas das placas: Ethernet 35 → 2, Wi-Fi 40 → 3 — é o que
+  desempata a câmera que o Tailscale anuncia em /32; as originais estão em
+  `.zelo-metricas.json`. Resultado: canais 1–4 e câmeras 6 e 7 **direto**, 0 desvios;
+  Chácara e Casa da Roça seguem pelo túnel (é o único caminho delas).
+  Spec: `docs/specs/rede-local.md`.
 - **8 câmeras no ar:** 1–4 DVR Intelbras MHDX 1004-C (escritório, pelo subnet router do Tailscale; o DVR alterna
   `10.0.0.30`/`.31` por DHCP — desde 20/10 os dois estão no `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas
   lentes) e 7 Recanto (Xiongmai HEVC, escritório), 8 Casa da Roça (Xiongmai XM535, chácara). Xiongmai: usuário

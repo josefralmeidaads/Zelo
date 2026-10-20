@@ -11,8 +11,8 @@
 - [x] **Rota automática pronta** (pedida pelo dono em 20/10): tarefa "Zelo rede" acordada pelo
   Windows (ao ligar, quando a rede conecta/cai) + pedido do próprio Zelo quando uma câmera cai
   ou dá a volta. Decisor em Node (~45 ms de CPU, 1,6 s de relógio); parado custa zero. Falta só
-  o dono criar a tarefa: `powershell -File scripts\instala-rede-local.ps1 -Instalar`
-  (como administrador; `-Remover` desfaz tudo). Prévia sem argumento.
+  **instalado pelo dono em 20/10** (`-Instalar -ComMetrica`): canais 1–4 e câmeras 6 e 7 foram
+  para o caminho direto, 0 desvios, 8 de 8 câmeras a 14 q/s de média. `-Remover` desfaz tudo.
 - [x] **Sonda não incomoda câmera frágil**: câmera de um endereço só não leva sessão RTSP, só
   olhada de porta (a CareCam da chácara abre em 10,6 s quando a rede de lá está ruim).
 - [ ] **Decisão do dono**: A·B·B·A na pilha 4801 depois das 19h, se quiser o número de CPU com o
