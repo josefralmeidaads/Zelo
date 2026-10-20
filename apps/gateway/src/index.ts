@@ -40,6 +40,9 @@ import {
   type TetoModo,
   type TetoMsg,
   type RedeLentaMsg,
+  type ModoRede,
+  type RedeEstado,
+  MODOS_REDE,
   type FpsMsg,
   type AlvoEcon,
   type ModoRecursos,
@@ -120,6 +123,13 @@ const http = createServer((req, res) => {
       conexoes_com_problema: quedas,
       cameras,
       teto: tetoAgora,
+      // Rede das câmeras: o modo e, por câmera, onde ela respondeu e por qual caminho. É daqui
+      // que a fumaça e o diagnóstico sabem se o Zelo está indo pelo Tailscale à toa.
+      rede: {
+        modo: estado.rede ?? "automatico",
+        desvios: (redeAgora?.cameras ?? []).filter((c) => c.desvio).map((c) => c.channel),
+        cameras: Object.fromEntries((redeAgora?.cameras ?? []).map((c) => [c.channel, `${c.host} (${c.caminho})`])),
+      },
       painéis: clients.size,
       aparelhos_push: push.aparelhos,
       ...(locais.configurado ? { locais: locais.resumo() } : {}),
@@ -198,6 +208,7 @@ interface EstadoSalvo {
   res?: ResVivo; // resolução do vídeo normal (ausente = "auto")
   teto?: TetoModo; // quantas câmeras detectam ao mesmo tempo (ausente = "auto")
   recursos?: ModoRecursos; // modo de recursos (ausente = "hibrido"); ver detector/recursos.py
+  rede?: ModoRede; // onde procurar as câmeras (ausente = "automatico"); ver detector/rede.py
   preset?: PresetEcon; // preset de referência do econômico (ausente = "veryfast")
   alvo?: AlvoEcon; // vídeo parado que o econômico tolera (ausente = ZELO_ALVO_H264_MS); ver alvo.ts
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
@@ -396,6 +407,7 @@ function tentaLerEstado(texto: string, padrao: EstadoSalvo): EstadoSalvo | null 
       fps: fpsValido(s.fps) ? s.fps : "auto",
       res: resValida(s.res) ? s.res : "auto",
       recursos: modoRecursosValido(s.recursos) ? s.recursos : "hibrido",
+      rede: modoRedeValido(s.rede) ? s.rede : "automatico",
       preset: presetValido(s.preset) ? s.preset : "veryfast",
       ...(alvoValido(s.alvo) ? { alvo: s.alvo } : {}),
     };
@@ -421,6 +433,11 @@ const semH264 = new Set<number>(); // câmeras sem ao vivo econômico (HEVC): ve
 function modoRecursosValido(v: unknown): v is ModoRecursos {
   return v === "manual" || v === "hibrido" || v === "automatico";
 }
+// `function`, nunca `const`: validador usado na carga do estado não pode cair em zona morta
+// temporal (a lição de 19/10 — as zonas do dono sumiram por isso).
+function modoRedeValido(v: unknown): v is ModoRede {
+  return MODOS_REDE.includes(v as ModoRede);
+}
 function presetValido(v: unknown): v is PresetEcon {
   return PRESETS_ECON.includes(v as PresetEcon);
 }
@@ -432,6 +449,10 @@ const alvoEscolhido = (): AlvoEcon => estado.alvo ?? (ALVO_H264_MS >= 1500 ? 150
 // Quem decide o alvo de cada painel (alvo.ts) e o que está valendo nele agora.
 const alvosPainel = new WeakMap<WebSocket, AlvoPainel>();
 const alvoAgora = new WeakMap<WebSocket, Decisao>();
+// Onde cada câmera está sendo encontrada agora (o detector avisa a cada sonda; detector/rede.py).
+// Só o retrato: a ESCOLHA do modo mora no estado salvo, como a de recursos.
+let redeAgora: RedeEstado | undefined;
+
 // Preset em vigor agora (o detector avisa quando o modo de recursos troca; detector/recursos.py).
 let recursosAgora: { preset: PresetEcon; motivo?: string } = { preset: "veryfast" };
 const msgRecursos = (ws?: WebSocket): RecursosMsg => {
@@ -575,6 +596,9 @@ const hello = (): HelloMsg => ({
   h264: h264Disponivel,
   busca: config.busca,
   animais: config.animais,
+  // Modo de rede: a escolha é do estado salvo (vale para a máquina que lê as câmeras); o
+  // retrato de onde cada câmera está vem do detector e pode ainda não ter chegado.
+  rede: { modo: estado.rede ?? "automatico", cameras: redeAgora?.cameras ?? [], ...(redeAgora?.quando ? { quando: redeAgora.quando } : {}) },
   recursos: {
     modo: estado.recursos ?? "hibrido",
     escolha: estado.preset ?? "veryfast",
@@ -1130,6 +1154,18 @@ detector.on("message", (msg: ServerMsg) => {
     logHora(`[recursos] econômico no preset ${msg.preset} (${estado.recursos ?? "hibrido"}: ${msg.motivo ?? "-"})`);
     return;
   }
+  if (msg.type === "rede") {
+    // O detector sondou: guarda o retrato para o próximo painel que conectar e registra o que
+    // mudou de endereço ou de caminho (é o que explica câmera que some dentro da rede local).
+    const antes = new Map((redeAgora?.cameras ?? []).map((c) => [c.channel, c]));
+    redeAgora = { modo: msg.modo, cameras: msg.cameras, ...(msg.quando ? { quando: msg.quando } : {}) };
+    for (const c of msg.cameras) {
+      const a = antes.get(c.channel);
+      if (a && a.host === c.host && a.caminho === c.caminho && a.desvio === c.desvio) continue;
+      const desvio = c.desvio ? " (responde direto; está indo pelo Tailscale à toa)" : "";
+      logHora(`[rede] câmera ${c.channel}: ${c.host} por ${c.caminho}${desvio}`);
+    }
+  }
   if (msg.type === "busca") {
     const onde = msg.endereco ? ` em ${msg.endereco}` : "";
     logHora(`[busca] câmera ${msg.channel}: ${msg.estado}${onde}${msg.manual ? " (pelo painel)" : ""}`);
@@ -1154,6 +1190,7 @@ detector.on("spawn", () => {
   detector.send({ type: "modo", modo: estado.modo });
   detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
   detector.send({ type: "recursos", modo: estado.recursos ?? "hibrido", preset: estado.preset ?? "veryfast" });
+  detector.send({ type: "redeModo", modo: estado.rede ?? "automatico" });
   detector.send({ type: "teto", modo: estado.teto ?? "auto" });
   detector.send({ type: "detectar", channels: estado.detectar });
   mandaAvisar();
@@ -1472,6 +1509,19 @@ wss.on("connection", (ws, req) => {
           detector.send({ type: "fps", modo: estado.fps ?? "auto", res: estado.res ?? "auto" });
   detector.send({ type: "recursos", modo: estado.recursos ?? "hibrido", preset: estado.preset ?? "veryfast" });
           logHora(`[painel] vídeo normal -> ${estado.fps ?? "auto"} quadros/s, resolução ${estado.res ?? "auto"}`);
+        }
+        break;
+      case "redeModo":
+        // Vale para ESTA máquina (a que lê as câmeras), não para o aparelho que está vendo: o
+        // celular pode estar em outra rede e continua chegando pelo gateway. Por isso o modo
+        // fica no estado da máquina, e não por painel como o alvo do econômico.
+        if (modoRedeValido(msg.modo) && msg.modo !== estado.rede) {
+          estado.rede = msg.modo;
+          salvaEstado();
+          logHora(`[painel] rede -> ${estado.rede} (${quem.get(ws) ?? "painel"})`);
+        }
+        if (modoRedeValido(msg.modo) || msg.sondar) {
+          detector.send({ type: "redeModo", modo: estado.rede ?? "automatico", ...(msg.sondar ? { sondar: true } : {}) });
         }
         break;
       case "recursosModo":

@@ -1,8 +1,8 @@
 # Variáveis ZELO_* (gerado)
 
 Gerado por `node scripts/variaveis.mjs` a partir do código (nunca do `.env`). "Padrão" é o que o código usa
-quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 97 variáveis;
-40 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
+quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 99 variáveis;
+41 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
 `.env.example`; o que foi medido, em `docs/specs/orcamento-desempenho.md`.
 
 | variável | padrão | no .env.example | onde é lida |
@@ -11,7 +11,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_ALARME_SIMULAR` | `0 (liga/desliga)` | **não** | `apps/gateway/src/index.ts` |
 | `ZELO_ALARME_VIGIA_FUNDO_S` | `30` | sim | `apps/gateway/src/config.ts` |
 | `ZELO_ALARME_VIGIA_S` | `10` | sim | `apps/gateway/src/config.ts` |
-| `ZELO_ALVO_H264_MS` | — | sim | `apps/gateway/src/fluxo.ts` |
+| `ZELO_ALVO_H264_MS` | — | sim | `apps/gateway/src/fluxo.ts`, `apps/gateway/src/index.ts` |
 | `ZELO_ANDANDO` | `vazio (lista de canais)` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_ARQUIVO` | — | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_AVISOS_SEMPRE` | `0 (liga/desliga)` | sim | `apps/gateway/src/index.ts` |
@@ -50,6 +50,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_HISTERESE_FALHAS` | `0` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py` |
 | `ZELO_HISTERESE_FICA` | `0.20` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py` |
 | `ZELO_HOST` | — | sim | `apps/gateway/src/config.ts` |
+| `ZELO_HOSTS` | — | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/rede.py` |
 | `ZELO_HWACCEL` | `software` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_IGNORAR` | — | **não** | `apps/detector/zelo_detector/avaliar.py`, `apps/detector/zelo_detector/avisos.py`, `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/estabiliza.py`, `apps/gateway/src/avisos.ts` |
 | `ZELO_JPEG_QUALITY` | `70` | sim | `apps/detector/zelo_detector/config.py` |
@@ -84,6 +85,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_RAPIDO_V` | `0.1` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_RAPIDO_V_CHEIO` | `0.0` | sim | `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py` |
 | `ZELO_RECURSOS` | — | **não** | `apps/detector/zelo_detector/config.py` |
+| `ZELO_REDE` | `automatico` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_REDE_LENTA` | `0.3` | sim | `apps/gateway/src/index.ts` |
 | `ZELO_RTSP` | — | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/sonda.py`, `apps/gateway/src/config.ts` |
 | `ZELO_RTSP_5` | — | sim | `apps/detector/zelo_detector/sonda.py` |

@@ -217,6 +217,7 @@ export interface HelloMsg {
   fps?: VideoNormal; // vídeo normal: quadros por segundo e resolução, escolha e em vigor
   recursos?: RecursosEstado; // modo de recursos e preset do econômico em vigor
   animais?: number[]; // câmeras que têm a opção "Cachorros" (ZELO_CACHORRO ou as fora do DVR)
+  rede?: RedeEstado; // modo de rede e onde cada câmera está sendo encontrada (detector/rede.py)
 }
 
 /** Resolução do vídeo normal: como a câmera manda, ou 352 px de largura, ou o sistema decide. */
@@ -607,6 +608,52 @@ export interface RecursosModoMsg {
   alvo?: AlvoEcon;
 }
 
+/**
+ * Rede das câmeras (20/10). Onde o Zelo procura cada câmera quando a mesma máquina ora está
+ * DENTRO da rede delas, ora fora:
+ *   local       prefere o endereço que responde por uma placa desta máquina (sem Tailscale)
+ *   externa     usa a rota padrão (hoje, o subnet router do Tailscale) — como era antes
+ *   automatico  sonda e fica com o que responder, preferindo o caminho direto (menos atraso
+ *               e não depende de outro PC estar ligado)
+ * Nenhum modo derruba câmera: sem endereço do caminho preferido vale qualquer um que responda.
+ * Ver detector/rede.py.
+ */
+export const MODOS_REDE = ["automatico", "local", "externa"] as const;
+export type ModoRede = (typeof MODOS_REDE)[number];
+
+/** Como o endereço em uso é alcançado. "tailscale" = sai pela interface do Tailscale. */
+export type CaminhoRede = "direto" | "tailscale" | "sem";
+
+export interface RedeCamera {
+  channel: number;
+  host: string; // endereço em uso agora (IP; a senha nunca sai daqui)
+  caminho: CaminhoRede;
+  ms?: number; // quanto a câmera levou para responder ao RTSP na última sonda
+  candidatos?: number; // endereços configurados para esta câmera (DVR_HOST / ZELO_HOSTS_<n>)
+  /** Responde também direto, mas o sistema está indo pelo Tailscale: a rota do túnel cobre o
+   * endereço da câmera que está ao lado. É o conflito de 20/10 — some com uma rota de host. */
+  desvio?: boolean;
+}
+
+export interface RedeEstado {
+  modo: ModoRede;
+  cameras: RedeCamera[];
+  sondando?: number[]; // câmeras com sonda em andamento
+  quando?: number; // ts da última sonda
+}
+
+/** detector -> gateway -> painéis: modo em vigor e onde cada câmera foi encontrada. */
+export interface RedeMsg extends RedeEstado {
+  type: "rede";
+}
+
+/** painel -> gateway: trocar o modo de rede, ou mandar sondar de novo agora. */
+export interface RedeModoMsg {
+  type: "redeModo";
+  modo?: ModoRede;
+  sondar?: boolean;
+}
+
 export type ServerMsg =
   | FrameMsg
   | PhaseMsg
@@ -630,6 +677,7 @@ export type ServerMsg =
   | SemH264Msg
   | IgnoradoMsg
   | RecursosMsg
+  | RedeMsg
   | LicencaMsg;
 
 // ── Mensagens painel → gateway → detector ────────────────────────────
@@ -763,6 +811,7 @@ export type ClientMsg =
   | LicencaVerificarMsg
   | DiagMsg
   | RecursosModoMsg
+  | RedeModoMsg
   | DiagSomMsg;
 
 // ── Quadro ao vivo em binário (gateway → painel) ─────────────────────

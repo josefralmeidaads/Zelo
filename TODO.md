@@ -1,5 +1,19 @@
 # TODO
 
+## Rede local × Tailscale (20/10/2026) — relatório em docs/relatorio-2026-10-20-rede-local.md
+
+- [x] **Causa achada**: o `.env` apontava para `10.0.0.30` (morto; o DVR respondia em `.31`) e
+  tudo saía pelo túnel mesmo com a câmera ao lado (rota do Tailscale, métrica 5, ganha da placa
+  de rede, 35/40). Canais 1–4 estavam há 36 min em erro.
+- [x] **Vários endereços por câmera** (`DVR_HOST`, `ZELO_HOSTS_<n>`) escolhidos por sonda de
+  vídeo; **Rede das câmeras** no painel (Local · Automático · Externa), modo da máquina que lê
+  as câmeras. 24 testes no detector + 11 ponta a ponta. Produção: 8 de 8 câmeras com imagem.
+- [ ] **Decisão do dono**: aplicar `scripts/rede-local.ps1 -Aplicar` (rota de host; 28,1 → 14,7 ms
+  no DVR e as câmeras do escritório deixam de depender do PC do escritório estar ligado).
+  Reversível (`-Desfazer`) e some sozinha no próximo reinício do Windows.
+- [ ] **Decisão do dono**: A·B·B·A na pilha 4801 depois das 19h, se quiser o número de CPU com o
+  mesmo conjunto de câmeras nos dois lados.
+
 ## Rodada build_final (18/10/2026) — relatório em docs/relatorio-2026-10-18-build-final.md
 
 Branch `build_final`; volta com `git reset --hard backup/2026-10-18-antes-build-final`.

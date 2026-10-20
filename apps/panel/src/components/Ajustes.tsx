@@ -4,9 +4,12 @@ import type {
   FpsVivo,
   GruposCanal,
   ModoModelo,
+  CaminhoRede,
   ModoRecursos,
+  ModoRede,
   PresetEcon,
   RecursosEstado,
+  RedeEstado,
   ResVivo,
   TetoEstado,
   TetoModo,
@@ -42,6 +45,9 @@ interface Props {
     onPreset: (p: PresetEcon) => void;
     onAlvo: (a: AlvoEcon) => void;
   };
+  // Rede das câmeras: onde a MÁQUINA do Zelo procura cada uma (detector/rede.py). Não tem
+  // relação com a rede deste aparelho — o celular pode estar fora e ver tudo igual.
+  rede?: RedeEstado & { onModo: (m: ModoRede) => void; onSondar: () => void };
   comAnimais?: number[]; // câmeras com a opção "Cachorros"
 }
 
@@ -50,6 +56,19 @@ const RESOLUCOES: { valor: ResVivo; texto: string }[] = [
   { valor: "inteira", texto: "Inteira" },
   { valor: "menor", texto: "Menor" },
 ];
+
+// Onde o COMPUTADOR DO ZELO procura as câmeras (detector/rede.py). Nada a ver com a rede do
+// aparelho que está vendo: o celular fora de casa continua chegando pelo gateway.
+const MODOS_REDE_UI: { valor: ModoRede; texto: string; dica: string }[] = [
+  { valor: "local", texto: "Local", dica: "Prefere o endereço que responde pela rede de casa, sem passar pelo Tailscale" },
+  { valor: "automatico", texto: "Automático", dica: "Testa e fica com o que responder, preferindo o caminho direto. Recomendado." },
+  { valor: "externa", texto: "Externa", dica: "Usa o caminho de fora (Tailscale), como era antes" },
+];
+const CAMINHO_TEXTO: Record<CaminhoRede, string> = {
+  direto: "pela rede local",
+  tailscale: "pelo Tailscale",
+  sem: "sem resposta",
+};
 
 // Modo de recursos do ao vivo econômico (detector/recursos.py).
 const MODOS_RECURSOS: { valor: ModoRecursos; texto: string; dica: string }[] = [
@@ -107,6 +126,7 @@ export function Ajustes({
   video,
   fps,
   recursos,
+  rede,
   comAnimais = [],
 }: Props) {
   const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
@@ -214,6 +234,70 @@ export function Ajustes({
         </section>
       )}
 
+      {rede && (
+        <section className="rounded-lg border p-3" aria-labelledby="aj-rede">
+          <h2 id="aj-rede" className="mb-2 font-semibold">
+            Rede das câmeras
+          </h2>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup" aria-labelledby="aj-rede">
+            {MODOS_REDE_UI.map((m) => {
+              const ativo = rede.modo === m.valor;
+              return (
+                <button
+                  key={m.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  disabled={!conectado}
+                  title={m.dica}
+                  onClick={() => !ativo && rede.onModo(m.valor)}
+                  className={`min-h-11 rounded-md px-1 md:min-h-9 ${
+                    ativo ? "bg-[color:var(--color-ok)] font-semibold text-black" : "text-muted-foreground"
+                  }`}
+                >
+                  {m.texto}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Vale para o <strong>computador do Zelo</strong>, que é quem lê as câmeras — não para este aparelho.
+            Você pode estar no celular, em outra rede, que isto não muda nada para você: a imagem continua
+            chegando por ele. <strong>Local</strong> prefere o endereço que responde pela rede de casa (sem passar
+            pelo Tailscale): menos atraso e não depende de outro computador estar ligado. <strong>Externa</strong>{" "}
+            usa o caminho de fora, como sempre foi. <strong>Automático</strong> testa e fica com o que responder.
+            Nenhum deles desliga câmera: sem o caminho preferido, vale qualquer endereço que atenda.
+          </p>
+          <ul className="mt-2 flex flex-col gap-1 text-xs">
+            {rede.cameras.map((c) => (
+              <li key={c.channel} className="flex flex-wrap items-center gap-x-2">
+                <span className="font-medium">{nome(c.channel)}</span>
+                <span className="text-muted-foreground">{c.host}</span>
+                <span className={c.caminho === "sem" ? "text-[color:var(--color-alerta)]" : "text-muted-foreground"}>
+                  {CAMINHO_TEXTO[c.caminho]}
+                  {c.ms !== undefined && c.caminho !== "sem" ? ` · ${c.ms} ms` : ""}
+                </span>
+                {c.desvio && (
+                  <span
+                    className="text-[color:var(--color-alerta)]"
+                    title="A câmera está na mesma rede deste computador, mas o Tailscale está no caminho. Ver docs/specs/rede-local.md"
+                  >
+                    dando volta pelo Tailscale
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            disabled={!conectado || (rede.sondando?.length ?? 0) > 0}
+            onClick={() => rede.onSondar()}
+            className="mt-2 min-h-11 rounded-md border px-3 text-xs disabled:opacity-40 md:min-h-9"
+          >
+            {(rede.sondando?.length ?? 0) > 0 ? "Testando…" : "Testar os endereços agora"}
+          </button>
+        </section>
+      )}
       {recursos && (
         <section className="rounded-lg border p-3" aria-labelledby="aj-rec">
           <h2 id="aj-rec" className="mb-2 font-semibold">

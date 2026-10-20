@@ -109,8 +109,15 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 - **Ritmo dos canais 1 e 2: 10/s é o teto** (medido em 17/10 com 7 ritmos nas gravações): 12 e 15/s
   pioram a faixa rápida. Não oferecer escolha de ritmo no painel sem fato novo.
 
+- **Rede das câmeras (20/10):** `DVR_HOST` e `ZELO_HOSTS_<n>` aceitam vários endereços; o
+  detector sonda e fica com o que responde, preferindo o caminho que não passa pelo
+  Tailscale. Painel: Ajustes > Rede das câmeras (Local · Automático · Externa), **modo da
+  máquina que lê as câmeras**, não do aparelho que assiste. Nenhum modo derruba câmera.
+  Dentro da rede local, as rotas do Tailscale (métrica 5) ganham da placa de rede (35/40) e
+  tudo dá a volta pelo túnel: o Zelo aponta o desvio, e a rota de host fica com o dono
+  (`scripts/rede-local.ps1`, **não aplicada**). Spec: `docs/specs/rede-local.md`.
 - **8 câmeras no ar:** 1–4 DVR Intelbras MHDX 1004-C (escritório, pelo subnet router do Tailscale; o DVR alterna
-  `10.0.0.30`/`.31` por DHCP: ajustar `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas
+  `10.0.0.30`/`.31` por DHCP — desde 20/10 os dois estão no `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas
   lentes) e 7 Recanto (Xiongmai HEVC, escritório), 8 Casa da Roça (Xiongmai XM535, chácara). Xiongmai: usuário
   e senha vêm do ONVIF (porta 8899, sem senha) — nunca `admin`.
 - **Detecção:** teto "Automático" (hoje 6 ativas: 1, 2, 3, 5, 6, 8; o canal 4 não detecta e a zona

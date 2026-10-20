@@ -34,7 +34,7 @@ import numpy as np
 from av.bitstream import BitStreamFilterContext
 from av.codec.hwaccel import HWAccel
 
-from . import busca
+from . import busca, rede
 from .fps import LARGURA_MENOR, QUALIDADE_ECON
 from .avisos import _LETRA, AvisosCamera, foto_teste
 from .config import Caixa, Config
@@ -1282,6 +1282,10 @@ class _Stream(threading.Thread):
                 elif time.time() - inicio >= self._abrir_s - 0.5:
                     # estourou o prazo de abrir: a câmera está lenta, espera mais da próxima
                     self._abrir_s = min(self._abrir_s * 2, _ABRIR_MAX_S)
+                # Antes de procurar a câmera pela rede inteira (busca.py), a pergunta barata:
+                # ela não está em OUTRO endereço conhecido, ou do outro lado do túnel? (rede.py)
+                if self._falhas >= rede.FALHAS_PARA_SONDAR:
+                    rede.pede(self.canal.channel)
                 if self._falhas >= busca.FALHAS_PARA_BUSCAR:
                     busca.pede(self.canal.channel)
                 if self._transmitiu and time.time() - inicio >= _ESTAVEL_S:
@@ -1325,6 +1329,8 @@ class _Stream(threading.Thread):
             # uma janela inteira sem caminho = uma tentativa falha: a câmera pode ter mudado
             # de endereço (ZELO_BUSCA_<n>); quem não tem busca só continua na sonda
             self._falhas += 1
+            if self._falhas >= rede.FALHAS_PARA_SONDAR:
+                rede.pede(self.canal.channel)  # outro endereço conhecido? (rede.py)
             if self._falhas >= busca.FALHAS_PARA_BUSCAR:
                 busca.pede(self.canal.channel)
             self.canal.phase(self.sub, "erro", "sem caminho até a câmera")

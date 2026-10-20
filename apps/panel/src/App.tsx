@@ -925,6 +925,15 @@ export function App() {
                   ? { modo: modoVideo, emUso: economico, porRede, decodifica: decodifica && !semH264, onModo: trocaModoVideo }
                   : undefined
               }
+              rede={
+                state.rede
+                  ? {
+                      ...state.rede,
+                      onModo: (modo) => send({ type: "redeModo", modo }),
+                      onSondar: () => send({ type: "redeModo", sondar: true }),
+                    }
+                  : undefined
+              }
             />
               {state.licenca && state.licenca.estado !== "desligada" && (
                 <LicencaPainel licenca={state.licenca} conectado={state.connected} onVerificar={() => send({ type: "licencaVerificar" })} />

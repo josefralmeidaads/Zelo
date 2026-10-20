@@ -41,9 +41,38 @@ const jpegs = REAL
 const vivo = new Map();
 
 let vendo = new Set();
+// Rede (20/10): imita a sonda do rede.py. FALSO_REDE_DESVIO="1" marca essas câmeras como
+// "responde direto mas está indo pelo Tailscale" — é o conflito que o modo de rede resolve.
+let redeModo = "automatico";
+const DESVIO = new Set((process.env.FALSO_REDE_DESVIO ?? "1").split(",").filter(Boolean).map(Number));
+function dizRede() {
+  json({
+    type: "rede",
+    modo: redeModo,
+    quando: Date.now(),
+    cameras: Array.from({ length: CAMS }, (_, i) => {
+      const ch = i + 1;
+      // em "local" a câmera com caminho direto passa a ser alcançada direto
+      const direto = redeModo === "local" && DESVIO.has(ch);
+      return {
+        channel: ch,
+        host: `10.0.0.${30 + ch}`,
+        caminho: direto ? "direto" : "tailscale",
+        ms: 10 + ch,
+        candidatos: ch === 1 ? 2 : 1,
+        ...(DESVIO.has(ch) && !direto ? { desvio: true } : {}),
+      };
+    }),
+  });
+}
+
 createInterface({ input: process.stdin }).on("line", (l) => {
   try {
     const m = JSON.parse(l);
+    if (m.type === "redeModo") {
+      if (typeof m.modo === "string") redeModo = m.modo;
+      dizRede();
+    }
     if (m.type === "assistir") {
       const novo = new Set([...(m.channels ?? []), ...(m.h264 ?? [])]);
       if (REAL) mudaVendo(novo);

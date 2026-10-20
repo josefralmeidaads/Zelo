@@ -129,6 +129,41 @@ def troca_host(url: str, host: str) -> str:
     return urlunsplit((p.scheme, f"{p.netloc.rpartition('@')[0]}@{onde}" if "@" in p.netloc else onde, p.path, p.query, p.fragment))
 
 
+def _lista_hosts(texto: str) -> tuple[str, ...]:
+    """"10.0.0.31, 10.0.0.30" -> ("10.0.0.31", "10.0.0.30"). Um endereço só continua valendo
+    como antes; a lista existe porque a mesma câmera pode atender em mais de um endereço (o
+    DVR alterna .30/.31 por DHCP) — quem escolhe entre eles é o rede.py."""
+    vistos: list[str] = []
+    for parte in texto.replace(";", ",").replace(" ", ",").split(","):
+        host = parte.strip()
+        if host and host not in vistos:
+            vistos.append(host)
+    return tuple(vistos)
+
+
+def _hosts_camera(
+    cameras: dict[int, tuple[int, str]], urls: dict[int, tuple[str, str]], dvr: tuple[str, ...]
+) -> dict[int, tuple[str, ...]]:
+    """Endereços onde cada câmera pode atender (dentro e fora da rede dela), para o rede.py.
+    ZELO_HOSTS_<n>="ip, ip" acrescenta endereços à câmera de endereço próprio; as do DVR
+    herdam a lista do DVR_HOST."""
+    out: dict[int, tuple[str, ...]] = {}
+    for n in cameras:
+        extra = _lista_hosts(os.environ.get(f"ZELO_HOSTS_{n}", ""))
+        proprio = urls.get(n)
+        if proprio:
+            try:
+                padrao: tuple[str, ...] = (urlsplit(proprio[0]).hostname or "",)
+            except ValueError:
+                padrao = ("",)
+            juntos = tuple(h for h in (*padrao, *extra) if h)
+        else:
+            juntos = extra or dvr
+        if juntos:
+            out[n] = tuple(dict.fromkeys(juntos))
+    return out
+
+
 def _busca(urls: dict[int, tuple[str, str]]) -> dict[int, str]:
     """ZELO_BUSCA_<n>="<faixa>": onde procurar a câmera n (de endereço próprio) quando ela
     some — a rede DELA, em CIDR, com até 256 endereços (ver busca.py). Faixa inválida ou
@@ -158,6 +193,12 @@ def arquivo_porte() -> Path:
     e guardada para valer à noite. Mesma pasta dos outros dados, como os endereços da busca."""
     env = _find_env()
     return Path(os.environ.get("ZELO_DADOS", "").strip() or (env.parent if env else Path.cwd())) / ".zelo-porte.json"
+
+
+def arquivo_rede() -> Path:
+    """Modo de rede e endereço em vigor de cada câmera (rede.py). Mesma pasta dos outros dados."""
+    env = _find_env()
+    return Path(os.environ.get("ZELO_DADOS", "").strip() or (env.parent if env else Path.cwd())) / ".zelo-rede.json"
 
 
 def _enderecos(busca: dict[int, str]) -> dict[int, str]:
@@ -211,6 +252,14 @@ class Config:
     segredos: tuple[str, ...]  # senhas das URLs próprias (só para mascarar)
     busca: dict[int, str]  # câmera -> faixa onde procurá-la se mudar de endereço (busca.py)
     enderecos: dict[int, str]  # câmera -> endereço achado pela busca (muda com o Zelo no ar)
+    # Rede (20/10, rede.py): endereços possíveis de cada câmera e o que está valendo agora.
+    # `hosts` é o DVR_HOST inteiro (pode ter mais de um endereço); `host` é o primeiro, que
+    # continua sendo o padrão de quem não sonda. `escolhidos` é mexido com o Zelo no ar e tem
+    # a última palavra no rtsp_url.
+    hosts: tuple[str, ...]
+    hosts_por_camera: dict[int, tuple[str, ...]]
+    escolhidos: dict[int, str]
+    rede_modo: str  # automatico | local | externa (ZELO_REDE; o painel manda a dele)
     # ZELO_VIVO_ESPERA_S (padrão 8): o stream do ao vivo fica aberto esse tempo depois que o
     # último painel sai. Painel que pede e cancela sem parar (aba oculta que pisca, rede
     # caindo, troca rápida de câmera) abria e fechava a conexão com o DVR a cada pedido; em
@@ -452,18 +501,24 @@ class Config:
             return (1, 1)
         return (self.detect_sub, self.display_sub)
 
+    def hosts_camera(self, channel: int) -> tuple[str, ...]:
+        """Endereços possíveis desta câmera, na ordem do .env (o 1º é o padrão). Ver rede.py."""
+        return self.hosts_por_camera.get(channel, self.hosts)
+
     def rtsp_url(self, channel: int, subtype: int) -> str:
         """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL.
-        Câmera com endereço próprio (ZELO_RTSP_<n>): subtype 0 = a 1ª URL, outro = a 2ª."""
+        Câmera com endereço próprio (ZELO_RTSP_<n>): subtype 0 = a 1ª URL, outro = a 2ª.
+        Endereço: o que o rede.py escolheu, senão o que a busca achou, senão o do .env."""
         propria = self.urls.get(channel)
         if propria:
             url = propria[0] if subtype == 0 else propria[1]
-            achado = self.enderecos.get(channel)
+            achado = self.escolhidos.get(channel) or self.enderecos.get(channel)
             return troca_host(url, achado) if achado else url
         auth = f"{self.user}:{self.password}@" if self.password else ""
         canal_dvr = self.cameras.get(channel, (channel, ""))[0]
+        host = self.escolhidos.get(channel) or self.host
         return (
-            f"rtsp://{auth}{self.host}:{self.rtsp_port}"
+            f"rtsp://{auth}{host}:{self.rtsp_port}"
             f"/cam/realmonitor?channel={canal_dvr}&subtype={subtype}"
         )
 
@@ -501,8 +556,14 @@ def load_config() -> Config:
     urls = {n: u for n, u in urls.items() if n in cameras}
     busca = _busca(urls)
     channels = len(cameras)
+    hosts = _lista_hosts(os.environ.get("DVR_HOST", ""))
+    rede_modo = os.environ.get("ZELO_REDE", "automatico").strip().lower()
     return Config(
-        host=os.environ.get("DVR_HOST", ""),
+        host=hosts[0] if hosts else "",
+        hosts=hosts,
+        hosts_por_camera=_hosts_camera(cameras, urls, hosts),
+        escolhidos={},
+        rede_modo=rede_modo if rede_modo in ("automatico", "local", "externa") else "automatico",
         user=os.environ.get("DVR_USER", "admin"),
         password=os.environ.get("DVR_PASSWORD", ""),
         channels=channels,

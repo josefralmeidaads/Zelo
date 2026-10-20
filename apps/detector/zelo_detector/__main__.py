@@ -9,9 +9,9 @@ import sys
 import threading
 import time
 
-from . import busca, perfil
+from . import busca, perfil, rede
 from .camera import Canal, ChannelState, emit
-from .config import arquivo_enderecos, load_config
+from .config import arquivo_enderecos, arquivo_rede, load_config
 from .dianoite import Dia, Seletor, SobDemanda
 from .fps import Regente
 from .recursos import Recursos
@@ -224,6 +224,15 @@ def _read_commands(
         elif tipo == "buscar":
             # Botão do painel: procurar de novo a câmera que mudou de endereço (busca.py).
             busca.pede(msg.get("channel"), manual=True)
+        elif tipo == "redeModo" and rede.ativo is not None:
+            # Painel: Local · Automático · Externa (rede.py). Trocar o modo manda sondar de
+            # novo — é a sonda que diz por onde cada câmera responde agora.
+            mudou = rede.ativo.define_modo(msg.get("modo"))
+            if mudou or msg.get("sondar"):
+                rede.ativo.pede_todas(manual=True)
+            rede.ativo.avisa()
+            if mudou:
+                print(f"[detector] rede: modo {rede.ativo.modo}", file=sys.stderr)
         elif tipo == "chave":
             # Um painel econômico entrou numa câmera: se ela é recodificada aqui, quadro-chave já.
             canal = canais.get(msg.get("channel"))
@@ -286,6 +295,14 @@ def main() -> int:
 
     if cfg.busca:
         busca.ativo = busca.Buscador(cfg, emit, arquivo_enderecos())
+    # Rede (rede.py): escolhe o endereço de cada câmera e diz por onde ela responde. Carrega a
+    # escolha anterior na hora (sem sonda) para as câmeras subirem já no endereço que valia.
+    rede.ativo = rede.Rede(cfg, emit, arquivo_rede(), cfg.rede_modo)
+    # Na partida só sonda quem tem mais de um endereço: quem tem um só não tem o que escolher
+    # (e o desvio, se houver, aparece na primeira falha). Em segundo plano, não segura nada.
+    for ch in cfg.cameras:
+        if len(cfg.hosts_camera(ch)) > 1:
+            rede.ativo.pede(ch)
     canais: dict[int, Canal] = {}
     for ch in range(1, cfg.channels + 1):
         # Padrão até o gateway mandar o estado salvo: detecção nas primeiras 4.

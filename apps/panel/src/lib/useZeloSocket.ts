@@ -8,6 +8,7 @@ import {
   type ChannelPhase,
   type BuscaMsg,
   type RecursosEstado,
+  type RedeEstado,
   type VideoNormal,
   type ChannelStats,
   type ClientMsg,
@@ -54,6 +55,9 @@ export interface ZeloState {
   // Quadros por segundo do ao vivo normal: a escolha (auto ou fixo) e o teto de agora.
   fps: VideoNormal | null;
   recursos: RecursosEstado | null;
+  // Rede das câmeras: modo escolhido e onde cada uma está sendo encontrada. Vale para a
+  // MÁQUINA que lê as câmeras — este aparelho pode estar em outra rede e nada muda para ele.
+  rede: RedeEstado | null;
   ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
   busca: Record<number, BuscaMsg>; // último estado da busca de cada uma
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
@@ -107,6 +111,7 @@ export function useZeloSocket() {
     busca: {},
     fps: null,
     recursos: null,
+    rede: null,
     ignorado: null,
     alarmeDisponivel: false,
     h264Disponivel: false,
@@ -228,6 +233,7 @@ export function useZeloSocket() {
                 comAnimais: msg.animais ?? [],
                 fps: msg.fps ?? null,
                 recursos: msg.recursos ?? null,
+                rede: msg.rede ?? null,
               };
             case "fps":
               return s.fps
@@ -243,6 +249,11 @@ export function useZeloSocket() {
                     },
                   }
                 : s;
+            case "rede":
+              return {
+                ...s,
+                rede: { modo: msg.modo, cameras: msg.cameras, sondando: msg.sondando, quando: msg.quando },
+              };
             case "recursos":
               return { ...s, recursos: { modo: msg.modo, preset: msg.preset, escolha: msg.escolha, motivo: msg.motivo } };
             case "ignorado":
