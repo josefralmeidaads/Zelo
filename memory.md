@@ -1,4 +1,4 @@
-# Memória do Zelo — licença mensal e rodadas de 15–17/10/2026
+# Memória do Zelo — licença mensal e rodadas de 15–20/10/2026
 
 Arquivo para **continuar este trabalho em outra máquina ou outra sessão do Claude Code**. Leia também
 `CLAUDE.md` (regras e estado vigente). Branches: `etapa_final` (produção), `feat/auditoria` (auditoria,
@@ -43,6 +43,83 @@ de regerar os PDFs**, nessa ordem.
 - `ZELO SECURY (REINICIAR)` — só quando algo está errado; 5 passos em português, ~20 s.
 - **Não existe ícone para LIGAR:** o Zelo sobe sozinho ao entrar no Windows. Recriar os três:
   `powershell -ExecutionPolicy Bypass -File scripts\make-shortcuts.ps1`.
+
+## REDE LOCAL × TAILSCALE (20/10/2026) — branch `feat/rede-local`
+
+Relatório: `docs/relatorio-2026-10-20-rede-local.md`. Spec: `docs/specs/rede-local.md`.
+Volta: tag **`backup/2026-10-20-antes-rede-local`**. Commits: `05f5309` (modo de rede),
+`ad36557` (rota automática), `e99113c` + `e3241bc` (permissão da tarefa), `4dc385c` (resultado).
+
+### O relato e as DUAS causas
+
+> "De fora funciona; com o notebook dentro da rede local das câmeras, os canais 1 a 4 não."
+
+1. **Endereço morto no `.env`**: o DVR alterna `.30`/`.31` por DHCP e o `.env` tinha `.30` fixo.
+   Os canais 1–4 ficaram 36 min em erro enquanto o DVR respondia em `.31` (porta 554 abria em
+   5 ms e entregava vídeo em 225 ms; `.30` não abria nada).
+2. **A rota do Tailscale ganha da placa de rede**: interface do túnel tem métrica 5, a placa
+   35/40, e um `/32` anunciado por subnet router ganha de qualquer rede local. Medido: DVR em
+   28,1 ms pelo túnel contra 14,7 ms preso na placa; as câmeras 6 e 7 (`192.168.1.103/104`),
+   na MESMA rede do notebook, também saíam pelo túnel. Efeito: dependiam do PC do escritório
+   estar ligado — e ele é desligado à noite.
+
+### O que entrou (software)
+
+- `DVR_HOST` e `ZELO_HOSTS_<n>` aceitam **lista de endereços**; `detector/rede.py` sonda (o
+  mesmo DESCRIBE do `busca.py`) e escolhe, preferindo o caminho que não passa pelo túnel.
+- Painel: **Ajustes > Rede das câmeras** (Local · Automático · Externa). É **modo da máquina
+  que lê as câmeras**, nunca do aparelho que assiste — o celular pode estar em 4G e nada muda
+  para ele. Nenhum modo derruba câmera: a regra é de preferência, com reserva para qualquer
+  endereço que responda.
+- Estado em `.zelo-rede.json` (fora do git, como o `.zelo-estado.json`).
+- Custo: nenhuma thread parada, 0,9 KB, URL do stream em 5,96 µs (era 5,97). A sonda só roda em
+  falha (2 seguidas), troca de modo, botão do painel e na partida de quem tem mais de um
+  endereço: 31 ms de CPU. **Câmera de um endereço só não leva sessão RTSP**, só olhada de porta.
+
+### O que entrou (Windows, aplicado pelo dono em 20/10)
+
+Tarefa **"Zelo rede"**, SYSTEM, privilégio alto, acordada por EVENTO (nada residente):
+ao ligar a máquina; eventos 10000/10001 de `Microsoft-Windows-NetworkProfile/Operational`
+(rede conecta/cai, ~16 por dia); e quando o Zelo pede (`gateway/src/rota.ts`, `schtasks /run`,
+no máximo um por minuto — é a rede de segurança contra rota velha).
+Decisor: `scripts/rede-rotas.mjs` (Node: abre em ~40 ms contra ~500 ms do PowerShell; perguntas
+em paralelo, 6,6 s → 1,6 s, 45 ms de CPU). Ele só põe rota para endereço que **respondeu direto
+agora**, **confere depois de pôr e tira se não entregar**, não deixa rota persistente e desfaz
+tudo em qualquer erro.
+
+```
+powershell -File scripts\instala-rede-local.ps1 -Instalar -ComMetrica   # administrador
+powershell -File scripts\instala-rede-local.ps1 -Remover                # desfaz TUDO
+```
+
+### Três armadilhas que custaram rodadas (não repetir)
+
+1. **FFmpeg/PyAV ignoram `localaddr` no RTSP** (testado com endereço sem rota: abriu assim
+   mesmo). Não dá para o programa escolher a saída; só rota resolve.
+2. **Tarefa de SYSTEM é fechada**: o gateway levava "Acesso negado" no `schtasks /run`. Precisa
+   de `SetSecurityDescriptor` na tarefa (`D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;<SID do dono>)`).
+   `RegisterTaskDefinition` espera OBJETO, não XML — para XML é `RegisterTask`. E **pôr SYSTEM
+   como DONO dá `0x8007051B`**: não mexa no dono, só na lista de permissões.
+3. **Rota de host não resolve `/32`**: ganha de `/24` (o caso do DVR), mas contra o `/32` que o
+   Tailscale anuncia para as câmeras 6 e 7 empata no tamanho e decide a métrica. Só baixando a
+   métrica das placas (`-ComMetrica`: Ethernet 2, Wi-Fi 3; originais em `.zelo-metricas.json`).
+   Rodar o instalador 2× não sobrescreve a métrica de origem (guarda só na primeira).
+
+### Antes × agora (produção, medido)
+
+| | manhã (antes) | tarde (depois) |
+|---|---|---|
+| câmeras com imagem | 4 de 8 | **8 de 8** |
+| média do ao vivo | 6,5 q/s | **14 q/s** |
+| canais 1–4 | erro há 36 min | 15,0 q/s, **caminho direto** |
+| câmeras 6 e 7 | pelo túnel | **caminho direto** |
+| 5 e 8 (chácara) | pelo túnel | pelo túnel (é o único caminho delas) |
+| desvios na `/saude` | — | **0** |
+
+### Pendente
+
+- A·B·B·A na pilha 4801 **depois das 19h** (o dono agenda) para o número de CPU com o mesmo
+  conjunto de câmeras dos dois lados. O custo do recurso já está medido acima; falta o carimbo.
 
 ## RODADA FINAL DE OTIMIZAÇÃO (17/10/2026, tarde) — branch `feat/otimizacao-final`
 
