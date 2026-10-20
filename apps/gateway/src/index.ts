@@ -65,6 +65,7 @@ import { ALVO_H264_MS, Fluxo } from "./fluxo.js";
 import { AlvoPainel, type Decisao } from "./alvo.js";
 import { achaEstado, gravaAtomico, guardaQuebrado, ondeProcurar } from "./estado.js";
 import { Espia } from "./espia.js";
+import * as rota from "./rota.js";
 import { Caminho, type Dica, LONGE_MS, PERTO_MS } from "./caminho.js";
 import { Licenca, chavePublica } from "./licenca.js";
 import { CHAVE_PUBLICA_LICENCA } from "./licenca-chave.js";
@@ -709,6 +710,9 @@ const locais = new Locais(
 );
 if (locais.configurado)
   logHora(`[local] vigiando ${Object.entries(config.locais).map(([n, c]) => `${n} (${c.join(",")})`).join(", ")}; aviso depois de ${config.localForaS} s fora`);
+// Uma pergunta só, na partida: existe a tarefa de rotas locais? Sem ela, o Zelo nunca mexe em
+// rota nem volta a perguntar (ver rota.ts e scripts/instala-rede-local.ps1).
+rota.procuraTarefa(logHora);
 // Vigia do alarme: o estado chega sozinho (sem "atualizar"). Lê a central a cada vigiaS com
 // algum painel visível; sem painel, a cada vigiaFundoS se há aparelho inscrito que quer o
 // aviso de armado/desarmado OU se alguma câmera avisa só com o alarme armado; sem nada disso,
@@ -1164,6 +1168,14 @@ detector.on("message", (msg: ServerMsg) => {
       if (a && a.host === c.host && a.caminho === c.caminho && a.desvio === c.desvio) continue;
       const desvio = c.desvio ? " (responde direto; está indo pelo Tailscale à toa)" : "";
       logHora(`[rede] câmera ${c.channel}: ${c.host} por ${c.caminho}${desvio}`);
+    }
+    // Com a tarefa de rotas instalada (opcional), peça para reavaliar quando houver o que
+    // consertar: câmera sem resposta (a rota pode ter ficado velha) ou dando a volta pelo
+    // túnel com caminho direto disponível. Sem a tarefa, isto não faz nada. Ver rota.ts.
+    const sem = msg.cameras.filter((c) => c.caminho === "sem").map((c) => c.channel);
+    const voltas = msg.cameras.filter((c) => c.desvio).map((c) => c.channel);
+    if (sem.length || voltas.length) {
+      rota.pede(sem.length ? `câmera ${sem.join(",")} sem resposta` : `câmera ${voltas.join(",")} dando a volta`, logHora);
     }
   }
   if (msg.type === "busca") {

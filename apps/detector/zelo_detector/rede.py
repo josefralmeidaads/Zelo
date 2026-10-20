@@ -137,14 +137,20 @@ class Resposta:
     desvio: bool = False  # vai pelo túnel, mas também responde direto
 
 
-def sonda(url: str, host: str, prazo: float = _PRAZO_RTSP_S) -> Resposta:
-    """Pergunta a um endereço se ele é a câmera, e por onde se chega nele."""
+def sonda(url: str, host: str, prazo: float = _PRAZO_RTSP_S, so_caminho: bool = False) -> Resposta:
+    """Pergunta a um endereço se ele é a câmera, e por onde se chega nele.
+
+    `so_caminho`: não abre RTSP, só olha a porta. É o que basta para a câmera que tem UM
+    endereço — não há o que escolher, só o que informar (vai direto ou dá a volta). Câmera
+    pequena não gosta de sessão RTSP a mais: a CareCam da chácara abre em 10 s quando a rede
+    dela está ruim, e o Zelo não vai piorar isso para contar uma coisa que já sabe.
+    """
     alvo = troca_host(url, host)
     porta = urlsplit(alvo).port or 554
     origem = origem_padrao(host)
     pelo_tunel = e_tunel(origem)
     comeco = time.perf_counter()
-    vivo = responde(alvo, prazo=prazo)
+    vivo = porta_abre(host, porta, prazo=prazo) if so_caminho else responde(alvo, prazo=prazo)
     ms = (time.perf_counter() - comeco) * 1000
     if not vivo:
         return Resposta(host, False, "sem", ms)
@@ -234,7 +240,10 @@ class Rede:
     def _roda(self, channel: int) -> None:
         try:
             url = self.cfg.urls.get(channel, ("", ""))[0] or self.cfg.rtsp_url(channel, 0)
-            respostas = [self._sonda(url, host) for host in self.candidatos(channel)]
+            hosts = self.candidatos(channel)
+            # Um endereço só: não há escolha a fazer, então nem abre RTSP (ver sonda()).
+            so_caminho = len(hosts) == 1
+            respostas = [self._sonda(url, host, so_caminho=so_caminho) for host in hosts]
             melhor = escolhe(self.modo, respostas)
             if melhor:
                 self.define(channel, melhor)

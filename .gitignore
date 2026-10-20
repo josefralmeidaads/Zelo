@@ -60,3 +60,9 @@ apps/detector/models/cache/
 .zelo-estado.json
 .zelo-estado.json.*
 .zelo-backup/
+
+# Rede: endereço em vigor de cada câmera (rede.py) e as rotas locais que o Zelo pôs
+# (rede-rotas.mjs). Dado da MÁQUINA e do momento — commitar isto levaria o endereço de uma
+# máquina para outra e faria o Zelo subir procurando câmera no lugar errado.
+.zelo-rede.json
+.zelo-rotas-locais.json

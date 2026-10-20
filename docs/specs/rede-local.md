@@ -75,14 +75,52 @@ partida, só para câmera com mais de um endereço. Descobrir a origem da rota p
 pacote (UDP `connect`); o teste de caminho direto é um TCP na porta, não um stream. No caminho do
 vídeo entrou **uma consulta a dicionário** por abertura de stream (`Config.rtsp_url`).
 
+### A sonda não incomoda câmera frágil
+
+Câmera com **um endereço só** não tem escolha a fazer: a sonda olha a porta e o caminho, e
+**não abre sessão RTSP**. Isso veio de um susto de 20/10: a CareCam da chácara estava levando
+10,6 s para abrir e entregando 0,4 q/s (medido com um leitor independente do Zelo, com o túnel
+em 3 ms — ou seja, problema da câmera/rede de lá, não do Zelo), e não faz sentido o Zelo pôr
+mais uma sessão numa câmera assim para contar uma coisa que ele já sabe. RTSP só onde há mais
+de um endereço e, portanto, uma escolha real.
+
+## Fazer sozinho: a tarefa "Zelo rede" (opcional)
+
+O conserto de verdade do desvio é uma **rota de host**, e escrever rota exige administrador —
+que o Zelo não tem, de propósito. A saída é uma tarefa separada, minúscula, com privilégio
+alto, que o **Windows acorda** (`scripts/instala-rede-local.ps1 -Instalar`, uma vez):
+
+| acorda quando | para quê |
+|---|---|
+| a máquina liga | sobe com a rota certa, antes de qualquer usuário entrar |
+| uma rede conecta (evento 10000) | chegou na rede das câmeras → aplica |
+| uma rede cai (evento 10001) | saiu da rede → desfaz |
+| o Zelo pede (`schtasks /run`) | câmera sem resposta ou dando a volta → reavalia |
+
+O último é a rede de segurança: um programa **sem** privilégio pode mandar executar uma tarefa
+que **tem** privilégio. Então o gateway (`gateway/src/rota.ts`) pede a reavaliação quando o
+detector relata câmera sem resposta ou com desvio — e o decisor, que confere antes e depois de
+mexer, tira a rota que não entrega. Sem esse gatilho a rota velha poderia esconder o Tailscale
+até a próxima mudança de rede; com ele, a janela é de segundos.
+
+Quem decide é `scripts/rede-rotas.mjs` (Node, não PowerShell: abre em ~40 ms em vez de ~500 ms).
+Regras que ele nunca quebra: só põe rota para endereço que **respondeu direto agora**; confere
+depois de pôr e **tira na hora** se o caminho novo não entregar; as rotas não são persistentes;
+e qualquer surpresa desfaz tudo e sai.
+
+Custo: **nada parado** — nenhum processo de pé, nenhuma verificação de tempos em tempos. Cada
+acordada são ~1,6 s de relógio e ~45 ms de CPU (as perguntas vão todas de uma vez; em fila eram
+6,6 s). No gateway: uma pergunta na partida (57 ms de relógio, 16 ms de CPU) para saber se a
+tarefa existe — sem ela, o recurso fica inerte e nunca mais pergunta nada. E, no máximo, um
+pedido por minuto.
+
 ## O que o Zelo NÃO faz (decisão do dono)
 
-Quando a câmera está ao lado e o túnel está no caminho, quem resolve de verdade é uma **rota de
-host** no Windows — e isso exige administrador. A tarefa "Zelo" roda com privilégio limitado
-(`RunLevel: Limited`), de propósito. Então o Zelo **aponta** o desvio e deixa o conserto com o
-dono: `scripts/rede-local.ps1` (mostra o que muda, guarda o estado anterior em `medicoes/` e tem
-`-Desfazer`). Sem ele, "Local" continua valendo para a **escolha do endereço**, que é o que
-resolveu o caso de 20/10.
+O Zelo **nunca** mexe em rota por conta própria, e nunca ganha privilégio de administrador. Ele
+só aponta o desvio e, no máximo, **pede** à tarefa acima — que só existe se o dono a tiver
+criado. Sem a tarefa, "Local" continua valendo para a **escolha do endereço**, que é o que
+resolveu o caso de 20/10. Para mexer na mão: `scripts/rede-local.ps1` (prévia, `-Aplicar`,
+`-Desfazer`; guarda o estado anterior em `medicoes/`).
 
 ## Variáveis
 
@@ -99,5 +137,7 @@ dados, fora do `.env`. Endereço que saiu do `.env` não volta: o `.env` manda.
 
 ```bash
 node scripts/bateria/rede-modo.mjs          # ponta a ponta: gateway + detector falso + 3 painéis
+node scripts/rede-rotas.mjs                 # prévia do decisor de rotas, sem mudar nada
 cd apps/detector && PYTHONPATH=. .venv/Scripts/python tests/test_rede.py
+cd apps/gateway  && pnpm test               # inclui test/rota.test.ts (o pedido é raro e opcional)
 ```

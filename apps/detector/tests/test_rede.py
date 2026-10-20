@@ -187,7 +187,7 @@ def test_sonda_so_roda_uma_por_camera_e_respeita_o_intervalo():
         r = rede.Rede(c, lambda _m: None, Path(pasta) / "r.json")
         vistos: list[str] = []
 
-        def falsa(url: str, host: str, prazo: float = 4.0) -> rede.Resposta:
+        def falsa(url: str, host: str, prazo: float = 4.0, so_caminho: bool = False) -> rede.Resposta:
             vistos.append(host)
             return _r(host, "direto" if host.endswith(".30") else "tailscale")
 
@@ -208,7 +208,7 @@ def test_sonda_que_estoura_nao_derruba_o_detector():
         c = _cfg()
         r = rede.Rede(c, lambda _m: None, Path(pasta) / "r.json")
 
-        def explode(url: str, host: str, prazo: float = 4.0) -> rede.Resposta:
+        def explode(url: str, host: str, prazo: float = 4.0, so_caminho: bool = False) -> rede.Resposta:
             raise OSError("rede sumiu")
 
         r._sonda = explode
@@ -263,6 +263,28 @@ def test_fontes_locais_nao_incluem_tailscale_nem_loopback():
     for ip in rede.fontes_locais():
         assert not rede.e_tunel(ip)
         assert not ip.startswith(("127.", "169.254."))
+
+
+def test_camera_de_um_endereco_so_nao_abre_rtsp():
+    """Nao ha o que escolher: olhar a porta basta, e camera pequena (a CareCam da chacara)
+    nao leva sessao RTSP a mais por uma informacao que o Zelo ja tem."""
+    with tempfile.TemporaryDirectory() as pasta:
+        c = _cfg(ZELO_RTSP_2="rtsp://u:p@192.168.1.104:554/sub")  # camera 2: um endereco so
+        r = rede.Rede(c, lambda _m: None, Path(pasta) / "r.json")
+        pedidos: list[tuple[str, bool]] = []
+
+        def falsa(url: str, host: str, prazo: float = 4.0, so_caminho: bool = False) -> rede.Resposta:
+            pedidos.append((host, so_caminho))
+            return _r(host, "tailscale")
+
+        r._sonda = falsa
+        r.pede(2, manual=True)
+        _parada(r)
+        assert pedidos == [("192.168.1.104", True)], "um endereco so = sem RTSP"
+        pedidos.clear()
+        r.pede(1, manual=True)  # canal do DVR: dois enderecos, aí sim pergunta o video
+        _parada(r)
+        assert [p[1] for p in pedidos] == [False, False]
 
 
 if __name__ == "__main__":
