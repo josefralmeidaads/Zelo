@@ -20,12 +20,46 @@
 param(
   [switch] $Instalar,
   [switch] $Remover,
+  [switch] $ComMetrica,   # ver "Métrica das placas", abaixo
   [string] $Nome = 'Zelo rede'
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
 $decisor = Join-Path $PSScriptRoot 'rede-rotas.mjs'
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+$marcaMetrica = Join-Path $raiz '.zelo-metricas.json'
+
+# ── Métrica das placas (-ComMetrica) ─────────────────────────────────────────────────────
+# Rota de host resolve quando o Tailscale anuncia a rede INTEIRA (/24): /32 é mais específico e
+# ganha. Não resolve quando ele anuncia a câmera sozinha (/32, como as câmeras 6 e 7 em 20/10):
+# aí empata no tamanho e decide a métrica — 5 do túnel contra 35/40 da placa. Baixar a métrica
+# da placa desempata. Medido em 20/10: nada mais empata hoje, então o efeito fica nessas rotas.
+# A métrica anterior de cada placa vai para .zelo-metricas.json e volta com -Remover.
+function AjustaMetricas {
+  $antes = @()
+  $i = 2
+  foreach ($nome in 'Ethernet', 'Wi-Fi') {
+    $ip = Get-NetIPInterface -InterfaceAlias $nome -AddressFamily IPv4 -ErrorAction SilentlyContinue
+    if (-not $ip) { continue }
+    $antes += [pscustomobject]@{ alias = $nome; metrica = $ip.InterfaceMetric; automatica = "$($ip.AutomaticMetric)" }
+    Set-NetIPInterface -InterfaceAlias $nome -AddressFamily IPv4 -InterfaceMetric $i
+    Write-Output ("  {0,-10} métrica {1} -> {2}" -f $nome, $ip.InterfaceMetric, $i)
+    $i++   # Ethernet 2, Wi-Fi 3: a ordem entre elas continua a mesma de antes
+  }
+  if ($antes) { @{ quando = (Get-Date).ToString('s'); placas = $antes } | ConvertTo-Json -Depth 4 | Out-File $marcaMetrica -Encoding utf8 }
+}
+
+function VoltaMetricas {
+  if (-not (Test-Path $marcaMetrica)) { return }
+  foreach ($p in (Get-Content $marcaMetrica -Raw | ConvertFrom-Json).placas) {
+    try {
+      if ($p.automatica -eq 'Enabled') { Set-NetIPInterface -InterfaceAlias $p.alias -AddressFamily IPv4 -AutomaticMetric Enabled }
+      else { Set-NetIPInterface -InterfaceAlias $p.alias -AddressFamily IPv4 -InterfaceMetric $p.metrica }
+      Write-Output "  $($p.alias): métrica de volta ao que era"
+    } catch { Write-Output "  $($p.alias): não deu para voltar a métrica ($($_.Exception.Message))" }
+  }
+  Remove-Item $marcaMetrica -Force
+}
 
 function Elevado {
   ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -35,6 +69,7 @@ function Elevado {
 if ($Remover) {
   if (-not (Elevado)) { Write-Output 'Abra o PowerShell como administrador para remover.'; exit 1 }
   & node $decisor --desfazer
+  VoltaMetricas
   if (Get-ScheduledTask -TaskName $Nome -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $Nome -Confirm:$false
     Write-Output "tarefa '$Nome' removida"
@@ -55,6 +90,14 @@ Write-Output "  Acorda            : ao ligar a máquina; quando uma rede conecta
 Write-Output "                      ou cai (10001); e quando o Zelo pedir"
 Write-Output "  Parado            : nada rodando, nada verificando de tempos em tempos"
 Write-Output "  Desfazer          : powershell -File scripts\instala-rede-local.ps1 -Remover"
+if ($ComMetrica) {
+  Write-Output ''
+  Write-Output '  E TAMBÉM (-ComMetrica): métrica das placas Ethernet -> 2 e Wi-Fi -> 3.'
+  Write-Output '    Para quê: a câmera que o Tailscale anuncia sozinha (/32, como as 6 e 7) empata'
+  Write-Output '    com a rota local no tamanho, e aí quem decide é a métrica (5 do túnel contra'
+  Write-Output '    35/40 das placas). Baixar desempata. A ordem entre Ethernet e Wi-Fi não muda,'
+  Write-Output '    e nada mais empata hoje. Volta ao que era com -Remover.'
+}
 Write-Output ''
 
 if (-not $Instalar) {
@@ -113,17 +156,22 @@ $dono = (Get-ScheduledTask -TaskName 'Zelo' -ErrorAction SilentlyContinue).Princ
 if (-not $dono) { $dono = "$env:USERDOMAIN\$env:USERNAME" }
 try {
   $sid = (New-Object Security.Principal.NTAccount($dono)).Translate([Security.Principal.SecurityIdentifier]).Value
-  # SY/BA = SYSTEM e administradores mandam; GRGX = o dono só lê e executa.
-  $sddl = "O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;$sid)"
-  $xml = Export-ScheduledTask -TaskName $Nome
+  # SY/BA = SYSTEM e administradores mandam; GRGX = o dono só LÊ e EXECUTA (não altera a tarefa).
+  $sddl = "O:SYG:SYD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;$sid)"
   $svc = New-Object -ComObject Schedule.Service
   $svc.Connect()
-  # 6 = criar ou atualizar; 5 = entrar como conta de serviço (SYSTEM)
-  $svc.GetFolder('\').RegisterTaskDefinition($Nome, $xml, 6, 'SYSTEM', $null, 5, $sddl) | Out-Null
+  $svc.GetFolder('\').GetTask($Nome).SetSecurityDescriptor($sddl, 0)
   Write-Output "permissão dada a $dono para o Zelo poder pedir reavaliação (só ler e executar)"
 } catch {
   Write-Output "AVISO: não deu para liberar o pedido do Zelo ($($_.Exception.Message))."
   Write-Output "       A tarefa funciona pelos gatilhos do Windows; só a reavaliação sob demanda fica de fora."
+}
+
+# A métrica vai ANTES da primeira execução: é ela que decide o empate, então o decisor já põe
+# (e confere) as rotas que passaram a valer a pena.
+if ($ComMetrica) {
+  Write-Output 'métrica das placas:'
+  AjustaMetricas
 }
 
 # Confere agora, já, em vez de descobrir no dia em que a câmera cair.
