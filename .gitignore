@@ -65,4 +65,8 @@ apps/detector/models/cache/
 # (rede-rotas.mjs). Dado da MÁQUINA e do momento — commitar isto levaria o endereço de uma
 # máquina para outra e faria o Zelo subir procurando câmera no lugar errado.
 .zelo-rede.json
+# endereco que a busca achou e metricas das placas: sao ENDERECOS da rede do cliente
+# (o CLAUDE.md manda nunca commitar host), e estado da maquina, nao fonte
+.zelo-enderecos.json
+.zelo-metricas.json
 .zelo-rotas-locais.json

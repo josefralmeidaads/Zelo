@@ -319,7 +319,35 @@ Câmera Wi-Fi sem reserva no roteador troca de IP quando o roteador reinicia. Co
   `.env`) e o stream religa na tentativa seguinte. Achou no endereço de sempre → avisa que o
   problema é outro. Achou duas iguais → não troca.
 
-O MAC não entra na conta: de fora da rede da câmera ele não aparece (só dentro, por ARP).
+### Desempate pela placa de rede (29/10)
+
+O MAC entra na conta **quando aparece**: a máquina do Zelo está na mesma rede das câmeras do
+escritório (`192.168.1.102`), e ali a tabela ARP diz quem é quem. `ZELO_MAC_<n>` resolve dois
+casos que antes paravam a busca em "varias", sem custo nenhum quando não há busca rodando:
+
+- **a mesma câmera em dois endereços.** A Recanto atendia no `.10` (DHCP novo) e no `.104`
+  (o antigo) ao mesmo tempo: dois achados, um aparelho só. Placas iguais → escolhe e segue;
+  placas diferentes → continua sendo "duas câmeras iguais, não troco";
+- **duas câmeras com a mesma senha**, que o teste de vídeo não separa.
+
+A placa também é um **atalho**: antes de varrer a faixa, a busca olha se a máquina já sabe onde
+essa placa está (a câmera fala sozinha na rede). Medido em 29/10, as duas câmeras do escritório:
+**12,7 s → 1,3 s**, e o custo em CPU do detector caiu de ~2 s para ~0,2 s por câmera por busca.
+Fora da rede da câmera a tabela vem vazia e tudo funciona como antes, só pelo vídeo.
+
+O endereço achado **entra na frente da lista da sonda de rede** (`rede.py`) e apaga a escolha
+dela para aquele canal. Sem isso (medido em 29/10) a sonda escolhia entre endereços do `.env`
+que podem não existir mais, e o painel mostrava o endereço velho enquanto o vídeo vinha do novo.
+
+### Onde se mexe nisso
+
+- **Painel → Ajustes → "Endereço das câmeras":** o endereço de cada uma, o resultado da última
+  busca, **Procurar** por câmera, **Procurar todas agora** e a chave **"Procurar sozinho quando a
+  câmera sumir"** (guardada no estado; desligada, só o botão procura).
+- **Terminal:** `node scripts/busca-camera.mjs` lista; `… 6` ou `… todas` procura; `… auto on|off`
+  liga e desliga a procura sozinha. Fala com o gateway que já está no ar, como um painel — não
+  sobe processo nem mexe na produção. Serve para quem entrou por SSH, sem painel na frente.
+
 **A faixa tem de ser só da câmera.** Como a chácara e o escritório usam `10.0.0.x`, uma busca
 em `10.0.0.0/24` iria para a rede do DVR. Por isso a faixa da chácara é a do **4via6** do
 Tailscale (`fd7a:115c:a1e0:b1a:0:2:a00:0/120` = `10.0.0.0/24` do "site 2"), que a TV box
@@ -327,7 +355,10 @@ precisa anunciar além do `/32`. **Pendente:** essa rota ainda não foi criada n
 caminho 4via6 pelo Android não foi testado; sem ela a busca não tem onde procurar. A saída
 mais simples continua sendo a reserva de DHCP no roteador da chácara.
 
-Testes: `apps/detector/tests/test_busca.py` (câmera RTSP de mentira com senha em 127.0.0.x).
+Testes: `apps/detector/tests/test_busca.py` (câmera RTSP de mentira com senha em 127.0.0.x), 17
+casos, incluindo o atalho pela tabela ARP, a mesma câmera em dois endereços e a precedência
+sobre a sonda de rede. Prova em rede de verdade (29/10): com o `.env` apontando para um
+endereço morto, o Zelo achou a câmera 7 sozinho em 33 s e voltou a transmitir.
 
 ## O que foi medido sem a câmera (12/10)
 Bateria de 8 câmeras com as câmeras 1 (detectando, com avisos e zonas) e 5 (só ao vivo) como

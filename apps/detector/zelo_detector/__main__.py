@@ -222,8 +222,16 @@ def _read_commands(
             _aplica_recursos(canais, recursos)
             print(f"[detector] recursos: {recursos.estado()}", file=sys.stderr)
         elif tipo == "buscar":
-            # Botão do painel: procurar de novo a câmera que mudou de endereço (busca.py).
-            busca.pede(msg.get("channel"), manual=True)
+            # Botão do painel ou do terminal: procurar de novo a câmera que mudou de endereço
+            # (busca.py). Canal 0 = todas as que têm faixa configurada.
+            if msg.get("channel"):
+                busca.pede(msg.get("channel"), manual=True)
+            else:
+                busca.pede_todas(manual=True)
+        elif tipo == "buscaAuto":
+            # Chave em Ajustes: deixar (ou não) o Zelo procurar sozinho a câmera que sumiu.
+            if busca.define_auto(msg.get("ligado") is not False):
+                print(f"[detector] busca sozinha: {'ligada' if busca.ativo and busca.ativo.auto else 'desligada'}", file=sys.stderr)
         elif tipo == "redeModo" and rede.ativo is not None:
             # Painel: Local · Automático · Externa (rede.py). Trocar o modo manda sondar de
             # novo — é a sonda que diz por onde cada câmera responde agora.

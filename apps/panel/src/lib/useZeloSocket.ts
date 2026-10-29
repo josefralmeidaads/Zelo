@@ -60,6 +60,8 @@ export interface ZeloState {
   rede: RedeEstado | null;
   ignorado: { evento: string; ok: boolean } | null; // resposta ao "não é pessoa/veículo" de um aviso
   busca: Record<number, BuscaMsg>; // último estado da busca de cada uma
+  buscaFaixa: Record<number, string>; // onde cada uma é procurada ("192.168.1.0/24")
+  buscaAuto: boolean; // o Zelo procura sozinho quando a câmera some
   alarme: AlarmeMsg | null; // último estado que a central disse (do gateway)
   agenda: AgendaMsg | null; // agenda do alarme (do gateway)
   avisos: AvisosMsg | null; // avisos no celular: câmeras marcadas e chave VAPID
@@ -109,6 +111,8 @@ export function useZeloSocket() {
     comAnimais: [],
     redeLenta: lembraRedeLenta(),
     busca: {},
+    buscaFaixa: {},
+    buscaAuto: true,
     fps: null,
     recursos: null,
     rede: null,
@@ -230,6 +234,8 @@ export function useZeloSocket() {
                 h264Disponivel: msg.h264 === true,
                 nomes: msg.nomes ?? {},
                 comBusca: msg.busca ?? [],
+                buscaFaixa: msg.buscaFaixa ?? {},
+                buscaAuto: msg.buscaAuto !== false,
                 comAnimais: msg.animais ?? [],
                 fps: msg.fps ?? null,
                 recursos: msg.recursos ?? null,
@@ -269,6 +275,8 @@ export function useZeloSocket() {
             }
             case "busca":
               return { ...s, busca: { ...s.busca, [msg.channel]: msg } };
+            case "buscaAuto":
+              return { ...s, buscaAuto: msg.ligado };
             case "modo":
               return { ...s, modo: msg.modo };
             case "estado":

@@ -181,6 +181,26 @@ def _busca(urls: dict[int, tuple[str, str]]) -> dict[int, str]:
     return out
 
 
+def _macs(urls: dict[int, tuple[str, str]]) -> dict[int, str]:
+    """ZELO_MAC_<n>="7C:AA:DE:0B:17:A5": a placa de rede da câmera n, só para a busca desempatar.
+    Dois endereços podem responder igual — duas câmeras com a mesma senha, ou a mesma câmera
+    atendendo no IP novo do DHCP e no antigo ao mesmo tempo. Sem isto a busca via "varias" e
+    desistia (23/10: a Recanto respondia no .10 e no .104). Vale só dentro da rede da câmera,
+    que é onde o MAC aparece; de fora o campo é ignorado e a busca decide pelo vídeo, como antes."""
+    out: dict[int, str] = {}
+    for n in urls:
+        mac = normaliza_mac(os.environ.get(f"ZELO_MAC_{n}", ""))
+        if mac:
+            out[n] = mac
+    return out
+
+
+def normaliza_mac(texto: str) -> str:
+    """"7C:AA:DE:0B:17:A5" ou "7c-aa-de-0b-17-a5" -> "7caade0b17a5"; "" se não for um MAC."""
+    so = re.sub(r"[^0-9a-f]", "", texto.strip().lower())
+    return so if len(so) == 12 else ""
+
+
 def arquivo_enderecos() -> Path:
     """Endereços achados pela busca. Fica com os outros dados (ZELO_DADOS ou a raiz), fora
     do .env: o .env continua sendo só do usuário."""
@@ -251,6 +271,7 @@ class Config:
     urls: dict[int, tuple[str, str]]  # câmera fora do DVR -> (url da detecção, url do ao vivo)
     segredos: tuple[str, ...]  # senhas das URLs próprias (só para mascarar)
     busca: dict[int, str]  # câmera -> faixa onde procurá-la se mudar de endereço (busca.py)
+    macs: dict[int, str]  # câmera -> placa de rede (ZELO_MAC_<n>), só para a busca desempatar
     enderecos: dict[int, str]  # câmera -> endereço achado pela busca (muda com o Zelo no ar)
     # Rede (20/10, rede.py): endereços possíveis de cada câmera e o que está valendo agora.
     # `hosts` é o DVR_HOST inteiro (pode ter mais de um endereço); `host` é o primeiro, que
@@ -502,8 +523,14 @@ class Config:
         return (self.detect_sub, self.display_sub)
 
     def hosts_camera(self, channel: int) -> tuple[str, ...]:
-        """Endereços possíveis desta câmera, na ordem do .env (o 1º é o padrão). Ver rede.py."""
-        return self.hosts_por_camera.get(channel, self.hosts)
+        """Endereços possíveis desta câmera, na ordem do .env (o 1º é o padrão). Ver rede.py.
+
+        O endereço que a busca achou entra na FRENTE e vira o padrão. Sem isso (29/10) a sonda
+        de rede escolhia entre endereços do .env que podem não existir mais — e o painel mostrava
+        o endereço velho enquanto o vídeo vinha do novo."""
+        base = self.hosts_por_camera.get(channel, self.hosts)
+        achado = self.enderecos.get(channel)
+        return (achado, *(h for h in base if h != achado)) if achado else base
 
     def rtsp_url(self, channel: int, subtype: int) -> str:
         """URL RTSP do canal (padrão Intelbras/Dahua). Senha embutida na URL.
@@ -571,6 +598,7 @@ def load_config() -> Config:
         urls=urls,
         segredos=_senhas(urls),
         busca=busca,
+        macs=_macs(urls),
         enderecos=_enderecos(busca),
         vivo_espera_s=max(0.0, _float("ZELO_VIVO_ESPERA_S", 8.0)),
         vivo_folga=max(0.0, _float("ZELO_VIVO_FOLGA", 2.0)),

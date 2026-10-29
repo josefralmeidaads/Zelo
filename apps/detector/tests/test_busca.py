@@ -76,7 +76,7 @@ class CameraFalsa(threading.Thread):
 
 def _cfg(pasta: str, **extra: str) -> config.Config:
     for k in list(os.environ):
-        if k.startswith(("ZELO_RTSP_", "ZELO_CAMERA_", "ZELO_ARQUIVO_", "ZELO_BUSCA_")):
+        if k.startswith(("ZELO_RTSP_", "ZELO_CAMERA_", "ZELO_ARQUIVO_", "ZELO_BUSCA_", "ZELO_MAC_")):
             del os.environ[k]
     os.environ.update(BASE | {"ZELO_DADOS": pasta} | extra)
     return config.load_config()
@@ -164,7 +164,7 @@ def test_nao_acha_duas_iguais_e_intervalo_da_automatica():
         c = _cfg(pasta, ZELO_RTSP_5="rtsp://admin:x@127.0.0.2:9/main", ZELO_BUSCA_5="127.0.0.0/29")
         eventos: list[dict] = []
         b = busca.Buscador(c, eventos.append, None)
-        b._procura = lambda url, faixa: []
+        b._procura = lambda url, faixa, mac="": []
         assert b.pede(5, agora=1000.0)
         _espera(eventos, "nao_achou")
         assert not c.enderecos
@@ -175,12 +175,12 @@ def test_nao_acha_duas_iguais_e_intervalo_da_automatica():
         assert b.pede(5, agora=1000.0 + busca.AUTO_CADA_S + 1)
         time.sleep(0.2)
         eventos.clear()
-        b._procura = lambda url, faixa: ["127.0.0.4", "127.0.0.6"]
+        b._procura = lambda url, faixa, mac="": ["127.0.0.4", "127.0.0.6"]
         assert b.pede(5, manual=True)
         assert _espera(eventos, "varias")["quantas"] == 2 and not c.enderecos  # não escolhe no escuro
         # uma busca de cada vez por câmera
         solta = threading.Event()
-        b._procura = lambda url, faixa: solta.wait(5) and []
+        b._procura = lambda url, faixa, mac="": solta.wait(5) and []
         time.sleep(0.1)
         assert b.pede(5, manual=True) and not b.pede(5, manual=True)
         solta.set()
@@ -195,6 +195,153 @@ def test_so_camera_com_faixa_tem_busca():
         c = _cfg(pasta, ZELO_RTSP_5="rtsp://admin:x@127.0.0.2:9/main", ZELO_BUSCA_5="10.0.0.0/16", ZELO_BUSCA_1="10.0.0.0/24")
         assert not c.busca
         assert busca.pede(5) is False  # sem buscador ligado, o stream não faz nada
+
+
+def test_mac_le_qualquer_formato_e_ignora_lixo():
+    assert config.normaliza_mac("7C:AA:DE:0B:17:A5") == "7caade0b17a5"
+    assert config.normaliza_mac(" 7c-aa-de-0b-17-a5 ") == "7caade0b17a5"
+    assert config.normaliza_mac("7caade0b17a5") == "7caade0b17a5"
+    for lixo in ("", "7C:AA:DE:0B:17", "sem mac nenhum", "ZZ:AA:DE:0B:17:A5"):
+        assert config.normaliza_mac(lixo) == ""
+
+
+def test_tabela_arp_le_as_duas_formas_e_pula_difusao():
+    saida = chr(10).join(
+        [
+            "Interface: 192.168.1.102 --- 0x5",
+            "  Endereco IP           Endereco fisico       Tipo",
+            "  192.168.1.68          7c-aa-de-0b-17-a5     dinamico",
+            "  192.168.1.255         ff-ff-ff-ff-ff-ff     estatico",
+            "? (192.168.1.10) at 48:9a:5b:cb:cc:1a [ether] on eth0",
+            "  linha sem nada",
+        ]
+    )
+
+    class _Saida:
+        stdout = saida
+
+    antes = busca.subprocess.run
+    busca.subprocess.run = lambda *a, **k: _Saida()
+    try:
+        tabela = busca.vizinhos()
+    finally:
+        busca.subprocess.run = antes
+    # a difusao (ff:ff:...) fica de fora: nao e camera nenhuma
+    assert tabela == {"192.168.1.68": "7caade0b17a5", "192.168.1.10": "489a5bcbcc1a"}
+
+
+def test_mesma_camera_em_dois_enderecos_nao_vira_varias():
+    """A Recanto atendia no .10 e no .104 ao mesmo tempo (23/10): e um aparelho so, e a busca
+    precisa escolher em vez de desistir. Duas CAMERAS diferentes continuam parando a troca."""
+    with tempfile.TemporaryDirectory() as pasta:
+        c = _cfg(pasta, ZELO_RTSP_5="rtsp://admin:x@127.0.0.2:9/main", ZELO_BUSCA_5="127.0.0.0/29")
+        eventos: list[dict] = []
+        b = busca.Buscador(c, eventos.append, None)
+        b._procura = lambda url, faixa, mac="": ["127.0.0.4", "127.0.0.6"]
+        antes = busca.vizinhos
+        busca.vizinhos = lambda: {"127.0.0.4": "aa" * 6, "127.0.0.6": "aa" * 6}
+        try:
+            assert b.pede(5, manual=True)
+            assert _espera(eventos, "achou")["endereco"] == "127.0.0.4"
+            assert c.enderecos == {5: "127.0.0.4"}
+            # placas diferentes: sao duas cameras, e ai nao escolhe no escuro
+            eventos.clear()
+            c.enderecos.clear()
+            busca.vizinhos = lambda: {"127.0.0.4": "aa" * 6, "127.0.0.6": "bb" * 6}
+            assert b.pede(5, manual=True)
+            assert _espera(eventos, "varias")["quantas"] == 2 and not c.enderecos
+        finally:
+            busca.vizinhos = antes
+
+
+def test_mac_no_env_separa_duas_cameras_de_mesma_senha():
+    """Duas cameras iguais na mesma rede (mesma senha, mesmo caminho): sem ZELO_MAC_<n> a busca
+    acha as duas e nao troca; com a placa dela, acha so a dela."""
+    cam = CameraFalsa("127.0.0.5")
+    gemea = CameraFalsa("127.0.0.6", porta=cam.porta)  # mesma senha e mesmo caminho
+    with tempfile.TemporaryDirectory() as pasta:
+        try:
+            url = _url("127.0.0.2", cam.porta)
+            c = _cfg(pasta, ZELO_RTSP_5=url, ZELO_BUSCA_5="127.0.0.0/29")
+            assert not c.macs
+            assert sorted(busca.procura(url, "127.0.0.0/29")) == ["127.0.0.5", "127.0.0.6"]
+            antes = busca.vizinhos
+            busca.vizinhos = lambda: {"127.0.0.5": "7caade0b17a5", "127.0.0.6": "489a5bcbcc1a"}
+            try:
+                assert busca.procura(url, "127.0.0.0/29", mac="7caade0b17a5") == ["127.0.0.5"]
+                # placa que nao aparece na tabela: cai no teste de video, como antes
+                assert sorted(busca.procura(url, "127.0.0.0/29", mac="cc" * 6)) == ["127.0.0.5", "127.0.0.6"]
+            finally:
+                busca.vizinhos = antes
+            c2 = _cfg(pasta, ZELO_RTSP_5=url, ZELO_BUSCA_5="127.0.0.0/29", ZELO_MAC_5="7C:AA:DE:0B:17:A5")
+            assert c2.macs == {5: "7caade0b17a5"}
+        finally:
+            cam.fecha()
+            gemea.fecha()
+
+
+def test_chave_de_procurar_sozinho_nao_atrapalha_o_botao():
+    with tempfile.TemporaryDirectory() as pasta:
+        c = _cfg(pasta, ZELO_RTSP_5="rtsp://admin:x@127.0.0.2:9/main", ZELO_BUSCA_5="127.0.0.0/29",
+                 ZELO_RTSP_6="rtsp://admin:x@127.0.0.3:9/main", ZELO_BUSCA_6="127.0.0.0/29")
+        eventos: list[dict] = []
+        b = busca.Buscador(c, eventos.append, None)
+        b._procura = lambda url, faixa, mac="": []
+        assert b.define_auto(False) and not b.define_auto(False)
+        assert not b.pede(5)  # sozinha: desligada
+        assert b.pede(5, manual=True)  # o botao e o terminal continuam valendo
+        time.sleep(0.2)
+        assert b.define_auto(True)
+        assert b.pede(5, agora=9e9)
+        time.sleep(0.2)
+        # "todas" procura so quem tem faixa
+        assert b.pede_todas(manual=True) == 2
+
+
+def test_atalho_pela_tabela_arp_nao_varre_a_rede():
+    """Com a placa conhecida e ja na tabela da maquina, achar a camera custa um DESCRIBE — nao
+    254 conexoes. Se algum dia a varredura voltar a rodar nesse caso, este teste quebra."""
+    cam = CameraFalsa("127.0.0.5")
+    try:
+        url = _url("127.0.0.2", cam.porta)
+        antes_viz, antes_porta = busca.vizinhos, busca._porta_aberta
+
+        def _proibido(*a, **k):
+            raise AssertionError("varreu a rede tendo a camera na tabela ARP")
+
+        busca.vizinhos = lambda: {"127.0.0.5": "7caade0b17a5"}
+        busca._porta_aberta = _proibido
+        try:
+            assert busca.procura(url, "127.0.0.0/29", mac="7caade0b17a5") == ["127.0.0.5"]
+        finally:
+            busca.vizinhos, busca._porta_aberta = antes_viz, antes_porta
+        # placa conhecida mas a camera nao esta mais la: cai na varredura e acha mesmo assim
+        busca.vizinhos = lambda: {"127.0.0.4": "7caade0b17a5"}
+        try:
+            assert busca.procura(url, "127.0.0.0/29", mac="7caade0b17a5") == ["127.0.0.5"]
+        finally:
+            busca.vizinhos = antes_viz
+    finally:
+        cam.fecha()
+
+
+def test_endereco_achado_vira_o_padrao_e_apaga_a_escolha_da_sonda():
+    """A sonda de rede (rede.py) escolhe entre os enderecos do .env e tem a ultima palavra no
+    rtsp_url. Depois de a busca achar a camera, a escolha velha nao pode ganhar dela — e o
+    endereco novo precisa entrar na lista que a sonda usa, senao ela devolve o antigo."""
+    with tempfile.TemporaryDirectory() as pasta:
+        c = _cfg(pasta, ZELO_RTSP_5="rtsp://admin:x@127.0.0.2:9/main", ZELO_BUSCA_5="127.0.0.0/29",
+                 ZELO_HOSTS_5="127.0.0.2,127.0.0.3")
+        c.escolhidos[5] = "127.0.0.3"  # a sonda tinha escolhido o outro endereco do .env
+        b = busca.Buscador(c, lambda e: None, None)
+        b.define(5, "127.0.0.5")
+        assert not c.escolhidos and c.enderecos == {5: "127.0.0.5"}
+        assert "127.0.0.5" in c.rtsp_url(5, 0)
+        # a sonda passa a ver o endereco achado em primeiro lugar (e o padrao dela)
+        assert c.hosts_camera(5) == ("127.0.0.5", "127.0.0.2", "127.0.0.3")
+        # de volta ao endereco do .env: some o remendo e tudo volta ao normal
+        b.define(5, "127.0.0.2")
+        assert not c.enderecos and c.hosts_camera(5) == ("127.0.0.2", "127.0.0.3")
 
 
 if __name__ == "__main__":

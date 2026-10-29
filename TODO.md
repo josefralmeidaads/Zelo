@@ -1,5 +1,15 @@
 # TODO
 
+## Câmeras do escritório (29/10)
+
+- [x] Garagem e Recanto achadas pelo MAC (`.68` e `.10`), busca ligada nas duas e desempate por
+  placa de rede: trocar de IP deixou de pedir alguém no local (relatório de 29/10).
+- [ ] **Usuário (opcional):** reserva de DHCP no roteador das câmeras — Garagem
+  `7C:AA:DE:0B:17:A5`, Recanto `48:9A:5B:CB:CC:1A`. Evita a troca em vez de remediá-la; o Zelo
+  já funciona sem ela.
+- [ ] Câmera **fora da rede** (sem energia, Wi-Fi caído) continua sendo o único caso que a busca
+  não resolve.
+
 ## Rede local × Tailscale (20/10/2026) — relatório em docs/relatorio-2026-10-20-rede-local.md
 
 - [x] **Causa achada**: o `.env` apontava para `10.0.0.30` (morto; o DVR respondia em `.31`) e

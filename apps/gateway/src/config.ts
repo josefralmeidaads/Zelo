@@ -56,6 +56,11 @@ const busca = Object.keys(nomes)
       Boolean(process.env[`ZELO_BUSCA_${n}`]?.trim()),
   );
 
+// Onde cada uma é procurada, só para o painel mostrar ("Garagem · 192.168.1.0/24").
+const buscaFaixa: Record<number, string> = Object.fromEntries(
+  busca.map((n) => [n, process.env[`ZELO_BUSCA_${n}`]?.trim() ?? ""]),
+);
+
 // Câmeras com a opção de detectar cachorro: ZELO_CACHORRO="5,…"; sem ela, as câmeras fora do
 // DVR (ZELO_RTSP_<n>) — hoje, a da chácara. Nas outras o grupo "animais" nem pode ser ligado.
 const cachorroEnv = process.env.ZELO_CACHORRO?.trim();
@@ -86,6 +91,7 @@ export const config = {
   channels: Object.keys(nomes).length,
   nomes,
   busca,
+  buscaFaixa,
   animais,
   locais,
   localForaS: Math.max(10, num(process.env.ZELO_LOCAL_FORA_S, 300)),

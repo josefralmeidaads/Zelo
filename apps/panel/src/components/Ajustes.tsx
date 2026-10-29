@@ -1,5 +1,6 @@
 import type {
   AlvoEcon,
+  BuscaMsg,
   DetectGroup,
   FpsVivo,
   GruposCanal,
@@ -48,7 +49,37 @@ interface Props {
   // Rede das câmeras: onde a MÁQUINA do Zelo procura cada uma (detector/rede.py). Não tem
   // relação com a rede deste aparelho — o celular pode estar fora e ver tudo igual.
   rede?: RedeEstado & { onModo: (m: ModoRede) => void; onSondar: () => void };
+  // Endereço das câmeras de endereço próprio (detector/busca.py): varrer a rede delas para
+  // achar a que trocou de IP. Ausente = nenhuma câmera tem faixa configurada (ZELO_BUSCA_<n>).
+  busca?: {
+    cameras: number[];
+    faixa: Record<number, string>;
+    estados: Record<number, BuscaMsg>;
+    auto: boolean;
+    onBuscar: (ch: number) => void; // 0 = todas
+    onAuto: (ligado: boolean) => void;
+  };
   comAnimais?: number[]; // câmeras com a opção "Cachorros"
+}
+
+/** O que a última busca de uma câmera diz, em uma linha (mesmo texto do aviso no ao vivo). */
+function textoBusca(b: BuscaMsg | undefined): string {
+  switch (b?.estado) {
+    case "procurando":
+      return "procurando na rede dela…";
+    case "achou":
+      return `achei em ${b.endereco}`;
+    case "igual":
+      return "responde no endereço de sempre";
+    case "varias":
+      return "mais de uma câmera igual: não troquei";
+    case "nao_achou":
+      return "não achei; confira se ela está ligada";
+    case "erro":
+      return "a busca falhou";
+    default:
+      return "";
+  }
 }
 
 const RESOLUCOES: { valor: ResVivo; texto: string }[] = [
@@ -127,6 +158,7 @@ export function Ajustes({
   fps,
   recursos,
   rede,
+  busca,
   comAnimais = [],
 }: Props) {
   const todos = (g: DetectGroup) => cameras.every((ch) => grupos(ch)[g]);
@@ -295,6 +327,64 @@ export function Ajustes({
             className="mt-2 min-h-11 rounded-md border px-3 text-xs disabled:opacity-40 md:min-h-9"
           >
             {(rede.sondando?.length ?? 0) > 0 ? "Testando…" : "Testar os endereços agora"}
+          </button>
+        </section>
+      )}
+      {busca && (
+        <section className="rounded-lg border p-3" aria-labelledby="aj-busca">
+          <h2 id="aj-busca" className="mb-2 font-semibold">
+            Endereço das câmeras
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            As câmeras de Wi-Fi pegam o endereço do roteador e ele muda sozinho — quando isso acontece a câmera
+            fica <strong>sem sinal</strong> sem ter nada de errado com ela. Aqui o Zelo varre a rede dela, reconhece
+            a câmera pelo vídeo e pela placa de rede, e volta a mostrar a imagem. Ninguém precisa ir ao local.
+          </p>
+          <label className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-sm">
+              Procurar sozinho quando a câmera sumir
+              <span className="block text-xs text-muted-foreground">
+                Só procura depois de a câmera falhar três vezes seguidas, no máximo uma vez a cada 10 minutos.
+                Parado não custa nada.
+              </span>
+            </span>
+            <Switch checked={busca.auto} disabled={!conectado} onCheckedChange={(v) => busca.onAuto(v === true)} />
+          </label>
+          <ul className="mt-2 flex flex-col gap-1 text-xs">
+            {busca.cameras.map((ch) => {
+              const b = busca.estados[ch];
+              const texto = textoBusca(b);
+              return (
+                <li key={ch} className="flex flex-wrap items-center gap-x-2">
+                  <span className="font-medium">{nome(ch)}</span>
+                  <span className="text-muted-foreground">{busca.faixa[ch]}</span>
+                  {texto && (
+                    <span
+                      className={b?.estado === "nao_achou" || b?.estado === "erro" ? "text-[color:var(--color-alerta)]" : "text-muted-foreground"}
+                      aria-live="polite"
+                    >
+                      {texto}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!conectado || b?.estado === "procurando"}
+                    onClick={() => busca.onBuscar(ch)}
+                    className="ml-auto min-h-11 rounded-md border px-3 disabled:opacity-40 md:min-h-9"
+                  >
+                    Procurar
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            disabled={!conectado || busca.cameras.some((ch) => busca.estados[ch]?.estado === "procurando")}
+            onClick={() => busca.onBuscar(0)}
+            className="mt-2 min-h-11 rounded-md border px-3 text-xs disabled:opacity-40 md:min-h-9"
+          >
+            Procurar todas agora
           </button>
         </section>
       )}

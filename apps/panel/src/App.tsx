@@ -934,6 +934,18 @@ export function App() {
                     }
                   : undefined
               }
+              busca={
+                state.comBusca.length
+                  ? {
+                      cameras: state.comBusca,
+                      faixa: state.buscaFaixa,
+                      estados: state.busca,
+                      auto: state.buscaAuto,
+                      onBuscar: (ch) => send({ type: "buscarCamera", channel: ch }),
+                      onAuto: (ligado) => send({ type: "buscaAuto", ligado }),
+                    }
+                  : undefined
+              }
             />
               {state.licenca && state.licenca.estado !== "desligada" && (
                 <LicencaPainel licenca={state.licenca} conectado={state.connected} onVerificar={() => send({ type: "licencaVerificar" })} />

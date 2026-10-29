@@ -19,6 +19,7 @@ import ipaddress
 import json
 import re
 import socket
+import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -26,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from .config import Config, troca_host
+from .config import Config, normaliza_mac, troca_host
 
 MAX_ENDERECOS = 256
 AUTO_CADA_S = 600.0  # busca automática: no máximo uma a cada 10 min por câmera
@@ -117,18 +118,70 @@ def _porta_aberta(host: str, porta: int, prazo: float) -> bool:
         return False
 
 
-def procura(url: str, faixa: str, parar: threading.Event | None = None) -> list[str]:
+# Linha da tabela ARP, no Windows e no Linux: o endereço e a placa, em qualquer idioma.
+_LINHA_ARP = re.compile(r"(\d{1,3}(?:\.\d{1,3}){3})\D+([0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5})")
+
+
+def vizinhos() -> dict[str, str]:
+    """Endereço -> placa de rede, da tabela ARP desta máquina (quem ela falou há pouco).
+
+    Só enxerga a rede local: de fora dela o MAC não atravessa o roteador e isto volta vazio —
+    aí a busca decide pelo vídeo, como sempre fez. Chamada só durante uma busca."""
+    try:
+        saida = subprocess.run(  # noqa: S603, S607 (comando fixo, sem shell)
+            ["arp", "-a"], capture_output=True, text=True, timeout=5, check=False
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    tabela: dict[str, str] = {}
+    for linha in saida.splitlines():
+        achou = _LINHA_ARP.search(linha)
+        if achou:
+            mac = normaliza_mac(achou.group(2))
+            if mac and mac != "ffffffffffff":  # difusão não é câmera nenhuma
+                tabela[achou.group(1)] = mac
+    return tabela
+
+
+def mesma_placa(hosts: list[str]) -> bool:
+    """Esses endereços são todos da MESMA câmera? Xiongmai às vezes atende no endereço novo do
+    DHCP e no antigo ao mesmo tempo: duas respostas iguais, um aparelho só. Fora da rede dela
+    (sem tabela ARP) a resposta é não, e quem chamou continua sem trocar nada no escuro."""
+    tabela = vizinhos()
+    placas = {tabela.get(h, "") for h in hosts}
+    return len(placas) == 1 and "" not in placas
+
+
+def procura(url: str, faixa: str, parar: threading.Event | None = None, mac: str = "") -> list[str]:
     """Endereços da faixa que respondem como a câmera da URL. Primeiro só a porta (barato,
-    em paralelo); o RTSP com a senha vai só para quem tem a porta aberta."""
+    em paralelo); o RTSP com a senha vai só para quem tem a porta aberta. Com a placa dela
+    conhecida (ZELO_MAC_<n>), o RTSP vai só para quem tem essa placa: além de separar duas
+    câmeras de mesma senha, é menos conexão aberta à toa na rede do cliente."""
     p = urlsplit(url)
     porta = p.port or 554
-    hosts = candidatos(faixa)
+    tabela = vizinhos() if mac else {}
+
+    # Atalho: a máquina costuma já saber onde essa placa está (a câmera fala sozinha na rede).
+    # Um DESCRIBE resolve, em vez de 254 conexões. Medido em 29/10: 12,7 s -> 0,1 s.
+    conhecidos = [h for h, m in tabela.items() if m == mac]
+    for h in conhecidos:
+        if responde(troca_host(url, h)):
+            return [h]
+
+    hosts = [h for h in candidatos(faixa) if h not in conhecidos]
 
     def aberta(h: str) -> bool:
         return not (parar and parar.is_set()) and _porta_aberta(h, porta, _PRAZO_PORTA_S)
 
     with ThreadPoolExecutor(max_workers=_PARALELO) as pool:
         abertos = [h for h, ok in zip(hosts, pool.map(aberta, hosts)) if ok]
+    if mac:
+        # A placa é prova melhor que a senha — mas só vale onde ela aparece: a varredura acabou
+        # de falar com esses endereços, então a tabela é relida aqui, já com as respostas novas.
+        tabela = vizinhos()
+        dela = [h for h in abertos if tabela.get(h) == mac]
+        if dela:
+            abertos = dela
     return [h for h in abertos if responde(troca_host(url, h))]
 
 
@@ -144,14 +197,26 @@ class Buscador:
         self._rodando: set[int] = set()
         self._ultima_auto: dict[int, float] = {}
         self._procura = procura  # trocável nos testes
+        self.auto = True  # varredura sozinha quando a câmera some (chave no painel)
 
     def tem(self, channel: int) -> bool:
         return channel in self.cfg.busca and channel in self.cfg.urls
 
+    def define_auto(self, ligado: bool) -> bool:
+        """Liga/desliga só a busca SOZINHA; o botão do painel e o terminal continuam valendo
+        sempre — é o que tira a câmera do escuro sem ninguém ir ao local."""
+        mudou = self.auto != ligado
+        self.auto = ligado
+        return mudou
+
+    def pede_todas(self, manual: bool = False) -> int:
+        return sum(1 for ch in sorted(self.cfg.busca) if self.pede(ch, manual=manual))
+
     def pede(self, channel: int, manual: bool = False, agora: float | None = None) -> bool:
         """Começa uma busca em segundo plano. False = não é câmera com busca, já tem uma
-        rodando, ou (automática) a última foi há menos de AUTO_CADA_S."""
-        if not self.tem(channel):
+        rodando, a busca sozinha está desligada, ou a última automática foi há menos de
+        AUTO_CADA_S."""
+        if not self.tem(channel) or (not manual and not self.auto):
             return False
         agora = time.time() if agora is None else agora
         with self._trava:
@@ -173,13 +238,13 @@ class Buscador:
             diz("procurando")
             original = self.cfg.urls[channel][0]
             atual = urlsplit(self.cfg.rtsp_url(channel, 0)).hostname or ""
-            achados = self._procura(original, self.cfg.busca[channel])
+            achados = self._procura(original, self.cfg.busca[channel], mac=self.cfg.macs.get(channel, ""))
             if not achados:
                 diz("nao_achou")
             elif atual in achados:
                 diz("igual", endereco=atual)  # ela está onde sempre esteve: o problema é outro
-            elif len(achados) > 1:
-                diz("varias", quantas=len(achados))  # duas iguais: não escolhe no escuro
+            elif len(achados) > 1 and not mesma_placa(achados):
+                diz("varias", quantas=len(achados))  # duas câmeras iguais: não escolhe no escuro
             else:
                 self.define(channel, achados[0])
                 diz("achou", endereco=achados[0])
@@ -190,7 +255,12 @@ class Buscador:
                 self._rodando.discard(channel)
 
     def define(self, channel: int, host: str) -> None:
-        """Passa a usar este endereço (ou volta ao do .env, se for o mesmo) e guarda."""
+        """Passa a usar este endereço (ou volta ao do .env, se for o mesmo) e guarda.
+
+        Tira também a escolha da sonda de rede: ela vale entre endereços que o .env conhece, e
+        a busca acabou de provar onde a câmera está. Sem isso a escolha antiga ganhava desta
+        (rtsp_url olha `escolhidos` primeiro) e a câmera continuava sem abrir."""
+        self.cfg.escolhidos.pop(channel, None)
         if host == (urlsplit(self.cfg.urls[channel][0]).hostname or ""):
             self.cfg.enderecos.pop(channel, None)
         else:
@@ -210,3 +280,11 @@ ativo: Buscador | None = None
 
 def pede(channel: int, manual: bool = False) -> bool:
     return ativo.pede(channel, manual) if ativo else False
+
+
+def pede_todas(manual: bool = False) -> int:
+    return ativo.pede_todas(manual) if ativo else 0
+
+
+def define_auto(ligado: bool) -> bool:
+    return ativo.define_auto(ligado) if ativo else False

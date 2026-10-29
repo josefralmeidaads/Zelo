@@ -92,7 +92,7 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
 | skills | `.claude/skills/` (zelo-auditoria, zelo-desempenho, zelo-bateria, zelo-build, zelo-detector, zelo-caixa, zelo-som-celular) |
 | agentes | `.claude/agents/` (zelo-auditor, zelo-desempenho, zelo-cameras, zelo-conexao, zelo-ui) |
 
-## Estado vigente (19/10/2026)
+## Estado vigente (29/10/2026)
 
 - **Atalhos (Área de Trabalho): dois**, com o ícone do Zelo — `ZELO SECURY (INICIAR-REINICIAR)`
   (`zelo-servico.cmd`) e `ZELO SECURY (PAINEL)` (`zelo-painel.cmd`, que confere `/saude`, sobe o
@@ -122,6 +122,15 @@ Detector (dentro de `apps/detector`): `.venv/Scripts/python.exe -m zelo_detector
   `.zelo-metricas.json`. Resultado: canais 1–4 e câmeras 6 e 7 **direto**, 0 desvios;
   Chácara e Casa da Roça seguem pelo túnel (é o único caminho delas).
   Spec: `docs/specs/rede-local.md`.
+- **Câmeras do escritório sem precisar ir lá (29/10):** Garagem e Recanto trocaram de IP pela
+  terceira vez (`.68` e `.10`; o `.104` virou a Recanto, daí o 401 na Garagem). Agora as duas têm
+  `ZELO_BUSCA_<n>="192.168.1.0/24"` e `ZELO_MAC_<n>`: o Zelo acha a câmera sozinho quando ela
+  muda de endereço (provado em rede real — `.env` apontado para um IP morto, voltou em 33 s).
+  O MAC desempata a câmera que responde em dois endereços e o atalho pela tabela ARP deixou a
+  busca em 1,3 s (era 12,7 s). Painel: Ajustes > **Endereço das câmeras** (Procurar, Procurar
+  todas, chave "Procurar sozinho"); terminal: `node scripts/busca-camera.mjs`. **Esta máquina
+  está na mesma rede das câmeras** (`192.168.1.102/24`), por isso enxerga o MAC.
+  Relatório: `docs/relatorio-2026-10-29-cameras-escritorio.md`.
 - **8 câmeras no ar:** 1–4 DVR Intelbras MHDX 1004-C (escritório, pelo subnet router do Tailscale; o DVR alterna
   `10.0.0.30`/`.31` por DHCP — desde 20/10 os dois estão no `DVR_HOST`), 5 Chácara (CareCam pela TV box da chácara), 6 Garagem (duas
   lentes) e 7 Recanto (Xiongmai HEVC, escritório), 8 Casa da Roça (Xiongmai XM535, chácara). Xiongmai: usuário

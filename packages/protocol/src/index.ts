@@ -214,6 +214,8 @@ export interface HelloMsg {
   nomes: Record<number, string>; // nome de cada câmera (ZELO_CAMERA_<n> ou "Canal N")
   h264?: boolean; // o ao vivo pode ir em H.264 (o stream de exibição é o substream do DVR)
   busca?: number[]; // câmeras que podem ser procuradas se mudarem de endereço (ZELO_BUSCA_<n>)
+  buscaFaixa?: Record<number, string>; // onde cada uma é procurada ("192.168.1.0/24")
+  buscaAuto?: boolean; // o Zelo procura sozinho quando a câmera some (ausente = sim)
   fps?: VideoNormal; // vídeo normal: quadros por segundo e resolução, escolha e em vigor
   recursos?: RecursosEstado; // modo de recursos e preset do econômico em vigor
   animais?: number[]; // câmeras que têm a opção "Cachorros" (ZELO_CACHORRO ou as fora do DVR)
@@ -671,6 +673,7 @@ export type ServerMsg =
   | ZonaEventoMsg
   | AlertaMsg
   | BuscaMsg
+  | BuscaAutoMsg
   | FpsMsg
   | RedeLentaMsg
   | TetoMsg
@@ -740,10 +743,19 @@ export interface AlarmePedidoMsg {
   pedido: "armar" | "desarmar" | "atualizar" | "ver" | "sai";
 }
 
-/** Botão "Procurar câmera": só vale para câmera com busca (HelloMsg.busca). */
+/** Botão "Procurar câmera": só vale para câmera com busca (HelloMsg.busca). Canal 0 = todas. */
 export interface BuscarCameraMsg {
   type: "buscarCamera";
   channel: number;
+}
+
+/**
+ * Chave "Procurar sozinho" (Ajustes): deixar o Zelo varrer a rede da câmera quando ela some.
+ * Desligada, só o botão procura — a câmera que mudar de IP fica sem sinal até alguém pedir.
+ */
+export interface BuscaAutoMsg {
+  type: "buscaAuto";
+  ligado: boolean;
 }
 
 /** Detector → gateway: o ao vivo desta câmera não serve o econômico (HEVC); quem pediu o
@@ -806,6 +818,7 @@ export type ClientMsg =
   | ZonaLigarMsg
   | ZonaTestarMsg
   | BuscarCameraMsg
+  | BuscaAutoMsg
   | TetoDeteccaoMsg
   | FpsVivoMsg
   | LicencaVerificarMsg

@@ -1,8 +1,8 @@
 # Variáveis ZELO_* (gerado)
 
 Gerado por `node scripts/variaveis.mjs` a partir do código (nunca do `.env`). "Padrão" é o que o código usa
-quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 99 variáveis;
-41 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
+quando a variável não existe, quando dá para ler de uma linha só (— = ver o arquivo). 101 variáveis;
+43 não estão no `.env.example`. O porquê de cada uma está no comentário de onde ela é lida e no
 `.env.example`; o que foi medido, em `docs/specs/orcamento-desempenho.md`.
 
 | variável | padrão | no .env.example | onde é lida |
@@ -15,7 +15,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_ANDANDO` | `vazio (lista de canais)` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_ARQUIVO` | — | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_AVISOS_SEMPRE` | `0 (liga/desliga)` | sim | `apps/gateway/src/index.ts` |
-| `ZELO_BUSCA` | — | **não** | `apps/detector/zelo_detector/busca.py`, `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py`, `apps/gateway/src/config.ts`, `apps/panel/src/components/CameraTile.tsx` |
+| `ZELO_BUSCA` | — | **não** | `apps/detector/zelo_detector/busca.py`, `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py`, `apps/gateway/src/config.ts`, `apps/panel/src/components/Ajustes.tsx`, `apps/panel/src/components/CameraTile.tsx` |
 | `ZELO_CACHORRO` | — | sim | `apps/gateway/src/config.ts` |
 | `ZELO_CAIXA_ANDA` | `1` | sim | `apps/detector/zelo_detector/camera.py`, `apps/detector/zelo_detector/config.py` |
 | `ZELO_CAMERA` | — | **não** | `apps/detector/zelo_detector/config.py`, `apps/gateway/src/config.ts` |
@@ -66,6 +66,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_LOCAL_FORA_S` | `300` | sim | `apps/gateway/src/config.ts` |
 | `ZELO_LOCAL_VOLTA_S` | `60` | sim | `apps/gateway/src/config.ts` |
 | `ZELO_LONGE_MS` | `LONGE_MS` | sim | `apps/gateway/src/index.ts` |
+| `ZELO_MAC` | — | **não** | `apps/detector/zelo_detector/busca.py`, `apps/detector/zelo_detector/config.py` |
 | `ZELO_MAX_DETECCOES` | `` | sim | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/__main__.py`, `apps/gateway/src/config.ts` |
 | `ZELO_MIUDO` | `1` | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/porte.py` |
 | `ZELO_MODEL` | `yolo26n` | sim | `apps/detector/zelo_detector/bench.py`, `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/export.py`, `apps/gateway/src/config.ts` |
@@ -87,6 +88,7 @@ quando a variável não existe, quando dá para ler de uma linha só (— = ver 
 | `ZELO_RECURSOS` | — | **não** | `apps/detector/zelo_detector/config.py` |
 | `ZELO_REDE` | `automatico` | sim | `apps/detector/zelo_detector/config.py` |
 | `ZELO_REDE_LENTA` | `0.3` | sim | `apps/gateway/src/index.ts` |
+| `ZELO_ROTA_TAREFA` | — | **não** | `apps/gateway/src/rota.ts` |
 | `ZELO_RTSP` | — | **não** | `apps/detector/zelo_detector/config.py`, `apps/detector/zelo_detector/sonda.py`, `apps/gateway/src/config.ts` |
 | `ZELO_RTSP_5` | — | sim | `apps/detector/zelo_detector/sonda.py` |
 | `ZELO_RTSP_N` | — | **não** | `apps/detector/zelo_detector/sonda.py` |

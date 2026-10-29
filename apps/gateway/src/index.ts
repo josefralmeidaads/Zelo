@@ -210,6 +210,7 @@ interface EstadoSalvo {
   teto?: TetoModo; // quantas câmeras detectam ao mesmo tempo (ausente = "auto")
   recursos?: ModoRecursos; // modo de recursos (ausente = "hibrido"); ver detector/recursos.py
   rede?: ModoRede; // onde procurar as câmeras (ausente = "automatico"); ver detector/rede.py
+  buscaAuto?: boolean; // procurar sozinho a câmera que sumiu (ausente = sim); ver detector/busca.py
   preset?: PresetEcon; // preset de referência do econômico (ausente = "veryfast")
   alvo?: AlvoEcon; // vídeo parado que o econômico tolera (ausente = ZELO_ALVO_H264_MS); ver alvo.ts
   ignorar: Record<number, number[][]>; // "isto não é pessoa": caixas marcadas pela tela
@@ -409,6 +410,7 @@ function tentaLerEstado(texto: string, padrao: EstadoSalvo): EstadoSalvo | null 
       res: resValida(s.res) ? s.res : "auto",
       recursos: modoRecursosValido(s.recursos) ? s.recursos : "hibrido",
       rede: modoRedeValido(s.rede) ? s.rede : "automatico",
+      buscaAuto: s.buscaAuto !== false,
       preset: presetValido(s.preset) ? s.preset : "veryfast",
       ...(alvoValido(s.alvo) ? { alvo: s.alvo } : {}),
     };
@@ -596,6 +598,8 @@ const hello = (): HelloMsg => ({
   nomes: config.nomes,
   h264: h264Disponivel,
   busca: config.busca,
+  buscaFaixa: config.buscaFaixa,
+  buscaAuto: estado.buscaAuto !== false,
   animais: config.animais,
   // Modo de rede: a escolha é do estado salvo (vale para a máquina que lê as câmeras); o
   // retrato de onde cada câmera está vem do detector e pode ainda não ter chegado.
@@ -890,6 +894,7 @@ const AJUSTES = new Set<string>([
   "fpsVivo",
   "tetoDeteccao",
   "buscarCamera",
+  "buscaAuto",
 ]);
 let ajusteRecusadoEm = 0;
 function ajusteBloqueado(msg: ClientMsg): boolean {
@@ -1204,6 +1209,8 @@ detector.on("spawn", () => {
   detector.send({ type: "recursos", modo: estado.recursos ?? "hibrido", preset: estado.preset ?? "veryfast" });
   detector.send({ type: "redeModo", modo: estado.rede ?? "automatico" });
   detector.send({ type: "teto", modo: estado.teto ?? "auto" });
+  // O detector começa com a busca sozinha ligada: só precisa saber quando o dono desligou.
+  if (estado.buscaAuto === false) detector.send({ type: "buscaAuto", ligado: false });
   detector.send({ type: "detectar", channels: estado.detectar });
   mandaAvisar();
   detector.send({ type: "ignorar", canais: estado.ignorar });
@@ -1566,8 +1573,21 @@ wss.on("connection", (ws, req) => {
         }
         break;
       case "buscarCamera":
-        if (config.busca.includes(msg.channel)) detector.send({ type: "buscar", channel: msg.channel });
+        // Canal 0 = varrer todas de uma vez (botão "Procurar todas" e o terminal).
+        if (msg.channel === 0 && config.busca.length) detector.send({ type: "buscar", channel: 0 });
+        else if (config.busca.includes(msg.channel)) detector.send({ type: "buscar", channel: msg.channel });
         break;
+      case "buscaAuto": {
+        const ligado = msg.ligado !== false;
+        if (ligado !== (estado.buscaAuto !== false)) {
+          estado.buscaAuto = ligado;
+          salvaEstado();
+          detector.send({ type: "buscaAuto", ligado });
+          broadcast({ type: "buscaAuto", ligado });
+          logHora(`[painel] procurar câmera sozinho -> ${ligado ? "ligado" : "desligado"}`);
+        }
+        break;
+      }
       case "zonaTestar":
         if (!Number.isInteger(msg.channel) || msg.channel < 1 || msg.channel > config.channels) break;
         if (TIPOS_ZONA.includes(msg.zona)) testaZona(msg.channel, msg.zona);
