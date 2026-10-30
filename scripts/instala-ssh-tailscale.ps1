@@ -176,10 +176,14 @@ if ($ip) {
 
 Write-Host "`n  ===== como usar, de qualquer máquina da sua tailnet =====" -ForegroundColor White
 $alvo = if ($nome) { "$env:USERNAME@$nome" } elseif ($ip) { "$env:USERNAME@$ip" } else { "$env:USERNAME@<ip-do-tailscale>" }
+# SEM aspas simples em volta do caminho (30/10): digitado num PowerShell, o `ssh` recebia o
+# caminho com as aspas DOBRADAS ('' ... '') e o PowerShell do outro lado respondia "Não há
+# suporte para o formato do caminho dado". O caminho do projeto não tem espaço, então aspas não
+# são necessárias. Se um dia a pasta tiver espaço, use `ssh --% ...` no PowerShell.
 Diz "subir o Zelo na hora : ssh $alvo `"schtasks /run /tn Zelo`""
 Diz "ver se está no ar    : ssh $alvo `"curl -s http://127.0.0.1:4800/saude`""
-Diz "ver o registro       : ssh $alvo `"powershell -c Get-Content '$raiz\logs\servico.log' -Tail 40`""
-Diz "conferir tudo        : ssh $alvo `"powershell -ExecutionPolicy Bypass -File '$raiz\scripts\confere-apos-reinicio.ps1'`""
+Diz "ver o registro       : ssh $alvo `"powershell -c Get-Content $raiz\logs\servico.log -Tail 40`""
+Diz "conferir tudo        : ssh $alvo `"powershell -ExecutionPolicy Bypass -File $raiz\scripts\confere-apos-reinicio.ps1`""
 Write-Host ""
 Diz "entra com o usuário e a senha do Windows desta máquina. Para entrar por CHAVE (sem senha),"
 Diz "ponha a sua chave pública em $env:USERPROFILE\.ssh\authorized_keys — pede um ajuste a mais"
