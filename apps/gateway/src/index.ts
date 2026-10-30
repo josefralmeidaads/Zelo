@@ -1697,8 +1697,21 @@ http.listen(config.port, config.host, () => {
   if (!config.dvr.host) console.warn("  ⚠ DVR_HOST vazio no .env — detector não terá o que conectar");
 });
 
-for (const sig of ["SIGINT", "SIGTERM"] as const) {
+// POR QUE O ZELO SAIU (30/10). Até aqui o registro não dizia nada quando a produção caía: o
+// cmd.exe da tarefa morria junto com a janela do console e o laço do servico.cmd nem chegava a
+// escrever "gateway saiu com codigo" (83 partidas, nenhuma linha dessas). No Windows o Node
+// recebe SIGHUP QUANDO A JANELA DO CONSOLE É FECHADA (documentado; o Windows mata o processo
+// ~10 s depois), e SIGBREAK no Ctrl+Break — então esta linha é a prova de quem derrubou o Zelo.
+// Custo: zero enquanto roda, uma linha na saída.
+const motivoSaida = {
+  SIGINT: "Ctrl+C no console",
+  SIGTERM: "pedido de encerramento",
+  SIGHUP: "a janela do console foi fechada ou a sessão do Windows terminou",
+  SIGBREAK: "Ctrl+Break no console",
+} as const;
+for (const [sig, motivo] of Object.entries(motivoSaida)) {
   process.on(sig, () => {
+    logHora(`[saida] ${sig}: ${motivo}`);
     detector.stop();
     licenca?.parar();
     http.close();

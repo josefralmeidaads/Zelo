@@ -1,5 +1,43 @@
 # TODO
 
+## Zelo caía e só voltava com alguém na máquina (30/10) — spec em docs/specs/partida.md
+
+- [x] **Causa achada e provada**: a tarefa "Zelo" chamava `cmd.exe` e o Windows abria uma janela de
+  console **visível e sem título** na Área de Trabalho do cliente (PID 9388, classe
+  `PseudoConsoleWindow`). Fechar aquela janela mata gateway + detector + o laço de religar de uma
+  vez — em 83 partidas o registro nunca teve a linha `gateway saiu com codigo`. E o único gatilho
+  era "ao entrar no Windows": fechada a janela, ficava fora até alguém ir até lá.
+- [x] **Sem janela**: a tarefa passa a chamar `wscript.exe //B scripts\zelo-oculto.vbs` (binário do
+  Windows, o Smart App Control não barra), que roda o `servico.cmd` oculto e espera. Medido:
+  +4,4 MB privados, 0,09 s de CPU uma vez; node e python iguais, mesma sessão e prioridade. A
+  opção "Oculta" da tarefa não serve (o Windows a ignora com token interativo).
+- [x] **Vigia de graça**: gatilho que repete a cada 2 min com `IgnoreNew` — no ar, a repetição é
+  ignorada **sem criar processo** (zero de CPU/RAM/GPU); fora, volta em ≤ 2 min sozinho.
+- [x] **Build quebrado não derruba a produção**: sobe com o build anterior e registra.
+- [x] **Registro diz por que saiu**: `[saida] SIGHUP: a janela do console foi fechada...` (no
+  Windows o Node recebe SIGHUP quando a janela fecha).
+- [x] **Aplicado em 30/10 13:15–13:20**: tarefa regravada COM A PRODUÇÃO NO AR (medido: regravar com
+  `-Force` não derruba o processo que está rodando) e reinício pelo `reinicia-producao.ps1` — fumaça
+  completa OK nas duas pontas, 8 de 8 câmeras, detector 2,91 s de CPU em 8 s, estado carregado
+  (5 zonas, 2 agendamentos, 3 avisos). Conferidor: **3 itens com problema → 0**, janelas visíveis
+  **1 → 0**. Vigia provado em tarefa descartável: sobe sozinho em 34 s, pico de 1 instância em
+  150 s, volta em 24 s depois de morto. Relatório: `docs/relatorio-2026-10-30-partida-sem-janela.md`.
+  Desfazer: `medicoes/2026-10-30_1311_tarefa-zelo-antes/Zelo.xml` — **só serve a pasta cujo XML tem
+  `<Command>cmd.exe`**; rodar o instalador duas vezes guardava uma pasta que já era o formato novo
+  (corrigido: o script e o conferidor filtram por isso sozinhos).
+- [ ] **Falta (opcional)**: provar o vigia na produção de verdade (matar o `wscript` e cronometrar),
+  ~2 min sem câmera. O mecanismo já está provado fora da produção.
+- [ ] **Conferir com o dono**: `.zelo-estado.json` (de 24/10) traz `detectar = [1,2,3,4,5,6]` — canal 4
+  detectando, câmeras 7 (Recanto) e 8 (Casa da Roça) **sem** detectar. O "Estado vigente" do
+  CLAUDE.md diz 1, 2, 3, 5, 6, 8. Nada desta rodada mexeu nisso, mas é cobertura do cliente.
+- [ ] **Decisão do dono**: conta do Windows fechada (cliente sai da conta, ou falta de luz e para na
+  tela de bloqueio) continua sem subir o Zelo. Só `-AoLigar` (SYSTEM, gatilho ao ligar) resolve —
+  recusado em 18/10. Rodar como SYSTEM põe o detector na sessão 0: precisa medir GPU antes.
+- [ ] **Decisão do dono**: consertar de outra máquina sem ir até lá — OpenSSH do Windows amarrado só
+  na interface do Tailscale (`ssh ... "schtasks /run /tn Zelo"`). É serviço novo: aprovação.
+- [ ] **Decisão do dono**: aviso no celular quando o Zelo voltar depois de uma queda (um push na
+  partida, custo zero em regime).
+
 ## Câmeras do escritório (29/10)
 
 - [x] Garagem e Recanto achadas pelo MAC (`.68` e `.10`), busca ligada nas duas e desempate por
