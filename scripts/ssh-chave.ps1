@@ -44,10 +44,26 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 Write-Host "`n  ===== SSH por chave, sem senha =====" -ForegroundColor White
 
 # 1. de onde vem a chave pública
+# Conferir o começo da linha NÃO basta: em 30/10 o dono colou o exemplo do próprio texto de ajuda
+# ("ssh-ed25519 AAAA... celular") e o script aceitou, gravando lixo no arquivo de chaves. Aqui se
+# confere o que importa: o miolo tem de ser base64 de verdade e carregar, no formato de fio do
+# SSH (4 bytes de tamanho + nome), o MESMO tipo declarado no começo da linha.
+function ChaveValida($linha) {
+  $p = $linha.Trim() -split '\s+'
+  if ($p.Count -lt 2) { return $false }
+  try { $b = [Convert]::FromBase64String($p[1]) } catch { return $false }
+  if ($b.Length -lt 32) { return $false }
+  $n = [BitConverter]::ToInt32(@($b[3], $b[2], $b[1], $b[0]), 0)   # big-endian
+  if ($n -le 0 -or $n -gt 64 -or $b.Length -lt (4 + $n)) { return $false }
+  return ([Text.Encoding]::ASCII.GetString($b, 4, $n) -eq $p[0])
+}
+
 if ($ChavePublica) {
   $pub = $ChavePublica.Trim()
-  if ($pub -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+) ') {
-    Mal "isso não parece uma chave pública (tem de começar com ssh-ed25519, ssh-rsa ou ecdsa-...). NADA foi alterado."
+  if (-not (ChaveValida $pub)) {
+    Mal "isso não é uma chave pública de verdade. NADA foi alterado."
+    Diz "cole a LINHA INTEIRA do arquivo .pub do aparelho (uns 80 a 700 caracteres),"
+    Diz "não o exemplo do texto de ajuda. No celular/PC, gere com: ssh-keygen -t ed25519"
     exit 1
   }
   Diz "usando a chave que você passou"
@@ -67,7 +83,15 @@ if ($ChavePublica) {
 
 # 2. acrescenta sem apagar as que já estão lá (outros aparelhos)
 $linhas = @()
-if (Test-Path $alvo) { $linhas = @(Get-Content $alvo | Where-Object { $_.Trim() }) }
+if (Test-Path $alvo) {
+  $todas = @(Get-Content $alvo | Where-Object { $_.Trim() })
+  $linhas = @($todas | Where-Object { ChaveValida $_ })
+  # Limpa sozinho o que não for chave de verdade (o sshd ignora essas linhas, mas elas só
+  # atrapalham quem for ler o arquivo depois).
+  foreach ($ruim in ($todas | Where-Object { -not (ChaveValida $_) })) {
+    Mal "linha invalida removida: $($ruim.Substring(0, [Math]::Min(40, $ruim.Length)))..."
+  }
+}
 $impressao = ($pub -split ' ')[1]
 if ($linhas | Where-Object { $_ -like "*$impressao*" }) {
   Diz "esta chave já estava autorizada"
