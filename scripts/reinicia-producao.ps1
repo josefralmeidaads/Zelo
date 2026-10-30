@@ -1,4 +1,4 @@
-# Reinicia a produção com segurança: constrói, prova o build na pilha de teste (scripts/fumaca.mjs)
+﻿# Reinicia a produção com segurança: constrói, prova o build na pilha de teste (scripts/fumaca.mjs)
 # e SÓ ENTÃO reinicia. Se o teste falhar, a produção fica como está. No fim confere a produção de
 # verdade: detector gastando CPU e quadros chegando de cada câmera.
 # Uso (PowerShell, na raiz do projeto): powershell -File scripts\reinicia-producao.ps1 [-SemTeste]

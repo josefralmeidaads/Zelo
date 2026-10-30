@@ -1,4 +1,4 @@
-# Escotilha de emergência: consertar o Zelo de QUALQUER máquina, sem ir até o cliente.
+﻿# Escotilha de emergência: consertar o Zelo de QUALQUER máquina, sem ir até o cliente.
 #
 # POR QUE EXISTE. O vigia (docs/specs/partida.md) já traz o Zelo de volta sozinho em ≤ 2 min, e
 # com a tarefa sem janela não há o que o cliente feche. Isto é para o que o vigia NÃO cobre:
@@ -72,6 +72,9 @@ if ($Remover) {
     $r = Get-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue
     if ($r) { Remove-NetFirewallRule -DisplayName $n; Bem "regra de firewall removida: $n" }
   }
+  # As regras abertas que o -Instalar desligou ficam DESLIGADAS de proposito: religa-las aqui
+  # reabriria a porta 22 para qualquer endereco justamente ao "desfazer".
+  Diz "as regras abertas desligadas na instalacao continuam desligadas (religa-las reabriria a porta)"
   # O recurso do Windows fica instalado de propósito: tirá-lo pede reinício e não há ganho nenhum
   # em tirar, já que o serviço está parado e desabilitado e não há porta aberta no firewall.
   Diz "o recurso OpenSSH Server fica instalado, mas parado, desabilitado e sem porta no firewall"
@@ -124,11 +127,19 @@ Bem "serviço sshd: $((Get-Service sshd).Status), partida automática"
 
 # 3. firewall: a regra do Windows libera a porta 22 para QUALQUER endereço. Troca por uma que só
 #    aceita a faixa da tailnet.
-$padrao = Get-NetFirewallRule -DisplayName $REGRA_PADRAO -ErrorAction SilentlyContinue
-if ($padrao) {
-  Disable-NetFirewallRule -DisplayName $REGRA_PADRAO
-  Diz "regra aberta do Windows desligada: $REGRA_PADRAO (porta 22 para qualquer endereço)"
+# NAO depender de nome (30/10): o recurso do Windows cria "OpenSSH-Server-In-TCP"; o pacote do
+# winget cria "OpenSSH SSH Server Preview (sshd)", com remoto=Any. Confiar no nome deixou a porta
+# 22 aberta para QUALQUER endereco, inclusive a rede 192.168.1.x das cameras. Agora se desliga
+# toda regra de entrada que libere esta porta e nao seja a nossa, venha de onde vier.
+$outras = @(Get-NetFirewallPortFilter -ErrorAction SilentlyContinue |
+  Where-Object { $_.Protocol -eq 'TCP' -and ($_.LocalPort -eq $Porta -or $_.LocalPort -contains "$Porta") } |
+  Get-NetFirewallRule -ErrorAction SilentlyContinue |
+  Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Enabled -eq 'True' -and $_.DisplayName -ne $REGRA })
+foreach ($o in $outras) {
+  Disable-NetFirewallRule -Name $o.Name
+  Diz "regra aberta desligada: $($o.DisplayName)"
 }
+if (-not $outras) { Diz "nenhuma outra regra abria a porta $Porta" }
 $nossa = Get-NetFirewallRule -DisplayName $REGRA -ErrorAction SilentlyContinue
 if ($nossa) { Remove-NetFirewallRule -DisplayName $REGRA }
 New-NetFirewallRule -DisplayName $REGRA -Direction Inbound -Action Allow -Protocol TCP `

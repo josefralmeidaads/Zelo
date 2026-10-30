@@ -1,4 +1,4 @@
-# Faz o Zelo subir sozinho e religar 1 min depois se cair.
+﻿# Faz o Zelo subir sozinho e religar 1 min depois se cair.
 # Tarefa agendada do próprio Windows (sem programa de fora, que o Smart App Control poderia
 # barrar): roda como o usuário atual, com a pasta e o .env dele, sem janela.
 #
