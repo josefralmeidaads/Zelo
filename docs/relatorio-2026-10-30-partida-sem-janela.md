@@ -98,10 +98,25 @@ Quem acessa a máquina por Área de Trabalho Remota deve **desconectar**, nunca 
 
 ## Escrito mas NÃO executado (precisa de administrador, decisão do dono)
 
-- `scripts/instala-ssh-tailscale.ps1 -Instalar`: OpenSSH Server do Windows com a porta 22 liberada
-  **só** para a faixa da tailnet (`100.64.0.0/10`), em vez da regra aberta que o Windows cria.
-  Escotilha para consertar de qualquer máquina. Serviço ocioso ~3–5 MB, 0% de CPU, fora de
-  qualquer caminho de vídeo ou detecção. `-Remover` desfaz.
+- `scripts/instala-ssh-tailscale.ps1 -Instalar`: OpenSSH Server com a porta 22 liberada **só** para
+  a faixa da tailnet (`100.64.0.0/10`), em vez da regra aberta que o Windows cria. Escotilha para
+  consertar de qualquer máquina. Serviço ocioso ~3–5 MB, 0% de CPU, fora de qualquer caminho de
+  vídeo ou detecção. `-Remover` desfaz.
+
+  **Esta máquina tem reinício de manutenção pendente** (`CBS RebootPending = True`): o dono rodou
+  o script às 13:19 e o `Add-WindowsCapability` ficou **10 minutos sem sair do lugar**, com o
+  `DismHost` sem gastar CPU e o registro do DISM parado na inicialização do CBS. É a causa, não o
+  Windows Update estar lento. O script passou a detectar isso e a mandar pelo caminho que não
+  passa pelo Windows Update nem pelo CBS:
+
+  ```
+  winget install --id Microsoft.OpenSSH.Preview --exact --accept-package-agreements --accept-source-agreements
+  ```
+
+  (pacote da própria Microsoft, repo `PowerShell/Win32-OpenSSH`.) Ele também aceita um sshd que já
+  exista, venha do recurso do Windows ou do winget. **Cuidado com o reinício pendente em si:**
+  reiniciar esta máquina não é de graça — sem o `-AoLigar`, o Zelo só volta quando alguém entra
+  no Windows.
 - `scripts/instala-servico.ps1 -AoLigar`: ver "o limite que continua".
 
 ## Desfazer

@@ -83,21 +83,41 @@ if ($Remover) {
 # ───────────────────────────────── INSTALAR ─────────────────────────────────
 Write-Host "`n  ===== escotilha de SSH, só pela tailnet =====" -ForegroundColor White
 
-# 1. recurso do Windows
-$cap = Get-WindowsCapability -Online -Name "OpenSSH.Server*" | Select-Object -First 1
-if (-not $cap) { Mal "este Windows não oferece o recurso OpenSSH.Server. NADA foi alterado."; exit 1 }
-if ($cap.State -ne "Installed") {
-  Diz "instalando o OpenSSH Server (recurso do Windows; pode levar um ou dois minutos)..."
+# 1. o sshd já está na máquina? Pode ter vindo por dois caminhos, e os dois servem: o recurso do
+#    Windows (C:\Windows\System32\OpenSSH) ou o pacote da Microsoft pelo winget
+#    (C:\Program Files\OpenSSH). O que importa daqui para a frente é o serviço "sshd".
+$sshd = @("$env:SystemRoot\System32\OpenSSH\sshd.exe", "$env:ProgramFiles\OpenSSH\sshd.exe") |
+  Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($sshd -or (Get-Service sshd -ErrorAction SilentlyContinue)) {
+  Diz "OpenSSH Server já está nesta máquina ($(if ($sshd) { $sshd } else { 'serviço sshd registrado' }))"
+} else {
+  # REINÍCIO PENDENTE trava o Add-WindowsCapability. Medido em 30/10 nesta máquina: ficou 10 min
+  # sem sair do lugar, DismHost sem gastar CPU, com CBS RebootPending = True. Nesse caso nem
+  # tenta — e reiniciar esta máquina NÃO é de graça: sem o -AoLigar, o Zelo só volta quando
+  # alguém entra no Windows. O caminho do winget não passa pelo Windows Update nem pelo CBS.
+  if (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending") {
+    Mal "esta máquina tem reinício de manutenção PENDENTE: instalar pelo recurso do Windows vai travar."
+    Diz "instale por fora do Windows Update e rode este script de novo:"
+    Diz "  winget install --id Microsoft.OpenSSH.Preview --exact --accept-package-agreements --accept-source-agreements"
+    Diz "NADA foi alterado."
+    exit 1
+  }
+  $cap = Get-WindowsCapability -Online -Name "OpenSSH.Server*" | Select-Object -First 1
+  if (-not $cap) { Mal "este Windows não oferece o recurso OpenSSH.Server. NADA foi alterado."; exit 1 }
+  Diz "instalando o OpenSSH Server (recurso do Windows; de 1 a 5 min, a barra fica parada)..."
   Add-WindowsCapability -Online -Name $cap.Name | Out-Null
   Bem "OpenSSH Server instalado"
-} else {
-  Diz "OpenSSH Server já estava instalado"
 }
 
 # 2. serviço em automático. O sshd escuta em todas as placas; quem restringe é o firewall (passo 3).
 #    Amarrar o sshd ao IP do Tailscale por "ListenAddress" seria mais bonito, mas se o túnel ainda
 #    não subiu quando o serviço inicia, o bind falha e o serviço morre na partida — justamente
 #    quando a escotilha mais precisa estar de pé.
+if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+  Mal "o serviço 'sshd' não existe nem depois da instalação. NADA mais foi alterado."
+  Diz "confira o que o instalador deixou em $env:ProgramFiles\OpenSSH e peça ajuda."
+  exit 1
+}
 Set-Service sshd -StartupType Automatic
 if ((Get-Service sshd).Status -ne "Running") { Start-Service sshd }
 Bem "serviço sshd: $((Get-Service sshd).Status), partida automática"
