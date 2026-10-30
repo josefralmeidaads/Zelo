@@ -131,10 +131,22 @@ Bem "serviço sshd: $((Get-Service sshd).Status), partida automática"
 # winget cria "OpenSSH SSH Server Preview (sshd)", com remoto=Any. Confiar no nome deixou a porta
 # 22 aberta para QUALQUER endereco, inclusive a rede 192.168.1.x das cameras. Agora se desliga
 # toda regra de entrada que libere esta porta e nao seja a nossa, venha de onde vier.
-$outras = @(Get-NetFirewallPortFilter -ErrorAction SilentlyContinue |
-  Where-Object { $_.Protocol -eq 'TCP' -and ($_.LocalPort -eq $Porta -or $_.LocalPort -contains "$Porta") } |
+# Vai da REGRA para o filtro de porta, nunca o contrario: canalizar
+# Get-NetFirewallPortFilter | Get-NetFirewallRule devolve VAZIO nesta maquina (medido em 30/10),
+# e um detector que nao acha nada aqui deixaria a porta 22 aberta em silencio.
+# Filtrar por PARAMETRO (-Direction/-Enabled/-Action) devolvia VAZIO nesta maquina, e um detector
+# cego aqui deixa a porta 22 aberta em silencio: foi assim que a regra "OpenSSH SSH Server (sshd)"
+# passou despercebida. Filtra-se no Where-Object, que e o caminho medido como correto em 30/10.
+$outras = @(
   Get-NetFirewallRule -ErrorAction SilentlyContinue |
-  Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Enabled -eq 'True' -and $_.DisplayName -ne $REGRA })
+    Where-Object {
+      $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Enabled -eq 'True' -and $_.DisplayName -ne $REGRA
+    } |
+    Where-Object {
+      $pf = $_ | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue
+      $pf -and (@($pf.LocalPort) -contains "$Porta")
+    }
+)
 foreach ($o in $outras) {
   Disable-NetFirewallRule -Name $o.Name
   Diz "regra aberta desligada: $($o.DisplayName)"
