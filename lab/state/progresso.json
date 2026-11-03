@@ -1,0 +1,28 @@
+{
+  "atualizado": "2026-11-03",
+  "fase": "GATE 0 — grill (rodada 1 aberta)",
+  "ticket": null,
+  "status": "esperando respostas do dono (G01–G12 em docs/lab/00-grill-results.md)",
+  "branch": "lab/matheus-vm",
+  "worktree": "C:\\Users\\Jose\\Documents\\Zelo-lab",
+  "commit": "ver git log -1 na worktree",
+  "tag_backup": "backup/2026-11-03-antes-matheus-lab",
+  "gates": {
+    "0_grill": "rodada 1 aberta",
+    "1_seguranca": "auditoria feita (docs/lab/01-auditoria-seguranca.md); decisões SEC-1 pendentes do dono",
+    "2_spec": "não iniciado",
+    "3_tickets": "não iniciado"
+  },
+  "testes_executados": [],
+  "ultimo_resultado": "fatos do host levantados (só leitura): Windows 10 Pro 19045, i5-13400F 10c/16t, 31,9 GB, Hyper-V desligado, sessão sem admin, C: 288 GB livres, RTX 5070 (o OpenVINO não usa), sem gravações; produção José /saude ok",
+  "proxima_acao": "com as respostas da rodada 1: fechar GATE 0, escrever o spec (.scratch/matheus-lab/spec.md + docs/lab/SPEC-MATHEUS-LAB.md), confirmar seams, tickets",
+  "reboot_pendente": false,
+  "vm": null,
+  "checkpoint": null,
+  "bloqueios": [
+    "G03/G04: ISO do Windows 11 e ligar o Hyper-V dependem do dono (admin + reboot)",
+    "G08: gravações das câmeras dependem do dono"
+  ],
+  "chatgpt_review_needed": ["LAB-R1", "LAB-R2", "SEC-1"],
+  "ler_ao_retomar": ["CLAUDE.md", "PLANO-MATHEUS-LAB.md", "docs/lab/00-grill-results.md", "lab/state/progresso.json", "git status", "ticket atual"]
+}

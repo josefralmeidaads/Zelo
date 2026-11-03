@@ -70,3 +70,7 @@ apps/detector/models/cache/
 .zelo-enderecos.json
 .zelo-metricas.json
 .zelo-rotas-locais.json
+
+# Matheus Lab: gravações das câmeras do cliente e saídas de execução ficam só na máquina (03/11)
+lab/media/
+lab/runs/
