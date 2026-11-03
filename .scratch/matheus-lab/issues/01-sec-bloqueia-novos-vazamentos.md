@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (hook pronto; instalação pelo dono: `node scripts/segredos/instala-hook.mjs`)
 
 - [ ] Commit que altera um `.env*` rastreado é recusado, com mensagem clara
 - [ ] Commit de arquivo novo com valor real do `.env` é recusado sem imprimir o valor
