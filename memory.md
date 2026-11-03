@@ -572,3 +572,99 @@ No Windows, o `e2e/licenca-painel.mjs` precisa de `CHROMIUM=<caminho do msedge.e
 | `tools/licenca-admin/` | ferramenta do dono + README |
 | `docs/licenciamento.md` | política completa |
 | `apps/gateway/test/licenca.test.ts`, `scripts/bateria/licenca-ponta.mjs`, `scripts/e2e/licenca-painel.mjs` | testes |
+
+---
+
+# Garagem "Sem sinal" (23/10/2026) — diagnóstico e solução definitiva no local
+
+## O que foi descoberto (sem ir lá)
+
+- **O IP `192.168.1.104` não é mais da Garagem.** Responde a ping (TTL 64), mas está com 554, 8899 e
+  34567 fechadas. A Recanto (`.103`) tem as três abertas. Ou a Garagem travou nesse IP (ping vivo,
+  programa de vídeo caído) ou outro aparelho pegou o `.104`.
+- **Os IPs das Xiongmai já trocaram duas vezes** (DHCP sem reserva): Garagem `.109` → `.104`, Recanto
+  `.104` → `.103`. A reserva no roteador estava pendente no TODO.
+- **MACs** (`docs/passo-a-passo-escritorio.md`): Garagem `7C:AA:DE:0B:17:A5`, Recanto `48:9A:5B:CB:CC:1A`.
+- **De fora não dá para achar o IP novo:** o `DESKTOP-MGICTV7` anuncia no Tailscale só
+  `10.0.0.0/24, 192.168.1.103/32, 192.168.1.104/32` (o `BTV-B13`, `10.0.0.137/32, 10.0.0.155/32`). O
+  resto da `192.168.1.x` é invisível pelo túnel, e o ARP não atravessa o Tailscale.
+- **Compartilhar máquina no Tailscale não leva as sub-redes.** Por isso o dono (josefr) foi convidado como
+  **Member** da tailnet do Mateus (23/10). No PC do dono: `tailscale login` → escolher a tailnet do Mateus;
+  `tailscale set --accept-routes`. Voltar à própria: `tailscale switch --list` / `tailscale switch <conta>`.
+  O Funnel da porta 10000 do PC do dono fica fora do ar enquanto estiver na tailnet do Mateus.
+- Área de trabalho remota no `desktop-mgictv7` está desligada (ou Windows Home): `mstsc` não conecta.
+- Porta 80 testada na `10.0.0.x` (sem o DVR `.30/.31` nem o `.9`): só `10.0.0.1` (título "Intelbras"),
+  `10.0.0.137` (Chácara) e `10.0.0.155` (Casa da Roça, "Web Viewer"). Nenhum Tenda respondeu.
+- O `.env` fica fora do git: **push não troca o IP da câmera**. Não existe atualização automática no
+  iluminar (só `git pull` + `reinicia-producao.ps1` lá). O canal da licença só puxa a licença assinada:
+  não mexe no `.env` nem reinicia.
+
+## Solução definitiva (fazer no local, nesta ordem)
+
+1. **Achar a Garagem** (PowerShell no iluminar ou no desktop-mgictv7):
+   ```powershell
+   1..254 | % { $null = (New-Object Net.NetworkInformation.Ping).SendPingAsync("192.168.1.$_", 300) }; Start-Sleep 3
+   arp -a | findstr /i "7c-aa-de-0b-17-a5 48-9a-5b-cb-cc-1a"
+   ```
+   Não apareceu `7c-aa-de…`: conferir energia, religar a câmera; se ainda não aparecer, refazer o Wi-Fi
+   dela pelo app (iCSee/XMEye). Conferir com `ipconfig` se o iluminar está na `192.168.1.x`.
+2. **Reserva de DHCP pelo MAC** no roteador do Wi-Fi das câmeras (o "Gateway Padrão" do `ipconfig`):
+   Garagem `7C:AA:DE:0B:17:A5` → IP achado no passo 1; Recanto `48:9A:5B:CB:CC:1A` → `192.168.1.103`.
+   Também pendente: reservar o DVR (`.31`) no roteador `10.0.0.9`.
+3. **Zelo** (iluminar): trocar o host do `ZELO_RTSP_6` no `.env`. Se a senha da Garagem for diferente da
+   senha da Recanto (comparar `user=…_password=…` do `ZELO_RTSP_6` e do `_7`), acrescentar a rede de segurança:
+   ```
+   ZELO_BUSCA_6="192.168.1.0/24"
+   ZELO_BUSCA_7="192.168.1.0/24"
+   ```
+   (Senhas iguais: não colocar; a busca acha as duas e responde "varias".) Reiniciar:
+   `powershell -File scripts\reinicia-producao.ps1`.
+4. **Rota no Tailscale** (desktop-mgictv7, PowerShell como administrador; manter o `10.0.0.0/24`):
+   ```powershell
+   tailscale set --advertise-routes=10.0.0.0/24,192.168.1.103/32,192.168.1.<garagem>/32
+   ```
+   Aprovar só a rota nova no console. As `10.0.0.30/32` e `.31/32` do iluminar continuam **sem aprovar**.
+5. **Acesso remoto ao iluminar para não precisar voltar** (PowerShell como administrador):
+   ```powershell
+   Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+   Set-Service sshd -StartupType Automatic; Start-Service sshd
+   Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -RemoteAddress 100.64.0.0/10
+   ```
+   Ligar **Run unattended** no Tailscale do iluminar. Testar do PC do dono antes de sair:
+   `ssh <conta-admin-do-dono>@100.64.135.122` (não a conta do cliente, que fica sem administrador).
+   Vale repetir o SSH no desktop-mgictv7 (ARP e rotas de casa).
+6. **Conferir antes de sair:** painel → Ajustes → "Testar os endereços agora" (Garagem com o IP novo e ms)
+   e a imagem na grade; do PC do dono, `ping <ip da garagem>` e o SSH.
+
+Se sobrar tempo: IPv6 ou UDP 41641 no roteador do escritório (quedas de 5–8 s das câmeras).
+
+Sem ir lá, o atalho é a **Assistência Rápida** do Windows com o Mateus no iluminar (passos 1, 3 e 5) e o
+app da câmera no celular dele (iCSee/XMEye → Garagem → Configurações → Sobre: mostra IP e MAC).
+
+---
+
+# PC do Jose (DESKTOP-I14MVFG) rodando o Zelo pelo Tailscale (03/11/2026, branch `computador_jose`)
+
+Máquina de desenvolvimento do dono: i5-13400F, 32 GB, **NVIDIA RTX 5070** (sem Intel Iris Xe), rede de
+casa `192.168.2.x`. Partiu de `feat/partida-sem-janela`. Rollback: tag `backup/2026-11-03-antes-computador-jose`.
+
+- **Montagem:** `python -m pip install --user uv` (o `uv` não estava no PATH) → `cd apps/detector &&
+  python -m uv sync`; `pnpm install --frozen-lockfile`; `node scripts/build-se-mudou.mjs`; gateway com
+  `cd apps/gateway && node dist/index.js`; painel em dev com `pnpm --filter panel dev` (5173 → `/ws` 4800).
+  O `pnpm install` derruba o Vite que estiver rodando.
+- **Modelo da noite `yolo26s_512x320`** nunca tinha entrado no git (foi exportado só na produção): refeito
+  aqui com `python -m uv run --extra export python -m zelo_detector.export --modelo yolo26s --imgsz 512x320`
+  e posto no LFS. **Depois do export, `uv sync` apaga o `cv2`** (o ultralytics traz `opencv-python`, que
+  divide a pasta com o headless): `python -m uv sync --reinstall-package opencv-python-headless`.
+- **OpenVINO na NVIDIA:** o plugin GPU enxerga a RTX 5070 e funciona; `ZELO_DEVICE=AUTO` vai à GPU.
+  26n 640×384: GPU 5,9 ms × CPU 9,4 ms; 26s INT8: CPU 10,9 × GPU 16,2 ms.
+- **Garagem e Recanto de fora do escritório:** só chegam pelos `/32` que o `DESKTOP-MGICTV7` anuncia. Em
+  03/11: **Garagem = `192.168.1.187`**, Recanto = `192.168.1.104` (e `.10` dentro do escritório). Rotas
+  aprovadas pelo dono no console do Tailscale do Mateus: `.10/32` e `.187/32`. No `.env`:
+  `ZELO_HOSTS_6="192.168.1.187"` e `ZELO_HOSTS_7="192.168.1.104"` (a sonda do `rede.py` testa cada
+  endereço com a credencial da própria câmera e fica com o que responder). Achar câmera de fora: olhar
+  em **Edit route settings** do desktop-mgictv7 as rotas anunciadas e não aprovadas, aprovar o `/32` e
+  sondar com `rede.sonda(cfg.urls[n][0], "<ip>")`. Reserva de DHCP pelo MAC continua pendente.
+- **Alarme "não respondeu" em 03/11 de manhã:** `amt.intelbras.com.br:9015` perdendo conexões (4 de 6
+  sem resposta; as que entram levam 1 s/3 s = reenvio do SYN), com a internet daqui normal. MAC e senha
+  do `.env` conferidos iguais aos do app AMT. A vigia voltou a ler sozinha às 10:33.
