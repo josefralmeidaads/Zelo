@@ -668,3 +668,7 @@ casa `192.168.2.x`. Partiu de `feat/partida-sem-janela`. Rollback: tag `backup/2
 - **Alarme "não respondeu" em 03/11 de manhã:** `amt.intelbras.com.br:9015` perdendo conexões (4 de 6
   sem resposta; as que entram levam 1 s/3 s = reenvio do SYN), com a internet daqui normal. MAC e senha
   do `.env` conferidos iguais aos do app AMT. A vigia voltou a ler sozinha às 10:33.
+- **Painel no celular (03/11):** `tailscale serve --bg 4800` ligado pelo dono neste PC →
+  **https://desktop-i14mvfg.tail0e007e.ts.net** (só tailnet, não é Funnel; HTTPS é o que o PWA, o push e
+  o WebCodecs exigem). O celular precisa do Tailscale com a conta josefr.almeidaads **na tailnet do
+  Mateus**. Desligar: `tailscale serve --https=443 off`. Só abre com o gateway rodando aqui.
