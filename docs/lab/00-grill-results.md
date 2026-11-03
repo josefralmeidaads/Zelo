@@ -1,7 +1,36 @@
 # Matheus Lab — 00. Resultado do grill (GATE 0)
 
-Data: 03/11/2026. Plano: `PLANO-MATHEUS-LAB.md`. Status: **rodada 1 aberta, esperando o dono.**
-O GATE 0 só fecha quando as perguntas G01–G12 tiverem resposta. Spec e tickets vêm depois.
+Data: 03/11/2026. Plano: `PLANO-MATHEUS-LAB.md`. Status: **GATE 0 FECHADO em 03/11/2026**, com as
+decisões do dono abaixo. Elas valem acima das recomendações da rodada 1, quando diferem.
+
+## Decisões do dono (03/11/2026)
+
+| # | decisão |
+|---|---|
+| G01 | VM valida **só** o caminho CPU/OpenVINO CPU. GPU/Iris Xe = risco não coberto, nunca PASS pela VM. |
+| G02 | Calibrar a CPU por **benchmark/tempo de inferência**, nunca por equivalência de vCPU. Perfil **nominal 8 GB** e **worst-case 6 GB**. Abaixo de 6 GB só para achar o limite, sem mudar o nominal. |
+| G03 | **Windows 11 oficial**, VM que atenda os requisitos oficiais (geração 2, vTPM, Secure Boot). Sem ISO não oficial. |
+| G04 | Ligar o Hyper-V autorizado, com elevação quando preciso. Antes de reboot do host: handoff, `progresso.json`, Git, ticket e próxima ação. Depois, retomar pelo handoff. |
+| G05 | A VM serve para CPU/RAM, boot/reboot, partida, cães de guarda, RTSP, rede, processos, recuperação e testes longos. Não homologa GPU. |
+| G06 | Código na VM **só por lista de permissão**. Nada de `.env`, backups, estado, mídia privada, credencial ou arquivo da máquina do José. |
+| G07 | `ZELO_LAB=1` **fail-closed** no gateway e no detector: com credencial ou configuração real proibida, recusa subir, com mensagem clara e testável. Alarme físico e push real proibidos. |
+| G08 | Amostras curtas de dia/noite só de fontes já autorizadas e disponíveis no ambiente do José, fora do git. O laboratório **não depende de câmera física**: se uma não puder, entra gravação autorizada, mídia sintética ou mock equivalente. Câmeras e DVR não são alterados. |
+| G09 | Metas **iniciais** (refinar só com evidência, registrando o porquê): câmera ≤ 60 s; detector/gateway ≤ 30 s; painel ≤ 15 s; quadro ≤ 3 min depois do logon ou da partida; RAM ≤ +10% em 72 h. |
+| G10 | **Não** escolher antes. Testar A) AtLogOn e B) AtStartup sem login, com reboot com e sem login, e decidir por evidência. Requisito desejado: depois de falta de luz ou reboot, o Zelo volta **sem login humano**, se der para fazer com segurança. |
+| G11 | Push normal da `lab/matheus-vm` ao fim de cada gate aprovado, com verificação de segredos antes. Nunca `--force`, mídia privada, `.env` real, estado sensível ou credencial. |
+| G12 | O LAB roda a qualquer hora; antes de teste pesado, confirmar que o Zelo real do José não é afetado. **Produção do José tem prioridade.** |
+| LAB-R1 | Partida vira hipótese testada (G10). |
+| LAB-R2 | Benchmark é a referência da calibração; sem alegar equivalência física. |
+| SEC-1 | Inaceitável **novos** commits com `.env`, backups, `.env.zip`, VAPID ou senha real. Sem reescrever histórico, sem `--force`, sem rotação automática. Tickets P0: (1) impedir novos vazamentos; (2) inventário com `[REDACTED]`; (3) proposta de rotação; (4) proposta de limpeza histórica segura. |
+
+Fato novo achado ao fechar o gate (vale para G07): a `pilha9.mjs` herda `process.env` e o gateway
+carrega o `.env` da raiz, então **o DVR real e a senha dele chegam à pilha de teste** em tudo o que
+ela não sobrescreve. A trava LAB confere o ambiente **depois** do dotenv, e o push ganha uma segunda
+trava na hora do envio (inscrição de celular real nunca recebe no LAB).
+
+---
+
+Registro da rodada 1 (como foi perguntado):
 
 ## Skills: pedido × instalado
 
